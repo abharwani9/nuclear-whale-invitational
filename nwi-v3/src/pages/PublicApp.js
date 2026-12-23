@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo, Component } from "react";
 import { preload, useCollection, useDocument } from "../firebase/hooks";
 import Loading from "../components/Loading";
+import { bellWasOn, rememberBell, signUpDevice } from "../lib/push";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
@@ -488,7 +489,10 @@ export default function PublicApp({ onGoAdmin }) {
     return () => clearInterval(id);
   }, [tournamentTime, tab]);
 
-  const [notifEnabled, setNotifEnabled] = useState(null);
+  // The bell always shows. It starts from what this device last knew.
+  const [notifEnabled, setBell] = useState(bellWasOn);
+  const setNotifEnabled = (on) => { rememberBell(on); setBell(on); };
+  const [notifBusy, setNotifBusy] = useState(false);
   const [notifNote, setNotifNote] = useState("");
   const [showReview, setShowReview] = useState(null);
   const [notifToken, setNotifToken]     = useState(null);
@@ -508,8 +512,7 @@ export default function PublicApp({ onGoAdmin }) {
 
     const init = async () => {
       try {
-        const sw = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { updateViaCache:"none" });
-        const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw });
+        const token = await signUpDevice(sw => getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw }));
         if (!token) { setNotifEnabled(false); return; }
         setNotifToken(token);
         const key = token.slice(-20);
@@ -530,7 +533,6 @@ export default function PublicApp({ onGoAdmin }) {
         }
       } catch(e) {
         console.log("Notification init:", e.message);
-        setNotifEnabled(on => on ?? false);
       }
     };
     init();
@@ -538,7 +540,9 @@ export default function PublicApp({ onGoAdmin }) {
   }, []);
 
   const toggleNotifications = async () => {
+    if (notifBusy) return;
     setNotifNote("");
+    setNotifBusy(true);
     const { firestore } = await import("../firebase/hooks");
     let deviceId = localStorage.getItem("nwi_device_id");
     if (!deviceId) { deviceId = Math.random().toString(36).slice(2); localStorage.setItem("nwi_device_id", deviceId); }
@@ -558,8 +562,8 @@ export default function PublicApp({ onGoAdmin }) {
         setNotifNote("Notifications are blocked. Allow them for NWI in your phone or browser settings.");
         return;
       }
-      const sw = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { updateViaCache:"none" });
-      const token = notifToken || await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw });
+      setNotifNote("Turning on notifications…");
+      const token = notifToken || await signUpDevice(sw => getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw }));
       if (!token) throw new Error("no token");
       const key = token.slice(-20);
       setNotifToken(token);
@@ -570,7 +574,9 @@ export default function PublicApp({ onGoAdmin }) {
       setNotifEnabled(true);
       setNotifNote("You'll get NWI updates on this device.");
     } catch(e) {
-      setNotifNote("That didn't work. Check your connection and try again.");
+      setNotifNote(e.message === "timeout" ? "Your phone didn't answer. Close NWI completely, open it again and tap the bell." : "That didn't work. Check your connection and try again.");
+    } finally {
+      setNotifBusy(false);
     }
   };
 
@@ -704,12 +710,10 @@ export default function PublicApp({ onGoAdmin }) {
             </button>
             <div style={{ fontSize:11, letterSpacing:"0.2em", color:"rgba(255,255,255,0.3)", textTransform:"uppercase", display:"flex", alignItems:"center", gap:8 }}>
               <span><span className="live-dot"/>LIVE{meta?.year ? ` · ${meta.year}` : ""}</span>
-              {notifEnabled !== null && (
-                <button onClick={toggleNotifications} aria-label={notifEnabled?"Turn off notifications":"Turn on notifications"} title={notifEnabled?"Turn off notifications":"Turn on notifications"}
-                  style={{ background:"none", border:"none", cursor:"pointer", fontSize:20, opacity:notifEnabled?1:0.6, minWidth:44, minHeight:44, lineHeight:1 }}>
-                  {notifEnabled ? "🔔" : "🔕"}
-                </button>
-              )}
+              <button onClick={toggleNotifications} aria-busy={notifBusy} aria-label={notifEnabled?"Turn off notifications":"Turn on notifications"} title={notifEnabled?"Turn off notifications":"Turn on notifications"}
+                style={{ background:"none", border:"none", cursor:"pointer", fontSize:20, opacity:notifEnabled?1:0.6, minWidth:44, minHeight:44, lineHeight:1 }}>
+                {notifEnabled ? "🔔" : "🔕"}
+              </button>
             </div>
           </div>
           {notifNote && <div role="status" style={{ fontSize:14, color:"rgba(255,255,255,0.75)", textAlign:"right", marginBottom:8 }}>{notifNote}</div>}
