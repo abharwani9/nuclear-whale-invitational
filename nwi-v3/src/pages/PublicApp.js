@@ -4,7 +4,7 @@ import { useCollection, useDocument } from "../firebase/hooks";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
-import HomeTab, { TILES } from "./HomeTab";
+import { menuFor, page } from "../lib/menu";
 import { PRACTICE } from "../firebase/practice";
 
 const TEAMS = {
@@ -169,24 +169,30 @@ class ErrorBoundary extends Component {
   }
 }
 
-// The bottom bar. Every other page is a tile on Home.
-const MAIN_TABS = [
-  { id: "home",        label: "Home",         icon: "🏠" },
-  { id: "leaderboard", label: "Scores",       icon: "🏆" },
-  { id: "matchups",    label: "Matchups",     icon: "⚔️" },
-  { id: "golf",        label: "Play a Round", icon: "🏌️" },
-  { id: "schedule",    label: "Schedule",     icon: "📅" },
-];
-const isTile = (id) => TILES.some(t => t.id === id);
-const isPage = (id) => isTile(id) || MAIN_TABS.some(t => t.id === id);
-
-function BottomNav({ tab, onSelect }) {
+function BottomNav({ menu, tab, onSelect }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  const pick = (id) => { setOpen(false); onSelect(id); };
   return (
-    <nav className="bottom-nav" aria-label="Main">
-      <div className="nav-row">
-        {MAIN_TABS.map(t => <button key={t.id} className={`nav-item${tab === t.id || (t.id === "home" && isTile(tab)) ? " active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => onSelect(t.id)}><span aria-hidden="true" style={{ fontSize:21, lineHeight:1.1 }}>{t.icon}</span>{t.label}</button>)}
-      </div>
-    </nav>
+    <>
+      {open && <div onClick={() => setOpen(false)} style={{ position:"fixed", inset:0, zIndex:89, background:"rgba(3,5,9,0.7)" }}/>}
+      <nav className="bottom-nav" aria-label="Main">
+        {open && (
+          <div className="more-sheet" id="nwi-more">
+            {menu.more.map(page).map(t => <button key={t.id} className={`more-item${tab === t.id ? " active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => pick(t.id)}><span aria-hidden="true" style={{ fontSize:22 }}>{t.icon}</span>{t.label}</button>)}
+          </div>
+        )}
+        <div className="nav-row" style={{ gridTemplateColumns:`repeat(${menu.bar.length + 1},minmax(0,1fr))` }}>
+          {menu.bar.map(page).map(t => <button key={t.id} className={`nav-item${tab === t.id && !open ? " active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => pick(t.id)}><span aria-hidden="true" style={{ fontSize:21, lineHeight:1.1 }}>{t.icon}</span>{t.label}</button>)}
+          <button className={`nav-item${open || menu.more.includes(tab) ? " active" : ""}`} aria-expanded={open} aria-controls="nwi-more" onClick={() => setOpen(o => !o)}><span aria-hidden="true" style={{ fontSize:21, lineHeight:1.1 }}>☰</span>More</button>
+        </div>
+      </nav>
+    </>
   );
 }
 
@@ -1198,7 +1204,7 @@ function WeatherWidget({ location, tournamentDate }) {
 }
 
 export default function PublicApp({ onGoAdmin }) {
-  const [tab, setTab]               = useState(()=>{ try{ const saved = sessionStorage.getItem("nwi_pub_tab"); return isPage(saved) ? saved : "home"; }catch(e){ return "home"; } });
+  const [picked, setPicked]         = useState(()=>{ try{ const saved = sessionStorage.getItem("nwi_pub_tab"); return page(saved) ? saved : ""; }catch(e){ return ""; } });
   const [countdown, setCountdown]   = useState({});
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [lbTab, setLbTab]           = useState(()=>{ try{ return sessionStorage.getItem("nwi_pub_lbtab")||"team"; }catch(e){ return "team"; } });
@@ -1218,9 +1224,13 @@ export default function PublicApp({ onGoAdmin }) {
   const { data: history }      = useCollection("history");
   const { data: rules }        = useCollection("rules", "order");
   const { data: holePool }     = useCollection("holepool");
-  const { data: meta }         = useDocument("meta", "tournament");
+  const { data: meta, loading: metaLoading } = useDocument("meta", "tournament");
   const { data: drafts }       = useCollection("drafts");
   const { data: votes }        = useCollection("votes");
+
+  // Until someone picks a page, show the first one in the menu.
+  const menu = menuFor(meta);
+  const tab = picked || (metaLoading ? "" : menu.bar[0]);
 
   // Current year draft — maps playerName → team
   const currentYear = meta?.year || 2026;
@@ -1236,7 +1246,7 @@ export default function PublicApp({ onGoAdmin }) {
   // Each page gets a step in the browser history, so the phone's back button and swipe work.
   const showTab = (id) => {
     try { sessionStorage.setItem("nwi_pub_tab", id); } catch(e) {}
-    setTab(id);
+    setPicked(id);
     window.scrollTo(0, 0);
   };
   const openTab = (id) => {
@@ -1244,8 +1254,8 @@ export default function PublicApp({ onGoAdmin }) {
     showTab(id);
   };
   useEffect(() => {
-    window.history.replaceState({ nwiTab: tab }, "");
-    const onBack = (e) => { setSelectedPlayer(null); showTab(isPage(e.state?.nwiTab) ? e.state.nwiTab : "home"); };
+    window.history.replaceState({ nwiTab: picked }, "");
+    const onBack = (e) => { setSelectedPlayer(null); showTab(page(e.state?.nwiTab) ? e.state.nwiTab : ""); };
     window.addEventListener("popstate", onBack);
     return () => window.removeEventListener("popstate", onBack);
   }, []);
@@ -1281,7 +1291,7 @@ export default function PublicApp({ onGoAdmin }) {
             sessionId,
             startedAt: new Date(now).toISOString(),
             lastActiveAt: new Date(now).toISOString(),
-            tabsVisited: ["home"],
+            tabsVisited: tab ? [tab] : [],
             duration: 0,
           });
           console.log("analytics: new session", sessionId, dtype, did.slice(0,6));
@@ -1292,7 +1302,7 @@ export default function PublicApp({ onGoAdmin }) {
 
   // Track tab changes
   useEffect(() => {
-    if (PRACTICE) return;
+    if (PRACTICE || !tab) return;
     const sessionId = sessionStorage.getItem("nwi_session_id");
     if (!sessionId) return;
     (async () => {
@@ -1669,14 +1679,12 @@ export default function PublicApp({ onGoAdmin }) {
     *{box-sizing:border-box;margin:0;padding:0;}
     button,select,a,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
     .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;background:#0b1220;border-top:1px solid rgba(255,255,255,0.1);padding-bottom:env(safe-area-inset-bottom);}
-    .nav-row{display:grid;grid-template-columns:repeat(5,1fr);max-width:680px;margin:0 auto;}
+    .nav-row{display:grid;max-width:680px;margin:0 auto;}
     .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;background:none;border:none;border-top:3px solid transparent;color:rgba(255,255,255,0.62);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;}
     .nav-item.active{color:#fff;border-top-color:${dynamicColors ? dynamicColors.accent : '#ff7a1a'};}
-    .home-now{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:14px 16px;margin-bottom:12px;border-radius:14px;background:rgba(255,215,0,0.09);border:1px solid rgba(255,215,0,0.4);color:#fff;font-family:inherit;text-align:left;cursor:pointer;}
-    .home-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
-    .home-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:94px;padding:8px 4px;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#e8edf3;font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;}
-    .home-now:active,.home-tile:active{background:rgba(255,255,255,0.13);}
-    .home-back{min-height:44px;margin:-8px 0 8px;padding:0 12px 0 0;background:none;border:none;color:rgba(255,255,255,0.75);font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;}
+    .more-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:680px;max-height:70vh;overflow-y:auto;margin:0 auto;padding:14px 12px 10px;}
+    .more-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);color:rgba(255,255,255,0.85);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+    .more-item.active{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.35);color:#fff;}
     button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffd700;outline-offset:2px;}
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;}}
     .card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:12px;}
@@ -1747,13 +1755,10 @@ export default function PublicApp({ onGoAdmin }) {
         </div>
       </div>
 
-      <BottomNav tab={tab} onSelect={openTab}/>
+      <BottomNav menu={menu} tab={tab} onSelect={openTab}/>
 
       {/* Content */}
       <div style={{ maxWidth:680, margin:"0 auto", padding:"20px 16px calc(env(safe-area-inset-bottom) + 100px)", animation:"slideIn 0.2s ease" }} key={tab}>
-
-        {isTile(tab) && <button className="home-back" onClick={()=>openTab("home")}>← Home</button>}
-        {tab==="home" && <HomeTab meta={meta} rounds={rounds} history={history} onOpen={openTab}/>}
 
         {tab==="golf" && <GolfTab roster={roster} drafts={drafts} history={history} stats={allTimeStats} year={meta?.year}/>}
 

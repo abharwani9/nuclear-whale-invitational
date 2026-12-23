@@ -7,6 +7,7 @@ import AdminMedia from "./AdminMedia";
 import ScoreEntry from "./ScoreEntry";
 import CloseOut from "./CloseOut";
 import GolfAdmin from "./GolfAdmin";
+import MenuAdmin from "./MenuAdmin";
 import Panel from "../components/Panel";
 import { PRACTICE } from "../firebase/practice";
 import { confirmAction } from "../components/ConfirmDialog";
@@ -139,6 +140,7 @@ const GROUPS = [
   ]},
   { name:"App", items:[
     { id:"notifications", label:"Notifications",    icon:"🔔", hint:"Send and manage" },
+    { id:"menu",          label:"Player Menu",      icon:"📱", hint:"Arrange the pages" },
     { id:"settings",      label:"Settings",         icon:"⚙️", hint:"Date, course, points" },
     { id:"analytics",     label:"Analytics",        icon:"📊", hint:"Who is visiting" },
   ]},
@@ -250,6 +252,7 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
         {section==="media"        && <AdminMedia showToast={showToast}/>}
         {section==="history"      && <HistorySection history={history} drafts={drafts} roster={roster} competitions={competitions} rounds={rounds} meta={meta} showToast={showToast}/>}
         {section==="rules"        && <RulesSection rules={rules} showToast={showToast}/>}
+        {section==="menu"         && <MenuAdmin meta={meta} showToast={showToast}/>}
         {["settings","voting","notifications"].includes(section) && <SettingsSection key={section} view={section} meta={meta} history={history} competitions={competitions} showToast={showToast}/>}
         {section==="golf"         && <GolfAdmin showToast={showToast}/>}
         {section==="analytics"    && <AnalyticsSection sessions={analytics||[]}/>}
