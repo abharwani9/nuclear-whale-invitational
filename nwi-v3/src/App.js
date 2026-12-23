@@ -6,6 +6,7 @@ import AdminSignIn from "./pages/AdminSignIn";
 import ConfirmHost from "./components/ConfirmDialog";
 import PracticeBar from "./components/PracticeBar";
 import { useAdmin } from "./firebase/useAdmin";
+import { FreshOnly } from "./firebase/hooks";
 
 export default function App() {
   const [page, setPage] = useState(() => sessionStorage.getItem("nwi_page") || "public");
@@ -27,7 +28,7 @@ export default function App() {
       {page === "public" && <PublicApp onGoAdmin={goAdmin}/>}
       {/* The admin page only loads its data once the right account is signed in. */}
       {page === "admin" && (isAdmin
-        ? <AdminPanel onBack={onBack}/>
+        ? <FreshOnly.Provider value={true}><AdminPanel onBack={onBack}/></FreshOnly.Provider>
         : <AdminSignIn checking={checking} user={user} onBack={onBack}/>)}
     </>
   );

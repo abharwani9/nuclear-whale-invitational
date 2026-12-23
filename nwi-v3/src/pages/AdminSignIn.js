@@ -20,7 +20,7 @@ export default function AdminSignIn({ checking, user, onBack }) {
 
   return (
     <div style={{ minHeight: "100vh", background: "#07090e", color: "#e8edf3", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "'Barlow Condensed',sans-serif" }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&display=swap');*{box-sizing:border-box;margin:0;padding:0;}button:focus-visible,input:focus-visible{outline:2px solid #ffd700;outline-offset:2px;}`}</style>
+      <style>{`*{box-sizing:border-box;margin:0;padding:0;}button:focus-visible,input:focus-visible{outline:2px solid #ffd700;outline-offset:2px;}`}</style>
       <div style={{ width: "100%", maxWidth: 380, display: "grid", gap: 12 }}>
         <h1 style={{ fontSize: 28, fontWeight: 900 }}>Admin</h1>
         {checking && <p style={{ fontSize: 17 }}>Checking your sign-in…</p>}

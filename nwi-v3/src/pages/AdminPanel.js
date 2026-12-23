@@ -12,6 +12,7 @@ import TeamsAdmin from "./TeamsAdmin";
 import PushConnection, { pushConnection } from "./PushConnection";
 import { signOutAdmin } from "../firebase/useAdmin";
 import Panel from "../components/Panel";
+import Loading from "../components/Loading";
 import { PRACTICE } from "../firebase/practice";
 import { confirmAction } from "../components/ConfirmDialog";
 import { useMatchups, newMatchupId } from "../lib/useMatchups";
@@ -238,14 +239,14 @@ export default function AdminPanel({ onBack }) {
 
   const { data: roster, loading: rosterLoading } = useCollection("roster");
   const rosterLoaded = !rosterLoading;
-  const { data: rounds }       = useCollection("rounds");
+  const { data: rounds, loading: roundsLoading } = useCollection("rounds");
   const { data: schedule }     = useCollection("schedule");
   const { data: competitions } = useCollection("competitions");
-  const { data: history }      = useCollection("history");
+  const { data: history, loading: historyLoading } = useCollection("history");
   const { data: rules }        = useCollection("rules", "order");
-  const { data: analytics }    = useCollection("analytics");
-  const { data: meta }         = useDocument("meta", "tournament");
-  const { data: drafts }       = useCollection("drafts");
+  const { data: meta, loading: metaLoading } = useDocument("meta", "tournament");
+  const { data: drafts, loading: draftsLoading } = useCollection("drafts");
+  const waiting = rosterLoading || roundsLoading || historyLoading || metaLoading || draftsLoading;
   const { data: holePool }     = useCollection("holepool");
 
   const go = (id) => {
@@ -270,7 +271,6 @@ export default function AdminPanel({ onBack }) {
   return (
     <div style={{ minHeight:"100vh", background:"#07090e", color:"#e8edf3", fontFamily:"'Barlow Condensed',sans-serif" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&family=Barlow:wght@400;500&display=swap');
         *{box-sizing:border-box;margin:0;padding:0;}
         button,select,a,input,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
         textarea{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#e8edf3;font-family:'Barlow',sans-serif;font-size:14px;padding:9px 12px;width:100%;resize:vertical;}
@@ -293,6 +293,7 @@ export default function AdminPanel({ onBack }) {
           <span style={{ flex:1 }}>{toast.msg}</span>
           {toast.undo&&<button style={{ minHeight:40, padding:"6px 14px", borderRadius:8, border:"1px solid rgba(255,255,255,0.4)", background:"none", color:"#fff", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer" }} onClick={()=>{ toast.undo(); setToast(null); }}>Undo</button>}
         </div>}
+        {waiting && section!=="home" && <Loading/>}
         {section==="home" && GROUPS.map(group=>(
           <section key={group.name} style={{ marginBottom:22 }}>
             <h2 style={{ fontSize:17, fontWeight:800, marginBottom:8 }}>{group.name}</h2>
@@ -308,21 +309,21 @@ export default function AdminPanel({ onBack }) {
           </section>
         ))}
         {section==="home" && <button style={{ ...s.btnGhost, width:"100%", minHeight:48, fontSize:15, color:"#fff" }} onClick={signOutAdmin}>Sign out of admin</button>}
-        {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} T={T} showToast={showToast} onSetUp={()=>go("rounds")}/>}
+        {!waiting && section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} T={T} showToast={showToast} onSetUp={()=>go("rounds")}/>}
 
-        {section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
-        {section==="draft"        && <TeamsAdmin roster={roster} drafts={drafts} rounds={rounds} history={history} meta={meta} T={T} showToast={showToast}/>}
-        {section==="rounds"       && <RoundsSection rounds={rounds} roster={roster} drafts={drafts} competitions={competitions} meta={meta} T={T} showToast={showToast}/>}
-        {section==="schedule"     && <ScheduleSection schedule={schedule} meta={meta} showToast={showToast}/>}
-        {section==="competitions" && <CompetitionsSection competitions={competitions} showToast={showToast}/>}
-        {section==="hole"         && <HoleInOneSection roster={roster} holePool={holePool} meta={meta} showToast={showToast}/>}
-        {section==="media"        && <AdminMedia showToast={showToast}/>}
-        {section==="history"      && <HistorySection history={history} drafts={drafts} roster={roster} competitions={competitions} rounds={rounds} meta={meta} showToast={showToast}/>}
-        {section==="rules"        && <RulesSection rules={rules} showToast={showToast}/>}
-        {section==="menu"         && <MenuAdmin meta={meta} showToast={showToast}/>}
-        {["settings","voting","notifications"].includes(section) && <SettingsSection key={section} view={section} meta={meta} history={history} competitions={competitions} showToast={showToast}/>}
-        {section==="golf"         && <GolfAdmin showToast={showToast}/>}
-        {section==="analytics"    && <AnalyticsSection sessions={analytics||[]}/>}
+        {!waiting && section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
+        {!waiting && section==="draft"        && <TeamsAdmin roster={roster} drafts={drafts} rounds={rounds} history={history} meta={meta} T={T} showToast={showToast}/>}
+        {!waiting && section==="rounds"       && <RoundsSection rounds={rounds} roster={roster} drafts={drafts} competitions={competitions} meta={meta} T={T} showToast={showToast}/>}
+        {!waiting && section==="schedule"     && <ScheduleSection schedule={schedule} meta={meta} showToast={showToast}/>}
+        {!waiting && section==="competitions" && <CompetitionsSection competitions={competitions} showToast={showToast}/>}
+        {!waiting && section==="hole"         && <HoleInOneSection roster={roster} holePool={holePool} meta={meta} showToast={showToast}/>}
+        {!waiting && section==="media"        && <AdminMedia showToast={showToast}/>}
+        {!waiting && section==="history"      && <HistorySection history={history} drafts={drafts} roster={roster} competitions={competitions} rounds={rounds} meta={meta} showToast={showToast}/>}
+        {!waiting && section==="rules"        && <RulesSection rules={rules} showToast={showToast}/>}
+        {!waiting && section==="menu"         && <MenuAdmin meta={meta} showToast={showToast}/>}
+        {!waiting && ["settings","voting","notifications"].includes(section) && <SettingsSection key={section} view={section} meta={meta} history={history} competitions={competitions} showToast={showToast}/>}
+        {!waiting && section==="golf"         && <GolfAdmin showToast={showToast}/>}
+        {!waiting && section==="analytics"    && <AnalyticsPage/>}
       </div>
     </div>
   );
@@ -2526,6 +2527,11 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
   );
 }
 
+// Every visit is a record, so these only load when this page is open.
+function AnalyticsPage() {
+  const { data, loading } = useCollection("analytics");
+  return <AnalyticsSection sessions={loading ? null : data}/>;
+}
 function AnalyticsSection({ sessions: rawSessions }) {
   const [filter, setFilter] = useState("today");
   const [customMonths, setCustomMonths] = useState(3);

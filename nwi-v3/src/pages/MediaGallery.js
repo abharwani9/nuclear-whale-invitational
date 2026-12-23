@@ -86,9 +86,9 @@ export default function MediaGallery() {
         .photo-thumb:hover img{transform:scale(1.04);}
         .photo-thumb .ov{position:absolute;inset:0;background:rgba(0,0,0,0.5);opacity:0;transition:opacity 0.2s;display:flex;align-items:center;justify-content:center;font-size:20px;}
         .photo-thumb:hover .ov{opacity:1;}
-        .lightbox-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.93);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;}
+        .lightbox-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.93);z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);}
         .lightbox-img{max-width:100%;max-height:80vh;border-radius:10px;object-fit:contain;}
-        .pdf-backdrop{position:fixed;inset:0;background:#0d1117;z-index:200;display:flex;flex-direction:column;}
+        .pdf-backdrop{position:fixed;inset:0;background:#0d1117;z-index:200;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);}
         audio{width:100%;height:36px;outline:none;border-radius:8px;margin-top:6px;}
         .dl-btn{padding:6px 12px;background:none;border:1px solid rgba(255,255,255,0.2);border-radius:8px;color:rgba(255,255,255,0.55);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block;}
       `}</style>

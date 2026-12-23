@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#07090e" />
     <meta name="description" content="Nuclear Whale Invitational — Annual Golf Tournament" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -15,7 +15,16 @@
     <link rel="apple-touch-icon" sizes="192x192" href="%PUBLIC_URL%/logo192v2.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="%PUBLIC_URL%/logo512v2.png" />
     <title>Nuclear Whale Invitational</title>
-    <style>body { margin: 0; background: #07090e; }</style>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800;900&family=Barlow:wght@300;400;500&display=swap" />
+    <style>
+      body { margin: 0; background: #07090e; }
+      /* Keep clear of the notch and curved edges. */
+      #root { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+      /* iPhones zoom the page into smaller boxes, and it stays zoomed. */
+      @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+    </style>
   </head>
   <body>
     <div id="root"></div>

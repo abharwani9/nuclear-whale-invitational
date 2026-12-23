@@ -1,6 +1,7 @@
 // src/pages/PublicApp.js
 import { useState, useEffect, useMemo, Component } from "react";
-import { useCollection, useDocument } from "../firebase/hooks";
+import { preload, useCollection, useDocument } from "../firebase/hooks";
+import Loading from "../components/Loading";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
@@ -355,19 +356,22 @@ export default function PublicApp({ onGoAdmin }) {
   const indSortLabels = { ptsWon:"points won", ptsWinPct:"points win %", record:"wins", winPct:"match win %" };
   const [playersSort, setPlayersSort] = useState("alpha");
 
-  const { data: roster }       = useCollection("roster");       // master player profiles
-  const { data: rounds }       = useCollection("rounds");
+  const { data: roster, loading: rosterLoading } = useCollection("roster"); // master player profiles
+  const { data: rounds, loading: roundsLoading } = useCollection("rounds");
   const { data: schedule }     = useCollection("schedule");
   const { data: competitions } = useCollection("competitions");
-  const { data: history }      = useCollection("history");
+  const { data: history, loading: historyLoading } = useCollection("history");
   const { data: rules }        = useCollection("rules", "order");
   const { data: holePool }     = useCollection("holepool");
   const { data: meta, loading: metaLoading } = useDocument("meta", "tournament");
-  const { data: drafts }       = useCollection("drafts");
+  const { data: drafts, loading: draftsLoading } = useCollection("drafts");
+  const waiting = metaLoading || rosterLoading || roundsLoading || historyLoading || draftsLoading;
+  useEffect(() => { if (!waiting) preload(["media", "golf_rounds"]); }, [waiting]);
 
   // Until someone picks a page, show the first one in the menu.
   const menu = menuFor(meta);
-  const tab = picked || (metaLoading ? "" : menu.bar[0]);
+  const chosen = picked || (metaLoading ? "" : menu.bar[0]);
+  const tab = waiting ? "" : chosen;
 
   // Current year draft — maps playerName → team
   const currentYear = meta?.year || 2026;
@@ -389,7 +393,7 @@ export default function PublicApp({ onGoAdmin }) {
     window.scrollTo(0, 0);
   };
   const openTab = (id) => {
-    if (id !== tab) window.history.pushState({ nwiTab: id }, "");
+    if (id !== chosen) window.history.pushState({ nwiTab: id }, "");
     showTab(id);
   };
   useEffect(() => {
@@ -654,12 +658,11 @@ export default function PublicApp({ onGoAdmin }) {
     : `linear-gradient(90deg,${a} 30%,#fff 50%,${b} 70%)`;
 
   const css = `
-    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800;900&family=Barlow:wght@300;400;500&display=swap');
     *{box-sizing:border-box;margin:0;padding:0;}
     button,select,a,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
-    .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;background:#0b1220;border-top:1px solid rgba(255,255,255,0.1);padding-bottom:env(safe-area-inset-bottom);}
+    .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;background:#0b1220;border-top:1px solid rgba(255,255,255,0.1);padding:0 max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));}
     .nav-row{display:grid;max-width:680px;margin:0 auto;}
-    .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;background:none;border:none;border-top:3px solid transparent;color:rgba(255,255,255,0.62);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+    .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;min-width:0;padding:4px 0;line-height:1.1;text-align:center;background:none;border:none;border-top:3px solid transparent;color:rgba(255,255,255,0.62);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;}
     .nav-item.active{color:#fff;border-top-color:${dynamicColors ? dynamicColors.accent : '#ff7a1a'};}
     .more-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:680px;max-height:70vh;overflow-y:auto;margin:0 auto;padding:14px 12px 10px;}
     .more-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);color:rgba(255,255,255,0.85);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}
@@ -680,7 +683,7 @@ export default function PublicApp({ onGoAdmin }) {
     tr:last-child td{border-bottom:none;}
     .player-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:0;}
     @media(min-width:500px){.player-modal-backdrop{align-items:center;padding:20px;}}
-    .player-modal{background:#0d1520;border:1px solid rgba(255,255,255,0.1);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:24px;max-height:85vh;overflow-y:auto;}
+    .player-modal{background:#0d1520;border:1px solid rgba(255,255,255,0.1);border-radius:20px 20px 0 0;width:100%;max-width:480px;padding:24px 24px calc(env(safe-area-inset-bottom) + 24px);max-height:85vh;overflow-y:auto;}
     @media(min-width:500px){.player-modal{border-radius:16px;}}
   `;
 
@@ -700,7 +703,7 @@ export default function PublicApp({ onGoAdmin }) {
               ⚙️ Admin
             </button>
             <div style={{ fontSize:11, letterSpacing:"0.2em", color:"rgba(255,255,255,0.3)", textTransform:"uppercase", display:"flex", alignItems:"center", gap:8 }}>
-              <span><span className="live-dot"/>LIVE · {meta?.year || 2026}</span>
+              <span><span className="live-dot"/>LIVE{meta?.year ? ` · ${meta.year}` : ""}</span>
               {notifEnabled !== null && (
                 <button onClick={toggleNotifications} aria-label={notifEnabled?"Turn off notifications":"Turn on notifications"} title={notifEnabled?"Turn off notifications":"Turn on notifications"}
                   style={{ background:"none", border:"none", cursor:"pointer", fontSize:20, opacity:notifEnabled?1:0.6, minWidth:44, minHeight:44, lineHeight:1 }}>
@@ -721,7 +724,7 @@ export default function PublicApp({ onGoAdmin }) {
               return (
                 <div className="card" style={{ ...teamCard(t), "--glow":tint(t.color,0.4), padding:"10px 6px", textAlign:"center", minWidth:0, ...(dynamicColors?.leading===id ? { boxShadow:`0 0 20px ${dynamicColors.glow}` } : {}), transition:"box-shadow 1s ease" }}>
                   <div style={{ fontSize:teamIds.length>2?12:13, fontWeight:700, color:"rgba(255,255,255,0.6)", marginBottom:2, textTransform:"uppercase", overflowWrap:"anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
-                  <div style={{ fontSize:32, fontWeight:900, color:t.color, lineHeight:1, animation:"glow 3s infinite" }}>{showPts(teamPoints[id])}</div>
+                  <div style={{ fontSize:32, fontWeight:900, color:t.color, lineHeight:1, animation:"glow 3s infinite" }}>{waiting ? "–" : showPts(teamPoints[id])}</div>
                   <div style={{ fontSize:11, color:tint(t.color,0.75), marginTop:1 }}>POINTS</div>
                 </div>
               );
@@ -730,11 +733,12 @@ export default function PublicApp({ onGoAdmin }) {
         </div>
       </div>
 
-      <BottomNav menu={menu} tab={tab} onSelect={openTab}/>
+      <BottomNav menu={menu} tab={chosen} onSelect={openTab}/>
 
       {/* Content */}
       <div style={{ maxWidth:680, margin:"0 auto", padding:"20px 16px calc(env(safe-area-inset-bottom) + 100px)", animation:"slideIn 0.2s ease" }} key={tab}>
 
+        {waiting && <Loading/>}
         {tab==="golf" && <GolfTab T={T} roster={roster} drafts={drafts} history={history} stats={allTimeStats} year={meta?.year}/>}
 
         {/* ── LEADERBOARD ── */}

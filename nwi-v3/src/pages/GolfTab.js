@@ -152,7 +152,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
       </>}
 
       {playing && (
-        <div role="dialog" aria-label="NWI Golf" style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e" }}>
+        <div role="dialog" aria-label="NWI Golf" style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e", padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>
           <iframe ref={frame} title="NWI Golf" src="/golf/index.html" style={{ width: "100%", height: "100%", border: 0, display: "block" }}/>
         </div>
       )}
