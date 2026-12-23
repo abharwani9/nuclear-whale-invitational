@@ -196,7 +196,7 @@ function BottomNav({ menu, tab, onSelect }) {
   );
 }
 
-function SuperlativesTab({ meta, roster, votes, drafts }) {
+function SuperlativesTab({ meta, roster, drafts }) {
   const categories = meta?.superlativeCategories || [];
   const votingOpen = meta?.votingOpen === true;
 
@@ -206,7 +206,7 @@ function SuperlativesTab({ meta, roster, votes, drafts }) {
     return id;
   })();
 
-  const myVoteDoc = votes?.find(v => v.id === deviceId);
+  const { data: myVoteDoc } = useDocument("votes", deviceId);
   const myVotes = myVoteDoc?.votes || {};
   const hasSubmitted = !!myVoteDoc?.submittedAt;
 
@@ -228,8 +228,10 @@ function SuperlativesTab({ meta, roster, votes, drafts }) {
     if (!allAnswered) { alert("Please vote in every category before submitting."); return; }
     setSubmitting(true);
     const { firestore } = await import("../firebase/hooks");
-    await firestore.set("votes", deviceId, { votes: selections, submittedAt: new Date().toISOString(), deviceId });
-    setSubmitted(true);
+    try {
+      await firestore.set("votes", deviceId, { votes: selections, submittedAt: new Date().toISOString(), deviceId });
+      setSubmitted(true);
+    } catch(e) { alert("Your votes didn't save. Check your connection and that voting is still open, then try again."); }
     setSubmitting(false);
   };
 
@@ -1226,7 +1228,6 @@ export default function PublicApp({ onGoAdmin }) {
   const { data: holePool }     = useCollection("holepool");
   const { data: meta, loading: metaLoading } = useDocument("meta", "tournament");
   const { data: drafts }       = useCollection("drafts");
-  const { data: votes }        = useCollection("votes");
 
   // Until someone picks a page, show the first one in the menu.
   const menu = menuFor(meta);
@@ -2964,7 +2965,7 @@ export default function PublicApp({ onGoAdmin }) {
         {/* ── SUPERLATIVES ── */}
         {tab==="superlatives" && (
           <div>
-            <SuperlativesTab meta={meta} roster={roster} votes={votes} drafts={drafts}/>
+            <SuperlativesTab meta={meta} roster={roster} drafts={drafts}/>
             {/* Hall of Fame — past superlative winners by category */}
             {(()=>{
               const byCategory = {};

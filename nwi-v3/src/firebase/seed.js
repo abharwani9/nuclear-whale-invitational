@@ -16,11 +16,6 @@ export async function seedDatabase() {
       tagline: "The Annual Battle of Fire & Water"
     });
 
-    // ── Admin Codes ───────────────────────────────────────────────
-    await setDoc(doc(db, "meta", "admins"), {
-      codes: ["nuke2026", "whale2026", "admin2026"]
-    });
-
     // ── Players ───────────────────────────────────────────────────
     const players = [
       { name: "Mike T.", team: "nukes", handicap: 12, bio: "3-time participant", photoURL: "" },

@@ -1,0 +1,118 @@
+rules_version = '2';
+
+// NWI database rules. Paste into Firebase console > Firestore Database > Rules.
+// Players can read the tournament and add their own votes, rounds, photos and
+// notification sign-ups. Only the admin can change or delete anything else.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Keep this list the same as src/firebase/admins.js.
+    function isAdmin() {
+      return request.auth != null && request.auth.uid in ['ADMIN_ID_GOES_HERE'];
+    }
+    function text(value, max) { return value is string && value.size() <= max; }
+    function incoming() { return request.resource.data; }
+
+    // What everyone sees in the app.
+    match /meta/tournament    { allow read: if true; allow write: if isAdmin(); }
+    match /roster/{id}        { allow read: if true; allow write: if isAdmin(); }
+    match /rounds/{id}        { allow read: if true; allow write: if isAdmin(); }
+    match /schedule/{id}      { allow read: if true; allow write: if isAdmin(); }
+    match /competitions/{id}  { allow read: if true; allow write: if isAdmin(); }
+    match /history/{id}       { allow read: if true; allow write: if isAdmin(); }
+    match /rules/{id}         { allow read: if true; allow write: if isAdmin(); }
+    match /drafts/{id}        { allow read: if true; allow write: if isAdmin(); }
+    match /holepool/{id}      { allow read: if true; allow write: if isAdmin(); }
+
+    // Play a Round: anyone can post a finished round, nobody can change one.
+    match /golf_rounds/{id} {
+      function validRound() {
+        let d = incoming();
+        return d.id == id
+          && d.keys().size() <= 30
+          && text(d.playedBy, 80) && d.playedBy.size() > 0
+          && text(d.golfer, 80)
+          && text(d.playedAt, 40)
+          && d.course in ['all', 'front', 'back', 'short']
+          && d.ranked is bool
+          && d.holes is list && d.holes.size() >= 1 && d.holes.size() <= 18
+          && d.nets is list && d.nets.size() == d.holes.size()
+          && d.gross is int && d.gross >= d.holes.size() && d.gross <= 400
+          && d.net is number && d.par is int
+          && (!d.ranked
+            || (d.course == 'all' && d.holes.size() == 18)
+            || (d.course in ['front', 'back'] && d.holes.size() == 9));
+      }
+      allow read: if true;
+      allow create: if validRound();
+      // A phone that lost signal may send the same round twice.
+      allow update: if isAdmin() || incoming() == resource.data;
+      allow delete: if isAdmin();
+    }
+
+    // Photos and videos must come from our Cloudinary; links must be web links.
+    match /media/{id} {
+      function validMedia() {
+        let d = incoming();
+        return d.keys().hasOnly(['type', 'url', 'name', 'caption', 'uploader', 'icon', 'uploadedAt'])
+          && text(d.url, 2000)
+          && ((d.type in ['photo', 'video'] && d.url.matches('https://res[.]cloudinary[.]com/dorz6tb5b/.*'))
+            || (d.type == 'link' && d.url.matches('(?i)https?://.*')))
+          && text(d.get('name', ''), 2000)
+          && text(d.get('caption', ''), 2000)
+          && text(d.get('uploader', ''), 200)
+          && text(d.get('icon', ''), 40)
+          && text(d.uploadedAt, 40);
+      }
+      allow read: if true;
+      allow create: if isAdmin() || validMedia();
+      allow update, delete: if isAdmin();
+    }
+
+    // One ballot per device, only while voting is open. Only the admin sees them all.
+    match /votes/{deviceId} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if incoming().keys().hasOnly(['votes', 'submittedAt', 'deviceId'])
+        && incoming().deviceId == deviceId
+        && incoming().votes is map && incoming().votes.size() <= 60
+        && text(incoming().submittedAt, 40)
+        && get(/databases/$(database)/documents/meta/tournament).data.votingOpen == true;
+      allow update, delete: if isAdmin();
+    }
+
+    // Notification sign-ups. A phone manages its own; nobody else can list them.
+    match /notif_prefs/{deviceId} {
+      allow get: if true;
+      allow list, delete: if isAdmin();
+      allow create, update: if incoming().keys().hasOnly(['enabled']) && incoming().enabled is bool;
+    }
+    match /fcm_tokens/{key} {
+      allow read: if isAdmin();
+      allow create, update: if incoming().keys().hasOnly(['token', 'updatedAt', 'deviceId'])
+        && text(incoming().token, 4096) && incoming().token.size() > 20
+        && key == incoming().token[incoming().token.size() - 20 : incoming().token.size()]
+        && text(incoming().updatedAt, 40)
+        && text(incoming().deviceId, 60);
+      // Turning notifications off. The key is part of a secret only that phone has.
+      allow delete: if true;
+    }
+
+    // Visit counts: phones add to them, only the admin reads them.
+    match /analytics/{sessionId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if incoming().keys().hasOnly(['deviceId', 'deviceType', 'sessionId', 'startedAt', 'lastActiveAt', 'tabsVisited', 'duration'])
+        && text(incoming().get('deviceId', ''), 60)
+        && text(incoming().get('deviceType', ''), 20)
+        && text(incoming().get('startedAt', ''), 40)
+        && incoming().get('tabsVisited', []) is list && incoming().get('tabsVisited', []).size() <= 40
+        && incoming().get('duration', 0) is number;
+    }
+
+    // Sent notifications, and the key used to send them.
+    match /notifications/{id} { allow read, write: if isAdmin(); }
+    match /private/{id}       { allow read, write: if isAdmin(); }
+
+    // Everything not listed above is blocked.
+  }
+}

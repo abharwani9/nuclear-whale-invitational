@@ -19,7 +19,7 @@
 5. Copy the firebaseConfig object shown
 
 ### Enable Firestore:
-Sidebar → Build → Firestore Database → Create database → Start in test mode → pick region → Done
+Sidebar → Build → Firestore Database → Create database → Start in production mode → pick region → Done, then publish firestore.rules
 
 ### Enable Storage (photos / audio / docs):
 Sidebar → Build → Storage → Get started → Start in test mode → Done
@@ -46,7 +46,7 @@ Opens at http://localhost:3000
 
 ## STEP 4 — Seed the database (first time only)
 
-1. Open app → Admin Panel → code: nuke2026
+1. Open app → Admin → sign in with the admin Google account
 2. Click the "Seed DB" button (top right)
 3. Only run this ONCE on a fresh setup
 
@@ -74,13 +74,14 @@ Takes about 5 minutes per change.
 
 ---
 
-## Admin Access Codes
+## Admin access and security
 
-  nuke2026    (Admin 1)
-  whale2026   (Admin 2)
-  admin2026   (Admin 3)
+Admin uses Google sign-in. The allowed account ID is listed in two places that must match:
+  - src/firebase/admins.js (what the app shows)
+  - firestore.rules (what protects the data)
 
-To change: edit ADMIN_CODES array at line 6 of src/pages/AdminPanel.js
+After changing firestore.rules, paste it into Firebase console → Firestore Database → Rules → Publish.
+Never run Firestore in test mode, and never put keys or codes in this repository.
 
 ---
 

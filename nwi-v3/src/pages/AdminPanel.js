@@ -8,6 +8,8 @@ import ScoreEntry from "./ScoreEntry";
 import CloseOut from "./CloseOut";
 import GolfAdmin from "./GolfAdmin";
 import MenuAdmin from "./MenuAdmin";
+import PushConnection, { pushConnection } from "./PushConnection";
+import { signOutAdmin } from "../firebase/useAdmin";
 import Panel from "../components/Panel";
 import { PRACTICE } from "../firebase/practice";
 import { confirmAction } from "../components/ConfirmDialog";
@@ -102,8 +104,6 @@ function useDragList(initialItems) {
   return { items, dragOver, onDragStart, onDragEnter, onDragEnd, onTouchStart, onTouchMove, onTouchEnd };
 }
 
-const ADMIN_CODES = ["nuke2026", "whale2026", "admin2026"];
-
 const s = {
   label:    { fontSize:11, color:"rgba(255,255,255,0.4)", letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:6 },
   input:    { background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, color:"#e8edf3", fontFamily:"inherit", fontSize:14, padding:"9px 12px", width:"100%", outline:"none" },
@@ -146,8 +146,7 @@ const GROUPS = [
   ]},
 ];
 
-export default function AdminPanel({ authed, onAuth, onBack }) {
-  const [code, setCode]       = useState("");
+export default function AdminPanel({ onBack }) {
   const [section, setSection] = useState(()=>{ try{ return sessionStorage.getItem("nwi_admin_section")||"home"; }catch(e){ return "home"; } });
   const [toast, setToast]     = useState(null);
   const [seeding, setSeeding] = useState(false);
@@ -177,29 +176,10 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
     setToast({ msg, err:err===true, undo });
     toastTimer.current = setTimeout(()=>setToast(null), undo||err ? 6000 : 3000);
   }, []);
-  const tryLogin  = () => {
-    if (ADMIN_CODES.includes(code.trim())) { onAuth(); setCode(""); }
-    else showToast("Invalid access code", true);
-  };
   const handleSeed = async () => {
     if (!(await confirmAction({ title:"Add starter data?", message:"Only for a brand new, empty app.", confirm:"Add starter data", cancel:"Not now" }))) return;
     setSeeding(true); await seedDatabase(); setSeeding(false);
   };
-
-  if (!authed) return (
-    <div style={{ minHeight:"100vh", background:"#07090e", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"'Barlow Condensed',sans-serif", padding:20 }}>
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800;900&display=swap');*{box-sizing:border-box;margin:0;padding:0;}`}</style>
-      <div style={{ ...s.card, width:"100%", maxWidth:360, textAlign:"center" }}>
-        <div style={{ fontSize:32, marginBottom:8 }}>🔐</div>
-        <div style={{ fontSize:22, fontWeight:800, color:"#e8edf3", marginBottom:4 }}>ADMIN PANEL</div>
-        <div style={{ fontSize:12, color:"rgba(255,255,255,0.3)", marginBottom:24 }}>Nuclear Whale Invitational</div>
-        <input type="password" placeholder="Enter access code" value={code} onChange={e=>setCode(e.target.value)} onKeyDown={e=>e.key==="Enter"&&tryLogin()} style={{ ...s.input, marginBottom:12, textAlign:"center", letterSpacing:"0.12em" }}/>
-        <button style={{ ...s.btnFire, width:"100%", marginBottom:10 }} onClick={tryLogin}>Unlock</button>
-        <button style={{ ...s.btnGhost, width:"100%" }} onClick={onBack}>← Back to App</button>
-        {toast&&<div style={{ marginTop:12, fontSize:13, color:toast.err?"#ff5555":"#4ade80" }}>{toast.msg}</div>}
-      </div>
-    </div>
-  );
 
   return (
     <div style={{ minHeight:"100vh", background:"#07090e", color:"#e8edf3", fontFamily:"'Barlow Condensed',sans-serif" }}>
@@ -241,6 +221,7 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
             </div>
           </section>
         ))}
+        {section==="home" && <button style={{ ...s.btnGhost, width:"100%", minHeight:48, fontSize:15, color:"#fff" }} onClick={signOutAdmin}>Sign out of admin</button>}
         {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} showToast={showToast} onSetUp={()=>go("rounds")}/>}
 
         {section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
@@ -2259,6 +2240,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
   const [notifBody, setNotifBody]   = useState("");
   const [sending, setSending]       = useState(false);
   const { data: fcmTokens } = useCollection("fcm_tokens");
+  const { data: priv } = useDocument("private", "push");
   const [uploadingImg, setUploadingImg] = useState(false);
 
   // Countdown "It's Time" image — uploads to Cloudinary and saves the URL immediately
@@ -2283,7 +2265,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       hcpFields[`teamFormat_${c.id}`] = meta?.teamFormats?.[c.id] ?? false;
       hcpFields[`compPts_${c.id}`] = meta?.compPts?.[c.id] ?? "";
     });
-    setForm({ name:meta.name||"", year:meta.year||"", date:meta.date||"", startTime:meta.startTime||"10:00", location:meta.location||"", course:meta.course||"", tagline:meta.tagline||"", workerUrl:meta.workerUrl||"", workerSecret:meta.workerSecret||"", weatherLocation:meta.weatherLocation||"", votingOpen:meta.votingOpen||false, superlativeCategories:(meta.superlativeCategories||[]), defaultHcpAllowance:meta.defaultHcpAllowance||"", defaultMatchPts:meta.defaultMatchPts||"2", dynamicColors:meta.dynamicColors||false, ...hcpFields });
+    setForm({ name:meta.name||"", year:meta.year||"", date:meta.date||"", startTime:meta.startTime||"10:00", location:meta.location||"", course:meta.course||"", tagline:meta.tagline||"", weatherLocation:meta.weatherLocation||"", votingOpen:meta.votingOpen||false, superlativeCategories:(meta.superlativeCategories||[]), defaultHcpAllowance:meta.defaultHcpAllowance||"", defaultMatchPts:meta.defaultMatchPts||"2", dynamicColors:meta.dynamicColors||false, ...hcpFields });
     setLoaded(true);
   }
 
@@ -2318,9 +2300,8 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
     if (!notifTitle.trim()) return showToast("Title is required", true);
     const tokens = (fcmTokens||[]).map(t=>t.token).filter(Boolean);
     if (tokens.length === 0) return showToast("No subscribers yet — no one has allowed notifications", true);
-    const workerUrl = meta?.workerUrl;
-    const workerSecret = meta?.workerSecret;
-    if (!workerUrl) return showToast("Cloudflare Worker URL not set — add it in Settings", true);
+    const { url: workerUrl, secret: workerSecret } = pushConnection(priv, meta);
+    if (!workerUrl) return showToast("Notifications aren't connected yet. Open Connection below.", true);
     setSending(true);
     try {
       const res = await fetch(workerUrl, {
@@ -2328,6 +2309,8 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
         headers: { "Content-Type": "application/json", "Authorization": `Bearer ${workerSecret||""}` },
         body: JSON.stringify({ tokens, title: notifTitle.trim(), message: notifBody.trim() }),
       });
+      if (res.status === 401 || res.status === 403) throw new Error("the notification key doesn't match the one in Cloudflare.");
+      if (!res.ok) throw new Error(`the notification service answered ${res.status}.`);
       const data = await res.json();
       await firestore.add("notifications", { title:notifTitle.trim(), body:notifBody.trim(), sentAt:new Date().toISOString(), sentTo:data.sent||0 });
       showToast(`📬 Sent to ${data.sent} subscriber${data.sent!==1?"s":""}!`);
@@ -2649,17 +2632,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       )}
 
       {/* Notifications & Access */}
-      <Panel title="Connection" note="Set up once. You rarely need this.">
-        <div style={{ marginTop:10 }}>
-          <div style={s.label}>Cloudflare Worker URL (for push notifications)</div>
-          <input style={s.input} value={form.workerUrl||""} onChange={e=>setForm(f=>({...f,workerUrl:e.target.value}))} placeholder="https://nwi-notif.your-name.workers.dev"/>
-        </div>
-        <div style={{ marginTop:10 }}>
-          <div style={s.label}>Worker Secret</div>
-          <input style={s.input} type="password" value={form.workerSecret||""} onChange={e=>setForm(f=>({...f,workerSecret:e.target.value}))} placeholder="The secret you set in Cloudflare"/>
-        </div>
-        <button style={{ ...s.btnFire, marginTop:14, width:"100%", minHeight:48, fontSize:15 }} onClick={save}>Save connection</button>
-      </Panel>
+      <PushConnection priv={priv} meta={meta} showToast={showToast}/>
 
       </>}
     </div>
