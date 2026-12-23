@@ -167,39 +167,42 @@ function flagstick(color) {
   return { group: g, pole, flag, tick: (t, wind) => { const p = geo.attributes.position, k = clamp(Math.hypot(wind.x, wind.y) / 8, 0.15, 1); for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 8) * 0.09 * x * (0.4 + k)); p.setY(i, base[i * 3 + 1] - x * (1 - k) * 0.55); } p.needsUpdate = true; flag.rotation.y = Math.atan2(wind.y, wind.x); } };
 }
 
-// Slope lines on the green, a yard apart: green is flat, yellow is a gentle slope, red is steep.
-// White beads run along them downhill, faster where it is steeper.
-function slopeLines() {
-  const group = new Group(), WIDE = 0.014, tint = new Color(), low = new Color("#1fe05a"), mid = new Color("#ffe03a"), high = new Color("#ff2a1f");
-  const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: DoubleSide, depthWrite: false, toneMapped: false }), beads = new InstancedMesh(new SphereGeometry(0.021, 8, 6), new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), 500);
-  beads.frustumCulled = false; group.visible = false; group.add(beads); let mesh = null, runs = [];
-  const colorAt = (x, y) => { const s = slope(x, y), k = Math.hypot(s.x, s.y); return k < 0.035 ? tint.lerpColors(low, mid, clamp((k - 0.012) / 0.023, 0, 1)) : tint.lerpColors(mid, high, clamp((k - 0.035) / 0.05, 0, 1)); };
+// The putting grid, lined up with the putt. Green is flat, yellow tilts, red is steep.
+// White dashes run along the lines downhill, in step with each other and quicker where it is steeper.
+function puttGrid() {
+  const group = new Group(), tint = new Color(), low = new Color("#19d65a"), mid = new Color("#ffd91f"), high = new Color("#ff2418"), WIDE = 0.02;
+  const mat = new ShaderMaterial({
+    transparent: true, depthWrite: false, side: DoubleSide, uniforms: { t: { value: 0 } },
+    vertexShader: "attribute vec3 tone; attribute vec2 flow; varying vec3 vTone; varying vec2 vFlow; void main(){ vTone = tone; vFlow = flow; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "uniform float t; varying vec3 vTone; varying vec2 vFlow; void main(){ float at = fract(vFlow.x - t * vFlow.y * 0.4), dash = vFlow.y < 0.5 ? 0.0 : smoothstep(0.0, 0.04, at) * (1.0 - smoothstep(0.34, 0.38, at)); gl_FragColor = vec4(mix(vTone, vec3(1.0), dash), mix(0.85, 1.0, dash)); }",
+  });
+  group.visible = false; let mesh = null;
+  const colorAt = (x, y) => { const s = slope(x, y), k = Math.hypot(s.x, s.y); return k < 0.028 ? tint.lerpColors(low, mid, clamp((k - 0.012) / 0.016, 0, 1)) : tint.lerpColors(mid, high, clamp((k - 0.028) / 0.017, 0, 1)); };
   return {
     group,
-    // Covers the ball, the hole and a little around both.
     show(from) {
-      const { pin } = HOLE, dx = pin.x - from.x, dy = pin.y - from.y, l2 = dx * dx + dy * dy || 1, pos = [], col = []; runs = [];
-      const near = (x, y) => { const u = clamp(((x - from.x) * dx + (y - from.y) * dy) / l2, 0, 1); return Math.hypot(x - from.x - dx * u, y - from.y - dy * u) < 3.6 && greenIn(x, y) > 0.15; };
-      const piece = (x1, y1, x2, y2) => {
-        if (!near(x1, y1) || !near(x2, y2)) return;
-        const across = x1 === x2, a = across ? WIDE : 0, b = across ? 0 : WIDE, corner = (x, y) => { pos.push(x, height(x, y) + 0.018, -y); const c = colorAt(x, y); col.push(c.r, c.g, c.b); };
-        corner(x1 - a, y1 - b); corner(x1 + a, y1 + b); corner(x2 + a, y2 + b); corner(x1 - a, y1 - b); corner(x2 + a, y2 + b); corner(x2 - a, y2 - b);
+      const { pin } = HOLE, d = Math.hypot(pin.x - from.x, pin.y - from.y) || 1, ux = (pin.x - from.x) / d, uy = (pin.y - from.y) / d, step = clamp(d / 8, 0.5, 1), side = 5, PARTS = 4;
+      const first = -2, last = Math.ceil(d / step) + 3, pos = [], tone = [], flow = [];
+      // a counts steps toward the hole, b counts steps to the right.
+      const spot = (a, b) => ({ x: from.x + (ux * a + uy * b) * step, y: from.y + (uy * a - ux * b) * step });
+      const cell = (a, b, along) => {
+        const p = spot(a, b), q = along ? spot(a + 1, b) : spot(a, b + 1); if (greenIn(p.x, p.y) < 0.1 || greenIn(q.x, q.y) < 0.1) return;
+        const drop = (height(p.x, p.y) - height(q.x, q.y)) / step, tilt = Math.abs(drop), pace = tilt < 0.006 ? 0 : tilt < 0.02 ? 1 : tilt < 0.038 ? 2 : 3;
+        const nx = (q.y - p.y) / step * WIDE, ny = -(q.x - p.x) / step * WIDE;
+        const corner = (u, s) => { const x = p.x + (q.x - p.x) * u + nx * s, y = p.y + (q.y - p.y) * u + ny * s, c = colorAt(x, y); pos.push(x, height(x, y) + 0.02, -y); tone.push(c.r, c.g, c.b); flow.push(drop > 0 ? u : 1 - u, pace); };
+        for (let i = 0; i < PARTS; i++) { const u = i / PARTS, w = (i + 1) / PARTS; corner(u, -1); corner(u, 1); corner(w, 1); corner(u, -1); corner(w, 1); corner(w, -1); }
       };
-      const X = Math.floor(GREEN.x - GREEN.a), Y = Math.floor(GREEN.y - GREEN.b);
-      for (let i = 0; i <= GREEN.a * 2 + 1; i++) for (let j = 0; j <= GREEN.b * 2 + 1; j++) {
-        const x = X + i, y = Y + j;
-        for (let k = 0; k < 4; k++) { piece(x + k / 4, y, x + (k + 1) / 4, y); piece(x, y + k / 4, x, y + (k + 1) / 4); }
-        [[1, 0], [0, 1]].forEach(([ax, ay]) => { if (runs.length < 500 && near(x, y) && near(x + ax, y + ay)) { const s = slope(x + ax / 2, y + ay / 2), down = -(s.x * ax + s.y * ay); if (Math.abs(down) > 0.004) runs.push({ x, y, ax, ay, down, off: ((x * 7 + y * 13) % 10) / 10 }); } });
-      }
+      for (let a = first; a <= last; a++) for (let b = -side; b <= side; b++) { if (a < last) cell(a, b, true); if (b < side) cell(a, b, false); }
       if (mesh) { group.remove(mesh); mesh.geometry.dispose(); }
-      const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
-      mesh = new Mesh(geo, mat); group.add(mesh); beads.count = runs.length; group.visible = true;
+      const geo = new BufferGeometry(), put = (name, list, n) => geo.setAttribute(name, new BufferAttribute(new Float32Array(list), n)); put("position", pos, 3); put("tone", tone, 3); put("flow", flow, 2);
+      mesh = new Mesh(geo, mat); mesh.frustumCulled = false; group.add(mesh); group.visible = true;
     },
     hide() { group.visible = false; },
-    tick(t, o) { if (!group.visible) return; runs.forEach((r, i) => { const go = (t * clamp(Math.abs(r.down) * 14, 0.12, 1.3) + r.off) % 1, u = r.down > 0 ? go : 1 - go, x = r.x + r.ax * u, y = r.y + r.ay * u; o.position.copy(at(x, y, 0.03)); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); beads.setMatrixAt(i, o.matrix); }); beads.instanceMatrix.needsUpdate = true; },
+    tick(t) { mat.uniforms.t.value = t % 1000; },
   };
 }
 
+// Slope lines on the green, a yard apart: green is flat, yellow is a gentle slope, red is steep.
 function label(text, color) {
   const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d");
   g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; let size = 84; do { g.font = `900 ${size}px 'Barlow Condensed',Arial`; size -= 4; } while (g.measureText(text).width > 236 && size > 20);
@@ -295,7 +298,7 @@ export function createScene(canvas, { team, name, look: style, wind }) {
   const arrow = document.createElement("canvas"); arrow.width = arrow.height = 64; const pen = arrow.getContext("2d"); pen.fillStyle = "#ffffff"; pen.strokeStyle = "#07090e"; pen.lineWidth = 5; pen.lineJoin = "round"; pen.beginPath(); pen.moveTo(10, 14); pen.lineTo(54, 14); pen.lineTo(32, 56); pen.closePath(); pen.stroke(); pen.fill();
   const pointer = new Sprite(new SpriteMaterial({ map: new CanvasTexture(arrow), sizeAttenuation: false, depthTest: false, fog: false, toneMapped: false })); pointer.center.set(0.5, 0); pointer.scale.setScalar(0.032); pointer.position.copy(at(HOLE.pin.x, HOLE.pin.y, 3.2)); scene.add(pointer);
   const line = new InstancedMesh(new CircleGeometry(0.035, 10).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#ffd700", toneMapped: false }), 40); line.frustumCulled = false; line.count = 0; scene.add(line);
-  const read = slopeLines(); scene.add(read.group);
+  const read = puttGrid(); scene.add(read.group);
   const splash = new InstancedMesh(new SphereGeometry(0.07, 6, 5), new MeshBasicMaterial({ color: "#e8f6ff" }), 36); splash.visible = false; splash.frustumCulled = false; scene.add(splash);
   const blades = new BufferGeometry(); blades.setAttribute("position", new BufferAttribute(new Float32Array([-0.012, 0, 0, 0.012, 0, 0, 0.006, 0.13, 0.02, 0.014, 0, 0.02, 0.03, 0, 0.035, 0.045, 0.1, 0.01]), 3)); blades.setAttribute("normal", new BufferAttribute(new Float32Array(Array(6).fill([0, 1, 0]).flat()), 3));
   const grass = new InstancedMesh(blades, new MeshStandardMaterial({ side: DoubleSide, roughness: 1 }), 5200); grass.receiveShadow = true; grass.frustumCulled = false; scene.add(grass);
@@ -339,7 +342,7 @@ export function createScene(canvas, { team, name, look: style, wind }) {
       const k = snap ? 1 : 1 - Math.exp(-d.dt * (kind === "flight" ? 3.2 : 4.5)); eye.lerp(wantEye, k); look.lerp(wantLook, snap ? 1 : 1 - Math.exp(-d.dt * 7)); camera.position.copy(eye); camera.lookAt(look);
     },
     draw(t, dt) {
-      water.tick(t); frog.tick(t); read.tick(t, o); flag.tick(t, wind);
+      water.tick(t); frog.tick(t); read.tick(t); flag.tick(t, wind);
       if (splashAt) { splashAt.t += dt; for (let i = 0; i < 36; i++) { const a = i * 2.4, v = 1 + (i % 5) * 0.55, s = splashAt.t; o.position.set(splashAt.x + Math.cos(a) * v * s, Math.max(-1, (3 + i % 7) * s - 5.4 * s * s), -splashAt.y + Math.sin(a) * v * s); o.scale.setScalar(1.6); o.updateMatrix(); splash.setMatrixAt(i, o.matrix); } splash.instanceMatrix.needsUpdate = true; if (splashAt.t > 1.6) { splashAt = null; splash.visible = false; } }
       ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position) * 0.12, 1, 30));
       pointer.visible = camera.position.distanceTo(pointer.position) > 45;

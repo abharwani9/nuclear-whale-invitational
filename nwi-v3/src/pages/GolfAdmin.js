@@ -1,12 +1,12 @@
 // src/pages/GolfAdmin.js
 import { useCollection, firestore } from "../firebase/hooks";
 import { confirmAction } from "../components/ConfirmDialog";
-import { PLACES } from "../lib/golf";
+import { PLACES, ROUNDS } from "../lib/golf";
 
 export default function GolfAdmin({ showToast }) {
   const { data: rounds, loading } = useCollection("golf_rounds");
   const list = [...rounds].sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt)));
-  const courseName = (r) => { const p = PLACES.find(c => c.id === r.place); return p ? `${p.name}, ${p.note.toLowerCase()}` : "Drumlins (old game)"; };
+  const courseName = (r) => { const p = PLACES.find(c => c.id === r.place); return p ? `${p.name}, ${ROUNDS.find(c => c.id === r.course)?.label || "short round"}` : "Drumlins (old game)"; };
 
   const remove = async (r) => {
     if (!(await confirmAction({ title: `Delete ${r.playedBy}'s round of ${r.gross}?`, message: "It comes off the golf leaderboard for everyone.", confirm: "Delete round" }))) return;

@@ -744,7 +744,7 @@ export default function PublicApp({ onGoAdmin }) {
               NUCLEAR WHALE<br/>INVITATIONAL
             </h1>
           </div>
-          <SideGrid ids={teamIds}>
+          {tab!=="golf" && <SideGrid ids={teamIds}>
             {id => {
               const t = T.of(id);
               return (
@@ -755,7 +755,7 @@ export default function PublicApp({ onGoAdmin }) {
                 </div>
               );
             }}
-          </SideGrid>
+          </SideGrid>}
         </div>
       </div>
 

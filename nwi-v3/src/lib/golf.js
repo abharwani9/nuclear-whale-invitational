@@ -2,10 +2,21 @@
 // Helpers for the in-app golf game: who can be played, and how rounds are ranked.
 import { TEAM_IDS, wonTitle } from "./teams";
 
-// The courses you can play. "holes" are hole numbers; the database files anything under 9 holes as "short".
+// The courses you can play. "holes" are the ones built so far. Only 9 and 18 hole rounds go on a leaderboard.
 export const PLACES = [
-  { id: "owls-6", name: "Owl's Nest", note: "Hole 6, par 4", par: 4, holes: [6], index: [11] },
+  { id: "owls", name: "Owl's Nest", note: "Hole 6 is ready, the rest is on the way", holes: [6], pars: [4], index: [11] },
 ];
+export const ROUNDS = [{ id: "all", label: "18 holes" }, { id: "front", label: "Front 9" }, { id: "back", label: "Back 9" }];
+
+// What players see when they pick a golfer: [powerup, what it does].
+const POWERS = {
+  "akash bharwani": ["Glamour Muscles", "One huge drive"], "james curtis": ["Big Dawg", "Random drives go up to 400 yards"], "john hickey": ["Good at Golf", "No powerup needed"],
+  "chris vargas": ["Cart Whip", "A better lie after a bad shot"], "patrick mcglew": ["Transfusion", "A drink steadies the next shot"], "francis sirois": ["Quick Draw", "A chance to chip in"],
+  "matt sirois": ["Sunday Tiger", "Every shot is a hole in one, solo only"], "will sirois": ["Clinic", "One long putt made easy"], "chuck curtis": ["Mulligan", "One do-over"],
+  "jimmy lawless": ["Mr. Consistent", "Dead straight, 100 yards, every club"], "josh pritchard": ["Foot Wedge", "Nudges the ball out of trouble"], "greg domico": ["Flop Shot", "Stops dead on the green"],
+  "curt chapin": ["Boat Day", "Skips off the water once"], "spencer ritchie": ["Cart Path Bounce", "50 extra yards off the path"], "matt mcisaac": ["Tomahawk", "A low shot that cuts through wind"], "baby bharwani": ["Poppin' Bottles", "A random big boost"],
+};
+export const powerOf = (name) => POWERS[String(name || "").trim().toLowerCase()];
 
 export const toPar = (n) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
 export const netToPar = (r) => Number(r.net) - Number(r.par);
@@ -28,10 +39,10 @@ export function buildGolfers({ roster, drafts, history, stats, ids = TEAM_IDS })
   });
 }
 
-// Best net round per person. Rounds are ranked by net score, then gross.
-export function leaderboard(rounds, place) {
+// Best net round per person on one course, for 18 holes, the front 9 or the back 9. Rounds are ranked by net score, then gross.
+export function leaderboard(rounds, place, course) {
   const best = {};
-  (rounds || []).filter(r => r.place === place && Number.isFinite(netToPar(r))).forEach(r => {
+  (rounds || []).filter(r => r.place === place && r.course === course && r.ranked !== false && Number.isFinite(netToPar(r))).forEach(r => {
     const who = r.playedBy || r.golfer;
     const cur = best[who];
     if (!cur || netToPar(r) < netToPar(cur) || (netToPar(r) === netToPar(cur) && r.gross < cur.gross)) best[who] = r;
@@ -52,8 +63,9 @@ export function teamRace(board, teamOf, ids = TEAM_IDS) {
 export function makeRound({ place, golfer, strokes, year, now = new Date() }) {
   const handicap = Math.max(0, Math.min(36, Math.round(Number(golfer.handicap)) || 0));
   const nets = strokes.map((s, i) => s - Math.floor(handicap / 18) - (handicap % 18 >= place.index[i] ? 1 : 0)), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const size = place.holes.length, course = size === 18 ? "all" : size === 9 ? (place.holes[0] === 1 ? "front" : "back") : "short";
   return {
     id: `${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 8)}`, place: place.id, golfer: golfer.name, team: golfer.team, hcp: handicap,
-    course: "short", ranked: false, holes: place.holes, strokes, nets, par: place.par, gross: sum(strokes), net: sum(nets), year: Number(year) || now.getFullYear(), playedAt: now.toISOString(),
+    course, ranked: course !== "short", holes: place.holes, strokes, nets, par: sum(place.pars), gross: sum(strokes), net: sum(nets), year: Number(year) || now.getFullYear(), playedAt: now.toISOString(),
   };
 }

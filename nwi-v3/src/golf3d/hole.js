@@ -58,7 +58,7 @@ export function height(x, y) {
   h = mix(h, -2.2, smooth(1.14, 0.86, pondReach(x, y)));
   const g = greenReach(x, y);
   if (g < 1.9) {
-    const top = 7 + 0.018 * (y - GREEN.y) + 0.012 * (x - GREEN.x) + 0.28 * smooth(-1, 8, y - GREEN.y - 2);
+    const u = x - GREEN.x, v = y - GREEN.y, top = 7 + 0.013 * v + 0.007 * u + 0.24 * smooth(1, 10, v) - 0.075 * Math.sin(u / 3.6 + 2.1) * Math.cos(v / 4.4 + 0.9); // a gentle tilt, a back tier and rolls, with the hole in a soft hollow
     h = mix(top, h, smooth(1.12, 1.9, g));
   }
   const b = bunkerReach(x, y);
