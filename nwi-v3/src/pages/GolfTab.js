@@ -3,13 +3,14 @@
 // runs in a full-screen frame; this page gives it the roster and saves the scores.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCollection, firestore } from "../firebase/hooks";
+import { TeamMark } from "../components/Teams";
 import { COURSES, buildGolfers, leaderboard, netToPar, teamRace, toPar } from "../lib/golf";
 
 const UNSAVED = "nwi_golf_unsaved";
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage is full or blocked */ } };
 
-export default function GolfTab({ roster, drafts, history, stats, year }) {
+export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const { data: rounds, loading } = useCollection("golf_rounds");
   const [playing, setPlaying] = useState(null); // null, or { challenge }
   const [course, setCourse] = useState("all");
@@ -20,7 +21,7 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
   const nameRef = useRef(null);
   const frame = useRef(null);
 
-  const golfers = useMemo(() => buildGolfers({ roster, drafts, history, stats }), [roster, drafts, history, stats]);
+  const golfers = useMemo(() => buildGolfers({ roster, drafts, history, stats, ids: T.list.map(t => t.id) }), [roster, drafts, history, stats, T]);
   const teamOf = (name) => golfers.find(g => g.name === name)?.team;
   const photoOf = (name) => golfers.find(g => g.name === name)?.photo;
 
@@ -38,7 +39,7 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
     const onMessage = async (e) => {
       if (e.origin !== window.location.origin || e.source !== frame.current?.contentWindow) return;
       if (e.data?.type === "nwi-golf:ready") {
-        frame.current.contentWindow.postMessage({ type: "nwi-golf:config", golfers, challenge: playing.challenge || null }, window.location.origin);
+        frame.current.contentWindow.postMessage({ type: "nwi-golf:config", golfers, teams: Object.values(T.byId), challenge: playing.challenge || null }, window.location.origin);
       } else if (e.data?.type === "nwi-golf:exit") {
         setPlaying(null);
       } else if (e.data?.type === "nwi-golf:result") {
@@ -59,7 +60,7 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("message", onMessage); document.body.style.overflow = overflow; };
-  }, [playing, golfers, me, year, save]);
+  }, [playing, golfers, T, me, year, save]);
 
   const retry = async () => {
     const results = await Promise.all(unsaved.map(save));
@@ -74,7 +75,7 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
   };
 
   const board = leaderboard(rounds, course);
-  const race = teamRace(board, teamOf);
+  const race = teamRace(board, teamOf, T.list.map(t => t.id));
   const recent = [...rounds].sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt))).slice(0, 6);
   const challengeFrom = (r) => ({ name: r.playedBy, seed: r.seed, course: r.course, holes: r.holes, nets: r.nets, net: r.net });
   const h2 = { fontSize: 18, fontWeight: 800, margin: "26px 0 10px" };
@@ -112,10 +113,10 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
       </div>
 
       {board.length > 0 && (
-        <div className="card" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", textAlign: "center", padding: "12px 8px", marginBottom: 10 }}>
-          {[["nukes", "☢️ Nukes", "#ff4500"], ["whales", "🐋 Whales", "#00aaff"]].map(([id, label, color]) => (
+        <div className="card" style={{ display: "grid", gridTemplateColumns: `repeat(${T.count},minmax(0,1fr))`, textAlign: "center", padding: "12px 8px", marginBottom: 10 }}>
+          {T.list.map(({ id, name, color }) => (
             <div key={id}>
-              <div style={{ fontSize: 14, fontWeight: 700, color }}>{label}</div>
+              <div style={{ fontSize: 14, fontWeight: 700, color }}><TeamMark team={T.of(id)} size={14}/> {name}</div>
               <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.1 }}>{race[id].score === null ? "–" : toPar(race[id].score)}</div>
               <div style={{ fontSize: 13, color: muted }}>{race[id].players ? `average of ${race[id].players}` : "no rounds yet"}</div>
             </div>

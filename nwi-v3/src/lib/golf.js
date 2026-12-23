@@ -1,5 +1,6 @@
 // src/lib/golf.js
 // Helpers for the in-app golf game: who can be played, and how rounds are ranked.
+import { TEAM_IDS, wonTitle } from "./teams";
 
 export const COURSES = [
   { id: "all", label: "18 holes" },
@@ -11,15 +12,14 @@ export const toPar = (n) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
 export const netToPar = (r) => Number(r.net) - Number(r.par);
 
 // Everyone on the roster becomes a golfer, on the team they were last drafted to.
-export function buildGolfers({ roster, drafts, history, stats }) {
+// `ids` are this year's teams; an older team is only used if they were never on one of those.
+export function buildGolfers({ roster, drafts, history, stats, ids = TEAM_IDS }) {
   const byYear = [...(drafts || [])].sort((a, b) => Number(b.year) - Number(a.year));
   return (roster || []).filter(p => p.name).map(p => {
-    const team = byYear.map(d => d.assignments?.[p.name]).find(t => t === "nukes" || t === "whales");
+    const teams = byYear.map(d => d.assignments?.[p.name]).filter(t => TEAM_IDS.includes(t));
+    const team = teams.find(t => ids.includes(t)) || teams[0];
     if (!team) return null;
-    const titles = (history || []).filter(h => {
-      const t = byYear.find(d => String(d.year) === String(h.year))?.assignments?.[p.name];
-      return (h.winner === "THE NUKES" && t === "nukes") || (h.winner === "THE WHALES" && t === "whales");
-    }).map(h => h.year).sort();
+    const titles = (history || []).filter(h => wonTitle(h, p.name, drafts)).map(h => h.year).sort();
     const st = stats?.[p.name];
     return {
       name: p.name, team, handicap: p.handicap ?? "", photo: p.photoURL || "", nickname: p.nickname || "",
@@ -41,10 +41,10 @@ export function leaderboard(rounds, course) {
 }
 
 // Average of each side's best rounds, so the bigger group has no advantage.
-export function teamRace(board, teamOf) {
+export function teamRace(board, teamOf, ids = TEAM_IDS) {
   const avg = (team) => {
     const list = board.filter(r => (teamOf(r.playedBy) || r.team) === team).map(netToPar);
     return list.length ? { players: list.length, score: Math.round(list.reduce((a, b) => a + b, 0) / list.length * 10) / 10 } : { players: 0, score: null };
   };
-  return { nukes: avg("nukes"), whales: avg("whales") };
+  return Object.fromEntries(ids.map(id => [id, avg(id)]));
 }

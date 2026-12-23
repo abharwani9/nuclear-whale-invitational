@@ -4,10 +4,12 @@ import { useState } from "react";
 import { firestore } from "../firebase/hooks";
 import { mergeRoundResults } from "../lib/scoring";
 import { confirmAction } from "../components/ConfirmDialog";
+import { showPts, teamsConfig } from "../lib/teams";
+import { Score } from "../components/Teams";
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
-export default function CloseOut({ history, rounds, competitions, meta, showToast }) {
+export default function CloseOut({ history, rounds, competitions, meta, T, showToast }) {
   const year = Number(meta?.year || new Date().getFullYear());
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -19,7 +21,7 @@ export default function CloseOut({ history, rounds, competitions, meta, showToas
 
   const save = async () => {
     if (opts.clearRounds && rounds.length && !(await confirmAction({
-      title: `Delete all ${rounds.length} rounds?`,
+      title: rounds.length === 1 ? "Delete the round?" : `Delete all ${rounds.length} rounds?`,
       message: `The live leaderboard goes blank for everyone and Enter Scores will be empty. The ${year} results stay in History.${result.pending ? ` ${plural(result.pending, "match", "matches")} without a result will be lost.` : ""}`,
       confirm: "Delete rounds", cancel: "Go back",
     }))) return;
@@ -27,9 +29,11 @@ export default function CloseOut({ history, rounds, competitions, meta, showToas
     try {
       const data = {
         matches: result.matches,
-        nukes_pts: score.nukes,
-        whales_pts: score.whales,
-        winner: score.winner,
+        ...Object.fromEntries(T.list.map(t => [`${t.id}_pts`, score.points[t.id]])),
+        winner: score.winner ? T.of(score.winner).full : "TBD",
+        winnerTeam: score.winner,
+        // This year keeps its own team names and colors, whatever they are renamed to later.
+        teams: teamsConfig(T),
         ...(opts.review ? { reviewData: { generated: new Date().toISOString() } } : {}),
       };
       // Everything is saved together, so a dropped connection can't leave it half done.
@@ -68,15 +72,19 @@ export default function CloseOut({ history, rounds, competitions, meta, showToas
       {open && (
         <div style={{ marginTop: 14, borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: 14 }}>
           <div style={{ fontSize: 26, fontWeight: 900, textAlign: "center" }}>
-            <span style={{ color: "#ff4500" }}>Nukes {score.nukes}</span> <span style={{ color: "rgba(255,255,255,0.4)" }}>–</span> <span style={{ color: "#00aaff" }}>{score.whales} Whales</span>
+            <Score points={score.points} teams={T.list} show={showPts}/>
           </div>
+          <div style={{ textAlign: "center", fontSize: 16, fontWeight: 700, marginBottom: 4 }}>
+            {score.winner ? <span style={{ color: T.of(score.winner).color }}>{T.of(score.winner).label} win</span> : "No outright winner"}
+          </div>
+          {T.count === 2 && score.points.invitationals > 0 && <div role="status" style={{ background: "rgba(255,200,0,0.12)", borderRadius: 10, padding: "10px 12px", fontSize: 14, marginBottom: 6 }}>Some matches include {T.of("invitationals").name}, but {year} is set to two teams. Change that under Teams, or fix those matches first.</div>}
           <div style={{ textAlign: "center", fontSize: 14, color: "rgba(255,255,255,0.65)", marginBottom: 10 }}>
             {plural(result.added, "new result")}, {result.already} already in History
           </div>
           {result.pending > 0 && <div role="status" style={{ background: "rgba(255,200,0,0.12)", borderRadius: 10, padding: "10px 12px", fontSize: 14, marginBottom: 6 }}>{plural(result.pending, "match has", "matches have")} no result yet and won't be counted.</div>}
           {result.conflicts > 0 && check("preferRounds", "Use the results from Rounds", `${plural(result.conflicts, "result differs", "results differ")} between Rounds and History.`)}
           {check("review", "Create the Year in Review", "Stays hidden from players until you unlock it below.")}
-          {check("clearRounds", `Delete all ${rounds.length} rounds`, "Clears the live leaderboard. This can't be undone.")}
+          {check("clearRounds", rounds.length === 1 ? "Delete the round" : `Delete all ${rounds.length} rounds`, "Clears the live leaderboard. This can't be undone.")}
           {check("advance", `Start ${year + 1}`, "Switches the app to next year's tournament.")}
           <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
             <button onClick={() => setOpen(false)} disabled={busy} style={{ ...btn, flex: 1, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.18)", color: "#e8edf3" }}>Not yet</button>

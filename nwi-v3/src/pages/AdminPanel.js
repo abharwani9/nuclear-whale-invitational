@@ -8,12 +8,97 @@ import ScoreEntry from "./ScoreEntry";
 import CloseOut from "./CloseOut";
 import GolfAdmin from "./GolfAdmin";
 import MenuAdmin from "./MenuAdmin";
+import TeamsAdmin from "./TeamsAdmin";
 import PushConnection, { pushConnection } from "./PushConnection";
 import { signOutAdmin } from "../firebase/useAdmin";
 import Panel from "../components/Panel";
 import { PRACTICE } from "../firebase/practice";
 import { confirmAction } from "../components/ConfirmDialog";
 import { useMatchups, newMatchupId } from "../lib/useMatchups";
+import { TEAM_IDS, cleanAssignments, emptySides, isResult, matchPlayers, matchSides, names, resultOptions, showPts, teamsForYear, tint, winnerOf, withResult, yearPoints } from "../lib/teams";
+import { MatchSides, Score, TeamMark } from "../components/Teams";
+
+// Which teams meet: every pair, or all three at once.
+const pairings = (T) => {
+  const ids = T.list.map(t => t.id);
+  if (ids.length === 2) return [ids];
+  return [[ids[0], ids[1]], [ids[0], ids[2]], [ids[1], ids[2]], ids];
+};
+const pairingLabel = (ids, T) => ids.length > 2 ? "All three teams" : ids.map(id => T.of(id).name).join(" v ");
+
+// Only shown in a three-team year, or for a match that already has the third team.
+function SidesSelect({ sides, T, onChange, label = "Who plays" }) {
+  if (T.count === 2 && !sides.includes("invitationals")) return null;
+  const options = pairings(T), value = sides.join();
+  const all = options.some(o => o.join() === value) ? options : [sides, ...options];
+  return (
+    <select aria-label={label} style={{ ...s.select, minHeight: 42, marginBottom: 8 }} value={value} onChange={e => onChange(e.target.value.split(","))}>
+      {all.map(o => <option key={o.join()} value={o.join()}>{pairingLabel(o, T)}</option>)}
+    </select>
+  );
+}
+// Keeps the players of teams that stay. The old result no longer applies.
+const withSides = (m, ids) => {
+  const rest = { ...m };
+  TEAM_IDS.forEach(id => delete rest[id]);
+  return withResult({ ...rest, ...emptySides(ids), ...Object.fromEntries(ids.filter(id => m[id]).map(id => [id, m[id]])) }, null);
+};
+
+function SidePickers({ m, T, namesFor, onPick }) {
+  const ids = matchSides(m);
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: ids.length > 2 ? "1fr" : "1fr 1fr", gap: 8, marginBottom: 8 }}>
+      {ids.map(id => {
+        const team = T.of(id), list = namesFor(id);
+        return (
+          <div key={id}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: team.color, marginBottom: 4 }}><TeamMark team={team} size={13}/> {team.name}</div>
+            <div style={ids.length > 2 ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 } : undefined}>
+              {[0, 1].map(i => {
+                const value = m[id]?.[i] || "";
+                return (
+                  <select key={i} aria-label={`${team.name} player ${i + 1}`} style={{ ...s.select, marginBottom: 4 }} value={value} onChange={e => onPick(id, i, e.target.value)}>
+                    <option value="">— Player —</option>
+                    {(value && !list.includes(value) ? [value, ...list] : list).map(n => <option key={n}>{n}</option>)}
+                  </select>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ResultButtons({ m, T, onPick, clear = false }) {
+  const look = (on, color) => ({ minHeight: 36, padding: "4px 10px", borderRadius: 8, border: `1px solid ${on ? color : "rgba(255,255,255,0.12)"}`, background: on ? tint(color, 0.18) : "none", color: on ? "#fff" : "rgba(255,255,255,0.6)", fontFamily: "inherit", fontSize: 13, fontWeight: 700, cursor: "pointer" });
+  return (
+    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
+      {resultOptions(m, T).map(o => { const on = isResult(m, o); return <button key={o.key} aria-pressed={on} onClick={() => onPick(o.winner, o.tied)} style={look(on, o.color)}>{o.label}</button>; })}
+      {clear && m.winner && <button onClick={() => onPick(null)} style={look(false, "#ffffff")}>Clear</button>}
+    </div>
+  );
+}
+
+// Who has no match in a round, and who has more than one.
+function RoundPlayers({ matchups, assignments, T }) {
+  const seen = {}, groups = new Set();
+  matchups.forEach(m => {
+    if (m.scrambleGroup) { if (groups.has(m.scrambleGroup)) return; groups.add(m.scrambleGroup); }
+    matchPlayers(m).forEach(n => { seen[n] = (seen[n] || 0) + 1; });
+  });
+  if (!Object.keys(seen).length) return null;
+  const out = Object.keys(assignments).filter(n => T.list.some(t => t.id === assignments[n]) && !seen[n]);
+  const twice = Object.keys(seen).filter(n => seen[n] > 1);
+  if (!out.length && !twice.length) return null;
+  return (
+    <div style={{ fontSize: 14, color: "rgba(255,255,255,0.65)", lineHeight: 1.4, marginTop: 10 }}>
+      {out.length > 0 && <div><strong>Sitting out:</strong> {out.sort().join(", ")}</div>}
+      {twice.length > 0 && <div><strong>More than one match:</strong> {twice.sort().join(", ")}</div>}
+    </div>
+  );
+}
 
 // Saves when you leave the field, so typing "2.5" isn't cut short or saved per key.
 function PointsInput({ value, onSave, ...props }) {
@@ -123,7 +208,7 @@ const GROUPS = [
   { name:"Tournament", items:[
     { id:"score",         label:"Enter Scores",     icon:"✅", hint:"Tap who won" },
     { id:"rounds",        label:"Rounds",           icon:"⚔️", hint:"Matchups and pairings" },
-    { id:"draft",         label:"Teams",            icon:"🎲", hint:"Who is on which team" },
+    { id:"draft",         label:"Teams",            icon:"🎲", hint:"Two or three, and players" },
     { id:"schedule",      label:"Schedule",         icon:"📅", hint:"Events and lodging" },
   ]},
   { name:"Players and prizes", items:[
@@ -168,7 +253,8 @@ export default function AdminPanel({ onBack }) {
     setSection(id);
     window.scrollTo(0, 0);
   };
-  const matchCount = rounds.reduce((n, r) => n + (r.matchups||[]).filter(m => [...(m.nukes||[]), ...(m.whales||[])].some(Boolean) && !m.winner).length, 0);
+  const T = teamsForYear(meta?.year, meta, history);
+  const matchCount = rounds.reduce((n, r) => n + (r.matchups||[]).filter(m => matchPlayers(m).length && !m.winner).length, 0);
 
   const toastTimer = useRef(null);
   const showToast = useCallback((msg, err=false, undo=null) => {
@@ -222,11 +308,11 @@ export default function AdminPanel({ onBack }) {
           </section>
         ))}
         {section==="home" && <button style={{ ...s.btnGhost, width:"100%", minHeight:48, fontSize:15, color:"#fff" }} onClick={signOutAdmin}>Sign out of admin</button>}
-        {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} showToast={showToast} onSetUp={()=>go("rounds")}/>}
+        {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} T={T} showToast={showToast} onSetUp={()=>go("rounds")}/>}
 
         {section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
-        {section==="draft"        && <DraftSection roster={roster} drafts={drafts} showToast={showToast}/>}
-        {section==="rounds"       && <RoundsSection rounds={rounds} roster={roster} drafts={drafts} competitions={competitions} meta={meta} showToast={showToast}/>}
+        {section==="draft"        && <TeamsAdmin roster={roster} drafts={drafts} rounds={rounds} history={history} meta={meta} T={T} showToast={showToast}/>}
+        {section==="rounds"       && <RoundsSection rounds={rounds} roster={roster} drafts={drafts} competitions={competitions} meta={meta} T={T} showToast={showToast}/>}
         {section==="schedule"     && <ScheduleSection schedule={schedule} meta={meta} showToast={showToast}/>}
         {section==="competitions" && <CompetitionsSection competitions={competitions} showToast={showToast}/>}
         {section==="hole"         && <HoleInOneSection roster={roster} holePool={holePool} meta={meta} showToast={showToast}/>}
@@ -470,127 +556,8 @@ function RosterSection({ roster, showToast }) {
   );
 }
 
-// ── DRAFT / TEAM ASSIGNMENTS PER YEAR ──────────────────────────────────────
-function DraftSection({ roster, drafts, showToast }) {
-  const blankForm = { year: new Date().getFullYear().toString(), notes: "" };
-  const [form, setForm]           = useState(blankForm);
-  const [editing, setEditing]     = useState(null);
-  const [assignments, setAssignments] = useState({});  // name → "nukes"|"whales"|"out"
-
-  const startEdit = (d) => {
-    setEditing(d.id);
-    setForm({ year: d.year, notes: d.notes || "" });
-    // Pre-fill: everyone in roster starts as "out", override with saved
-    const init = {};
-    roster.forEach(p => { init[p.name] = "out"; });
-    Object.entries(d.assignments || {}).forEach(([n, t]) => { init[n] = t; });
-    setAssignments(init);
-  };
-
-  const startNew = () => {
-    const init = {};
-    roster.forEach(p => { init[p.name] = "out"; });
-    setEditing("new");
-    setForm(blankForm);
-    setAssignments(init);
-  };
-
-  const save = async () => {
-    if (!form.year) return showToast("Year required", true);
-    // Only save players who are actually on a team
-    const active = {};
-    Object.entries(assignments).forEach(([n, t]) => { if (t !== "out") active[n] = t; }); // tbd, nukes, whales all saved
-    try {
-      const data = { year: Number(form.year), notes: form.notes, assignments: active, updatedAt: new Date().toISOString() };
-      if (editing && editing !== "new") { await firestore.update("drafts", editing, data); showToast("Draft saved!"); }
-      else { await firestore.add("drafts", { ...data, createdAt: new Date().toISOString() }); showToast("Draft created!"); }
-      setEditing(null); setAssignments({});
-    } catch(e) { showToast("Error: " + e.message, true); }
-  };
-
-  const nukes  = roster.filter(p => assignments[p.name] === "nukes");
-  const whales = roster.filter(p => assignments[p.name] === "whales");
-  const out    = roster.filter(p => !assignments[p.name] || assignments[p.name] === "out");
-
-  return (
-    <div>
-      <div style={s.sectionTitle}>🎲 Draft / Team Assignments</div>
-      <div style={{ fontSize:13, color:"rgba(255,255,255,0.4)", marginBottom:16, fontFamily:"'Barlow',sans-serif" }}>
-        Assign players from the master roster to teams for each tournament year. Players not assigned are marked as not competing.
-      </div>
-
-      {!editing && <button style={{ ...s.btnFire, marginBottom:16 }} onClick={startNew}>+ New Draft Year</button>}
-
-      {editing && (
-        <div style={s.card}>
-          <div style={{ fontSize:14, fontWeight:700, marginBottom:14, color:"#ff8c00" }}>✏️ {editing==="new"?"New Draft":"Edit Draft"}</div>
-          <div style={s.grid2}>
-            <div><div style={s.label}>Year</div><input style={s.input} type="number" value={form.year} onChange={e=>setForm(f=>({...f,year:e.target.value}))}/></div>
-            <div><div style={s.label}>Notes</div><input style={s.input} value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} placeholder="e.g. snake draft"/></div>
-          </div>
-
-          <div style={{ marginTop:16 }}>
-            <div style={s.label}>Assign Players</div>
-            <div style={{ fontSize:12, color:"rgba(255,255,255,0.3)", marginBottom:10 }}>Select a team for each player, or leave as "Not Playing"</div>
-            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-              {roster.map(p => (
-                <div key={p.name} style={{ display:"flex", alignItems:"center", gap:10, padding:"9px 12px", background:"rgba(255,255,255,0.03)", borderRadius:8, border:`1px solid ${assignments[p.name]==="nukes"?"rgba(255,69,0,0.3)":assignments[p.name]==="whales"?"rgba(0,170,255,0.25)":"rgba(255,255,255,0.06)"}` }}>
-                  {p.photoURL ? <img src={p.photoURL} alt={p.name} style={{ width:30, height:30, borderRadius:"50%", objectFit:"cover" }}/> : <div style={{ width:30, height:30, borderRadius:"50%", background:"rgba(255,255,255,0.06)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:13, fontWeight:800 }}>{p.name?.[0]}</div>}
-                  <div style={{ flex:1, fontSize:14, fontWeight:600 }}>{p.name}</div>
-                  <div style={{ display:"flex", gap:4 }}>
-                    {[["nukes","☢️","#ff4500"],["whales","🐋","#00aaff"],["tbd","❓","#ffd700"],["out","✗","rgba(255,255,255,0.3)"]].map(([val,emoji,color])=>(
-                      <button key={val} onClick={()=>setAssignments(a=>({...a,[p.name]:val}))}
-                        style={{ padding:"4px 10px", borderRadius:8, border:`1px solid ${assignments[p.name]===val?color:"rgba(255,255,255,0.1)"}`, background:assignments[p.name]===val?"rgba(255,255,255,0.1)":"none", color:assignments[p.name]===val?color:"rgba(255,255,255,0.35)", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>
-                        {emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Summary */}
-            <div style={{ marginTop:14, display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, textAlign:"center" }}>
-              {[["☢️ Nukes",nukes.length,"#ff4500"],["🐋 Whales",whales.length,"#00aaff"],["❓ TBD",roster.filter(p=>assignments[p.name]==="tbd").length,"#ffd700"],["Not Playing",out.length,"rgba(255,255,255,0.3)"]].map(([l,n,c])=>(
-                <div key={l} style={{ background:"rgba(255,255,255,0.04)", borderRadius:8, padding:"10px 6px" }}>
-                  <div style={{ fontSize:20, fontWeight:900, color:c }}>{n}</div>
-                  <div style={{ fontSize:10, color:"rgba(255,255,255,0.35)" }}>{l}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ ...s.row, marginTop:16 }}>
-            <button style={s.btnFire} onClick={save}>Save Draft</button>
-            <button style={s.btnGhost} onClick={()=>{setEditing(null);setAssignments({});}}>Cancel</button>
-          </div>
-        </div>
-      )}
-
-      {[...drafts].sort((a,b)=>b.year-a.year).map(d=>(
-        <div key={d.id} style={{ ...s.card, padding:"13px 16px" }}>
-          <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-            <div style={{ fontSize:20, fontWeight:900, color:"rgba(255,255,255,0.15)", minWidth:48 }}>{d.year}</div>
-            <div style={{ flex:1 }}>
-              <div style={{ fontSize:15, fontWeight:700 }}>{d.year} Draft</div>
-              {d.notes&&<div style={{ fontSize:12, color:"rgba(255,255,255,0.4)" }}>{d.notes}</div>}
-              <div style={{ fontSize:12, color:"rgba(255,255,255,0.3)", marginTop:4 }}>
-                ☢️ {Object.values(d.assignments||{}).filter(t=>t==="nukes").length} nukes · 🐋 {Object.values(d.assignments||{}).filter(t=>t==="whales").length} whales
-              </div>
-            </div>
-            <div style={s.row}>
-              <button style={s.btnGhost} onClick={()=>startEdit(d)}>Edit</button>
-              <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Delete the ${d.year} draft?`, message:"This removes that year's team assignments.", confirm:"Delete draft" }))await firestore.delete("drafts",d.id);}}>✕</button>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── ROUNDS ─────────────────────────────────────────────────────────────────
-function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }) {
+function RoundsSection({ rounds, roster, drafts, competitions, meta, T, showToast }) {
   const blankRound = { name:"", day:"Day 1", competitionName:"" };
   const [form, setForm]           = useState(blankRound);
   const [editingRound, setEditingRound] = useState(null);
@@ -609,10 +576,10 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
 
   const currentYear = meta?.year || new Date().getFullYear();
   const currentDraft = drafts.find(d => d.year === currentYear || d.year === String(currentYear));
-  const teamAssign = currentDraft?.assignments || {};
-  const nukeNames  = roster.filter(p => teamAssign[p.name] === "nukes").map(p => p.name);
-  const whaleNames = roster.filter(p => teamAssign[p.name] === "whales").map(p => p.name);
-  const compNames  = competitions.map(c => c.name);
+  const teamAssign = cleanAssignments(currentDraft?.assignments, T);
+  const namesFor = (id) => roster.filter(p => teamAssign[p.name] === id).map(p => p.name);
+  const [picked, setNewSides] = useState(null);
+  const newSides = pairings(T).find(p => p.join() === picked?.join()) || pairings(T)[0];
 
   const saveRound = async () => {
     if (!form.name) return showToast("Round name required", true);
@@ -628,7 +595,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
     const curr = getMatchups(round);
     // Get last used competition in this round, or use round's competitionName
     const lastComp = curr.length>0 ? curr[curr.length-1].competitionName : (round.competitionName||"");
-    await edit(round, list => [...list, {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:lastComp,pointsWorth:""}]);
+    await edit(round, list => [...list, {id:newMatchupId(),...emptySides(newSides),winner:null,competitionName:lastComp,pointsWorth:""}]);
   };
 
   const { getMatchups, edit, editOne, setWinner } = useMatchups(rounds, showToast);
@@ -644,15 +611,20 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
   const updateMatchupField = (round, mi, field, value) => editOne(round, mi, m => ({ ...m, [field]: value }));
   const updateWinner = setWinner;
 
-  // Scramble rows share the same four players.
+  // Scramble rows share the same players.
   const updateGroupPlayer = (round, g, side, idx, value) => g.rows[0]?.m.scrambleGroup
     ? edit(round, list => list.map(m => m.scrambleGroup === g.grp ? withPlayer(m, side, idx, value) : m))
     : updateMatchupPlayer(round, g.rows[0].mi, side, idx, value);
 
+  const changeSides = async (round, m, change, ids) => {
+    const dropped = matchSides(m).filter(id => !ids.includes(id) && names(m[id]).length);
+    if ((dropped.length || m.winner) && !(await confirmAction({ title:"Change who plays?", message:[dropped.length ? `${dropped.map(id=>T.of(id).name).join(" and ")} players leave this match.` : "", m.winner ? "Its result is cleared." : ""].filter(Boolean).join(" "), confirm:"Change", cancel:"Keep it" }))) return;
+    change(x => withSides(x, ids));
+  };
+
   const delMatchup = async (round, mi) => {
     const m = getMatchups(round)[mi];
-    const hasPlayers = [...(m?.nukes||[]), ...(m?.whales||[])].some(Boolean);
-    if (hasPlayers && !(await confirmAction({ title:"Delete this matchup?", message:m.winner?"Its result is deleted too.":undefined, confirm:"Delete matchup" }))) return;
+    if (matchPlayers(m).length && !(await confirmAction({ title:"Delete this matchup?", message:m.winner?"Its result is deleted too.":undefined, confirm:"Delete matchup" }))) return;
     editOne(round, mi, () => null);
   };
 
@@ -781,28 +753,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
               }
             });
 
-            const WinnerBtns = ({m,mi}) => (
-              <div style={{display:"flex",gap:5,flexWrap:"wrap",alignItems:"center"}}>
-                {["nukes","tie","whales",null].map(w=>(
-                  <button key={String(w)} onClick={()=>updateWinner(round,mi,w)}
-                    style={{padding:"4px 10px",borderRadius:8,border:`1px solid ${m.winner===w?(w==="nukes"?"#ff4500":w==="whales"?"#00aaff":w==="tie"?"#ffd700":"rgba(255,255,255,0.3)"):"rgba(255,255,255,0.1)"}`,background:m.winner===w?"rgba(255,255,255,0.08)":"none",color:m.winner===w?"#fff":"rgba(255,255,255,0.4)",fontFamily:"inherit",fontSize:12,fontWeight:700,cursor:"pointer"}}>
-                    {w==="nukes"?"☢️ Win":w==="whales"?"🐋 Win":w==="tie"?"🤝 Tie":"⏳"}
-                  </button>
-                ))}
-              </div>
-            );
-
-            const PlayerPickers = ({m,mi,side,names,color,emoji}) => (
-              <div>
-                <div style={{fontSize:10,color,marginBottom:4}}>{emoji} {side==="nukes"?"Nukes":"Whales"}</div>
-                {[0,1].map(idx=>(
-                  <select key={idx} style={{...s.select,marginBottom:4}} value={(m[side]||["",""])[idx]||""} onChange={e=>updateMatchupPlayer(round,mi,side,idx,e.target.value)}>
-                    <option value="">— Player —</option>
-                    {names.map(n=><option key={n}>{n}</option>)}
-                  </select>
-                ))}
-              </div>
-            );
+            const winnerBtns = ({m,mi}) => <ResultButtons m={m} T={T} clear onPick={(w,tied)=>updateWinner(round,mi,w,tied)}/>;
 
             return (
               <>
@@ -833,38 +784,21 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                           }}>Split ↗</button>}
                         </div>
                         {/* Shared players — changes sync to all sub-rows */}
-                        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
-                          <div>
-                            <div style={{fontSize:10,color:"#ff4500",marginBottom:4}}>☢️ Nukes</div>
-                            {[0,1].map(pi=>(
-                              <select key={pi} style={{...s.select,marginBottom:4}} value={(firstM.nukes||["",""])[pi]||""} onChange={e=>{ updateGroupPlayer(round,g,"nukes",pi,e.target.value); }}>
-                                <option value="">— Player —</option>
-                                {nukeNames.map(n=><option key={n}>{n}</option>)}
-                              </select>
-                            ))}
-                          </div>
-                          <div>
-                            <div style={{fontSize:10,color:"#00aaff",marginBottom:4}}>🐋 Whales</div>
-                            {[0,1].map(pi=>(
-                              <select key={pi} style={{...s.select,marginBottom:4}} value={(firstM.whales||["",""])[pi]||""} onChange={e=>{ updateGroupPlayer(round,g,"whales",pi,e.target.value); }}>
-                                <option value="">— Player —</option>
-                                {whaleNames.map(n=><option key={n}>{n}</option>)}
-                              </select>
-                            ))}
-                          </div>
-                        </div>
+                        <SidesSelect sides={matchSides(firstM)} T={T} onChange={ids=>changeSides(round,g.rows.find(x=>x.m.winner)?.m||firstM,
+                          fn=>firstM.scrambleGroup?edit(round,list=>list.map(m=>m.scrambleGroup===g.grp?fn(m):m)):editOne(round,g.rows[0].mi,fn),ids)}/>
+                        <SidePickers m={firstM} T={T} namesFor={namesFor} onPick={(side,pi,v)=>updateGroupPlayer(round,g,side,pi,v)}/>
                         <div style={{fontSize:10,color:"rgba(255,255,255,0.3)",marginBottom:4}}>Players sync to all sub-matches automatically</div>
                         {/* Sub-rows */}
                         {g.rows.map(({m,mi},si)=>{
                           const pts=m.pointsWorth||(si===2?4:2);
                           const label=m.subLabel||(si===0?"Front 9":si===1?"Back 9":"18-Holes");
                           return (
-                            <div key={mi} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",background:"rgba(255,255,255,0.03)",borderRadius:7,marginBottom:4}}>
+                            <div key={mi} style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,padding:"8px 10px",background:"rgba(255,255,255,0.03)",borderRadius:7,marginBottom:4}}>
                               <div style={{fontSize:11,fontWeight:700,color:"rgba(255,200,0,0.7)",width:60,flexShrink:0}}>{label}</div>
                               <PointsInput style={{...s.input,width:50,padding:"3px 6px"}} value={m.pointsWorth||""} placeholder={String(pts)}
                                 onSave={v=>updateMatchupField(round,mi,"pointsWorth",v)}/>
                               <div style={{fontSize:9,color:"rgba(255,255,255,0.3)"}}>pts</div>
-                              <div style={{flex:1}}><WinnerBtns m={m} mi={mi}/></div>
+                              <div style={{order:1,flexBasis:"100%"}}>{winnerBtns({m,mi})}</div><div style={{flex:1}}/>
                               <button style={{...s.btnDanger,padding:"2px 7px",fontSize:10}} onClick={()=>delMatchup(round,mi)}>✕</button>
                             </div>
                           );
@@ -874,7 +808,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                           const si=g.rows.length;
                           const label=si===0?"Front 9":si===1?"Back 9":"18-Holes";
                           const pts=si===2?4:2;
-                          const newRow={id:newMatchupId(),nukes:firstM.nukes||["",""],whales:firstM.whales||["",""],winner:null,competitionName:g.comp.name,pointsWorth:pts,scrambleGroup:g.grp,subLabel:label};
+                          const newRow={id:newMatchupId(),...Object.fromEntries(matchSides(firstM).map(id=>[id,firstM[id]||["",""]])),winner:null,competitionName:g.comp.name,pointsWorth:pts,scrambleGroup:g.grp,subLabel:label};
                           edit(round, list => [...list,newRow]);
                         }}>+ Add Sub-match</button>
                       </div>
@@ -908,16 +842,16 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                           <button style={{...s.btnDanger,padding:"3px 8px",fontSize:10}} onClick={()=>delMatchup(round,mi)}>✕</button>
                         </div>
                       </div>
-                      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:8}}>
-                        <PlayerPickers m={m} mi={mi} side="nukes" names={nukeNames} color="#ff4500" emoji="☢️"/>
-                        <PlayerPickers m={m} mi={mi} side="whales" names={whaleNames} color="#00aaff" emoji="🐋"/>
-                      </div>
-                      <WinnerBtns m={m} mi={mi}/>
+                      <SidesSelect sides={matchSides(m)} T={T} onChange={ids=>changeSides(round,m,fn=>editOne(round,mi,fn),ids)}/>
+                      <SidePickers m={m} T={T} namesFor={namesFor} onPick={(side,idx,v)=>updateMatchupPlayer(round,mi,side,idx,v)}/>
+                      {winnerBtns({m,mi})}
                     </div>
                   );
                 })}
 
+                <RoundPlayers matchups={matchupList} assignments={teamAssign} T={T}/>
                 {/* Add matchup buttons */}
+                {T.count===3&&<div style={{marginTop:12}}><SidesSelect label="Teams in the next matchup" sides={newSides} T={T} onChange={setNewSides}/></div>}
                 <div style={{display:"flex",gap:6,marginTop:8,flexWrap:"wrap"}}>
                   <button style={{...s.btnGhost,fontSize:11}} onClick={()=>addMatchup(round)}>+ Standard Matchup</button>
                   {competitions.some(c=>c.isScramble)&&(
@@ -926,9 +860,9 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                       if(!scrComp) return;
                       const grp=`sg_${Date.now()}`;
                       const newRows=[
-                        {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Front 9"},
-                        {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Back 9"},
-                        {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:4,scrambleGroup:grp,subLabel:"18-Holes"},
+                        {id:newMatchupId(),...emptySides(newSides),winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Front 9"},
+                        {id:newMatchupId(),...emptySides(newSides),winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Back 9"},
+                        {id:newMatchupId(),...emptySides(newSides),winner:null,competitionName:scrComp.name,pointsWorth:4,scrambleGroup:grp,subLabel:"18-Holes"},
                       ];
                       edit(round, list => [...list,...newRows]);
                     }}>+ Scramble Entry</button>
@@ -1320,14 +1254,17 @@ function CompetitionsSection({ competitions, showToast }) {
 
 
 function HistorySection({ history, drafts, roster, competitions, rounds, meta, showToast }) {
-  const blank = { year:new Date().getFullYear()-1, winner:"TBD", notes:"", nukes_pts:"", whales_pts:"", location:"", course:"" };
+  const blank = { year:new Date().getFullYear()-1, winner:"", notes:"", location:"", course:"" };
   const [form, setForm]       = useState(blank);
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState(null);
+  const F = teamsForYear(form.year, meta, history);
+  const formDraft = drafts.find(d=>String(d.year)===String(form.year));
 
   const save = async () => {
     try {
-      const data = { ...form, year:Number(form.year), nukes_pts:Number(form.nukes_pts)||0, whales_pts:Number(form.whales_pts)||0, nukes_captain:form.nukes_captain||"", whales_captain:form.whales_captain||"" };
+      const data = { year:Number(form.year), notes:form.notes, location:form.location, course:form.course, winner:form.winner?F.of(form.winner).full:"TBD", winnerTeam:form.winner||null };
+      F.list.forEach(({ id }) => { data[`${id}_pts`] = Number(form[`${id}_pts`])||0; data[`${id}_captain`] = form[`${id}_captain`]||""; });
       if (editing) { await firestore.update("history",editing,data); showToast("Updated!"); setEditing(null); }
       else { await firestore.add("history",{...data,matches:[],superlatives:[]}); showToast("Year added!"); }
       setForm(blank);
@@ -1338,7 +1275,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
     <div>
       <div style={s.sectionTitle}>📜 Tournament History</div>
 
-      <CloseOut history={history} rounds={rounds} competitions={competitions} meta={meta} showToast={showToast}/>
+      <CloseOut history={history} rounds={rounds} competitions={competitions} meta={meta} T={teamsForYear(meta?.year, meta, history)} showToast={showToast}/>
 
       {/* Add / Edit year form */}
       <Panel title={editing?"Edit year":"Add a past year"} open={!!editing}>
@@ -1346,25 +1283,19 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={form.year} onChange={e=>setForm(f=>({...f,year:e.target.value}))}/></div>
           <div><div style={s.label}>Winner</div>
             <select style={s.select} value={form.winner} onChange={e=>setForm(f=>({...f,winner:e.target.value}))}>
-              <option value="TBD">— TBD (auto from import) —</option>
-              <option value="THE NUKES">☢️ THE NUKES</option>
-              <option value="THE WHALES">🐋 THE WHALES</option>
+              <option value="">Not decided</option>
+              {F.list.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
           </div>
-          <div><div style={s.label}>Nukes Points</div><input style={s.input} type="number" value={form.nukes_pts} onChange={e=>setForm(f=>({...f,nukes_pts:e.target.value}))}/></div>
-          <div><div style={s.label}>Whales Points</div><input style={s.input} type="number" value={form.whales_pts} onChange={e=>setForm(f=>({...f,whales_pts:e.target.value}))}/></div>
-          <div><div style={s.label}>☢️ Nukes Captain</div>
-            <select style={s.select} value={form.nukes_captain||""} onChange={e=>setForm(f=>({...f,nukes_captain:e.target.value}))}>
-              <option value="">— Select —</option>
-              {[...roster].filter(p=>{const d=drafts.find(dr=>String(dr.year)===String(form.year));return !d||d.assignments?.[p.name]==="nukes";}).sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.name}>{p.name}</option>)}
-            </select>
-          </div>
-          <div><div style={s.label}>🐋 Whales Captain</div>
-            <select style={s.select} value={form.whales_captain||""} onChange={e=>setForm(f=>({...f,whales_captain:e.target.value}))}>
-              <option value="">— Select —</option>
-              {[...roster].filter(p=>{const d=drafts.find(dr=>String(dr.year)===String(form.year));return !d||d.assignments?.[p.name]==="whales";}).sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.name}>{p.name}</option>)}
-            </select>
-          </div>
+          {F.list.map(({id,name})=><div key={id}><div style={s.label}>{name} points</div><input style={s.input} type="number" step="0.5" value={form[`${id}_pts`]??""} onChange={e=>setForm(f=>({...f,[`${id}_pts`]:e.target.value}))}/></div>)}
+          {F.list.map(({id,name})=>(
+            <div key={id}><div style={s.label}>{name} captain</div>
+              <select style={s.select} value={form[`${id}_captain`]||""} onChange={e=>setForm(f=>({...f,[`${id}_captain`]:e.target.value}))}>
+                <option value="">— Select —</option>
+                {roster.filter(p=>!formDraft||formDraft.assignments?.[p.name]===id).sort((a,b)=>a.name.localeCompare(b.name)).map(p=><option key={p.id} value={p.name}>{p.name}</option>)}
+              </select>
+            </div>
+          ))}
         </div>
         <div style={s.grid2}>
           <div style={{ marginTop:10 }}><div style={s.label}>Location</div><input style={s.input} value={form.location||""} onChange={e=>setForm(f=>({...f,location:e.target.value}))} placeholder="e.g. Myrtle Beach, SC"/></div>
@@ -1379,21 +1310,16 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
 
       {/* Year cards */}
       {[...history].sort((a,b)=>b.year-a.year).map(h=>{
-        const isTBD = !h.winner || h.winner==="TBD";
-        const isNuke = h.winner==="THE NUKES";
-        const isWhale = h.winner==="THE WHALES";
-        const headerBg = isNuke?"rgba(255,69,0,0.08)":isWhale?"rgba(0,170,255,0.06)":"rgba(255,255,255,0.04)";
-        const headerBorder = isNuke?"rgba(255,69,0,0.25)":isWhale?"rgba(0,170,255,0.2)":"rgba(255,255,255,0.1)";
-        const winnerColor = isNuke?"#ff4500":isWhale?"#00aaff":"rgba(255,255,255,0.4)";
-        const winnerEmoji = isNuke?"☢️ ":isWhale?"🐋 ":"⏳ ";
+        const H = teamsForYear(h.year, meta, history), won = H.of(winnerOf(h));
+        const headerBg = tint(won?.color||"#ffffff", won?0.08:0.04);
+        const headerBorder = tint(won?.color||"#ffffff", won?0.25:0.1);
         const isExpanded = expanded===h.id;
         const matchCount = (h.matches||[]).length;
         const supCount = (h.superlatives||[]).length;
         const yearDraft = drafts.find(d=>String(d.year)===String(h.year));
         const yearAssign = yearDraft?.assignments || {};
-        const nukeNames = Object.entries(yearAssign).filter(([,t])=>t==="nukes").map(([n])=>n);
-        const whaleNames = Object.entries(yearAssign).filter(([,t])=>t==="whales").map(([n])=>n);
-        const allYearPlayers = [...nukeNames, ...whaleNames];
+        const namesFor = (id) => Object.entries(yearAssign).filter(([,t])=>t===id).map(([n])=>n);
+        const allYearPlayers = H.list.flatMap(t=>namesFor(t.id));
 
         return (
           <div key={h.id} style={{ marginBottom:12 }}>
@@ -1402,9 +1328,9 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
               <div style={{ display:"flex", alignItems:"center", gap:10 }}>
                 <div style={{ fontSize:26, fontWeight:900, color:"rgba(255,255,255,0.12)", minWidth:50, lineHeight:1 }}>{h.year}</div>
                 <div style={{ flex:1 }}>
-                  <div style={{ fontSize:15, fontWeight:800, color:winnerColor }}>{winnerEmoji}{isTBD?"TBD":h.winner}</div>
+                  <div style={{ fontSize:15, fontWeight:800, color:won?.color||"rgba(255,255,255,0.6)" }}>{won?<><TeamMark team={won} size={15}/> {won.full}</>:"No winner yet"}</div>
                   <div style={{ fontSize:12, color:"rgba(255,255,255,0.4)", marginTop:2 }}>
-                    {h.nukes_pts||0}–{h.whales_pts||0}
+                    <Score points={yearPoints(h)} teams={H.list} show={showPts} gap={3}/>
                     {matchCount>0&&<span style={{ marginLeft:8, color:"rgba(255,255,255,0.3)" }}>{matchCount} match{matchCount!==1?"es":""}</span>}
                     {supCount>0&&<span style={{ marginLeft:8, color:"rgba(255,200,0,0.5)" }}>🏅 {supCount}</span>}
                   </div>
@@ -1412,7 +1338,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
                 </div>
                 <div style={s.row}>
                   <button style={s.btnGhost} onClick={()=>setExpanded(isExpanded?null:h.id)}>{isExpanded?"▲ Hide":"▼ Edit"}</button>
-                  <button style={s.btnGhost} onClick={()=>{setEditing(h.id);setForm({year:h.year,winner:h.winner,notes:h.notes||"",nukes_pts:h.nukes_pts||"",whales_pts:h.whales_pts||"",location:h.location||"",course:h.course||"",nukes_captain:h.nukes_captain||"",whales_captain:h.whales_captain||""});}}>✏️</button>
+                  <button style={s.btnGhost} onClick={()=>{setEditing(h.id);setForm({year:h.year,winner:winnerOf(h)||"",notes:h.notes||"",location:h.location||"",course:h.course||"",...Object.fromEntries(TEAM_IDS.flatMap(id=>[[`${id}_pts`,h[`${id}_pts`]||""],[`${id}_captain`,h[`${id}_captain`]||""]]))});}}>✏️</button>
                   <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Delete ${h.year} from History?`, message:"All its matches and awards are deleted too. This can't be undone.", confirm:`Delete ${h.year}` }))await firestore.delete("history",h.id);}}>✕</button>
                 </div>
               </div>
@@ -1432,7 +1358,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
                 {/* Draft info notice */}
                 {allYearPlayers.length===0&&(
                   <div style={{ padding:"10px 16px", background:"rgba(255,200,0,0.06)", borderBottom:"1px solid rgba(255,200,0,0.1)", fontSize:12, color:"rgba(255,200,0,0.7)" }}>
-                    ⚠️ No draft found for {h.year} — create one in Draft / Teams to get player dropdowns
+                    ⚠️ No player list for {h.year} — add one under Teams, Other years, to get player dropdowns
                   </div>
                 )}
 
@@ -1464,7 +1390,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
 
                 {/* Matches subsection */}
                 <div style={{ padding:"14px 16px", background:"rgba(0,0,0,0.2)", borderBottom:"1px solid rgba(255,255,255,0.06)" }}>
-                  <MatchesEditor year={h} nukeNames={nukeNames} whaleNames={whaleNames} competitions={competitions} showToast={showToast}/>
+                  <MatchesEditor year={h} T={H} namesFor={id=>{const l=namesFor(id);return l.length?l:allYearPlayers;}} competitions={competitions} showToast={showToast}/>
                 </div>
 
                 {/* Superlatives subsection */}
@@ -1480,15 +1406,14 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
   );
 }
 
-function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast }) {
-  const blankMatch = { nukes:["",""], whales:["",""], winner:null, roundName:"", pointsWorth:"" };
+function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
+  const blankMatch = { ...emptySides(pairings(T)[0]), winner:null, roundName:"", pointsWorth:"" };
   const [form, setForm]       = useState(blankMatch);
   const [adding, setAdding]   = useState(false);
   const [editingMi, setEditingMi] = useState(null);
   const [editForm, setEditForm]   = useState(null);
   const [newHeading, setNewHeading] = useState("");
   const [addingHeading, setAddingHeading] = useState(false);
-  const allPlayers = [...nukeNames,...whaleNames];
   // Build options from actual rounds and competitions — no hardcoded Day/Round names
   const compOptions = [
     ...new Set([
@@ -1545,7 +1470,8 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
 
   const startEdit = (mi) => {
     const m = year.matches[mi];
-    setEditForm({ nukes:[...(m.nukes||["",""])], whales:[...(m.whales||["",""])], winner:m.winner||null, roundName:m.roundName||"", pointsWorth:m.pointsWorth||"" });
+    // Start from the saved match so its scramble group and label are kept.
+    setEditForm({ ...m, ...Object.fromEntries(matchSides(m).map(id=>[id,[...(m[id]||["",""])]])), winner:m.winner||null, roundName:m.roundName||"", pointsWorth:m.pointsWorth||"" });
     setEditingMi(mi);
   };
 
@@ -1563,33 +1489,17 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
     await saveAll(arr);
   };
 
-  const updateWinnerOnly = async (mi, winner) => {
-    const updated = localMatches.map((m,i)=>i===mi?{...m,winner}:m);
+  const updateWinnerOnly = async (mi, winner, tied) => {
+    const updated = localMatches.map((m,i)=>i===mi?withResult(m,winner,tied):m);
     setLocalMatches(updated);
     await saveAll(updated);
   };
 
   const MatchForm = ({ vals, setVals, onSave, onCancel, saveLabel }) => (
     <div style={{ background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.1)", borderRadius:10, padding:14, marginBottom:12 }}>
+      <SidesSelect sides={matchSides(vals)} T={T} onChange={ids=>setVals(v=>withSides(v,ids))}/>
+      <SidePickers m={vals} T={T} namesFor={namesFor} onPick={(id,i,value)=>setVals(v=>{const list=[...(v[id]||["",""])];list[i]=value;return {...v,[id]:list};})}/>
       <div style={s.grid2}>
-        <div>
-          <div style={{ fontSize:11, color:"#ff4500", fontWeight:700, marginBottom:6 }}>☢️ NUKES</div>
-          {[0,1].map(i=>(
-            <select key={i} style={{ ...s.select, marginBottom:6 }} value={vals.nukes[i]||""} onChange={e=>{const n=[...vals.nukes];n[i]=e.target.value;setVals(v=>({...v,nukes:n}));}}>
-              <option value="">— Player {i+1} —</option>
-              {(nukeNames.length>0?nukeNames:allPlayers).map(n=><option key={n}>{n}</option>)}
-            </select>
-          ))}
-        </div>
-        <div>
-          <div style={{ fontSize:11, color:"#00aaff", fontWeight:700, marginBottom:6 }}>🐋 WHALES</div>
-          {[0,1].map(i=>(
-            <select key={i} style={{ ...s.select, marginBottom:6 }} value={vals.whales[i]||""} onChange={e=>{const w=[...vals.whales];w[i]=e.target.value;setVals(v=>({...v,whales:w}));}}>
-              <option value="">— Player {i+1} —</option>
-              {(whaleNames.length>0?whaleNames:allPlayers).map(n=><option key={n}>{n}</option>)}
-            </select>
-          ))}
-        </div>
         <div>
           <div style={s.label}>Competition / Round</div>
           <select style={s.select} value={vals.roundName} onChange={e=>setVals(v=>({...v,roundName:e.target.value}))}>
@@ -1604,12 +1514,7 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
       </div>
       <div style={{ display:"flex", gap:6, marginTop:10, flexWrap:"wrap", alignItems:"center" }}>
         <div style={{ fontSize:11, color:"rgba(255,255,255,0.4)", letterSpacing:"0.08em" }}>WINNER:</div>
-        {["nukes","tie","whales"].map(w=>(
-          <button key={w} onClick={()=>setVals(v=>({...v,winner:w}))}
-            style={{ padding:"5px 12px", borderRadius:8, border:`1px solid ${vals.winner===w?(w==="nukes"?"#ff4500":w==="whales"?"#00aaff":"#ffd700"):"rgba(255,255,255,0.12)"}`, background:vals.winner===w?"rgba(255,255,255,0.1)":"none", color:vals.winner===w?"#fff":"rgba(255,255,255,0.4)", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}>
-            {w==="nukes"?"☢️ Nukes Win":w==="whales"?"🐋 Whales Win":"🤝 Tie"}
-          </button>
-        ))}
+        <ResultButtons m={vals} T={T} onPick={(w,tied)=>setVals(v=>withResult(v,w,tied))}/>
       </div>
       <div style={{ ...s.row, marginTop:12 }}>
         <button style={s.btnFire} onClick={onSave}>{saveLabel}</button>
@@ -1673,33 +1578,15 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
           {m.type!=="heading"&&editingMi===mi&&editForm
             ? MatchForm({ vals:editForm, setVals:setEditForm, onSave:saveEdit, onCancel:()=>{setEditingMi(null);setEditForm(null);}, saveLabel:"Save Changes" })
             : m.type!=="heading"&&(
-              <div style={{ background:matchDragOver===mi?"rgba(255,255,255,0.08)":"rgba(255,255,255,0.03)", border:`1px solid ${matchDragOver===mi?"rgba(255,255,255,0.3)":m.winner==="nukes"?"rgba(255,69,0,0.2)":m.winner==="whales"?"rgba(0,170,255,0.2)":m.winner==="tie"?"rgba(255,200,0,0.15)":"rgba(255,255,255,0.06)"}`, borderRadius:10, padding:"11px 12px", marginBottom:8, display:"flex", gap:8, alignItems:"flex-start", cursor:"grab" }}>
+              <div style={{ background:matchDragOver===mi?"rgba(255,255,255,0.08)":"rgba(255,255,255,0.03)", border:`1px solid ${matchDragOver===mi?"rgba(255,255,255,0.3)":m.winner==="tie"?"rgba(255,200,0,0.15)":m.winner?tint(T.of(m.winner).color,0.2):"rgba(255,255,255,0.06)"}`, borderRadius:10, padding:"11px 12px", marginBottom:8, display:"flex", gap:8, alignItems:"flex-start", cursor:"grab" }}>
                 <span data-drag-handle style={{ color:"rgba(255,255,255,0.3)", fontSize:20, paddingTop:4, cursor:"grab", flexShrink:0, padding:"4px 8px", touchAction:"none" }}>⠿</span>
                 <div style={{ flex:1 }}>
-                  <div style={{ display:"grid", gridTemplateColumns:"1fr auto 1fr", gap:8, alignItems:"center", marginBottom:8 }}>
-                    <div style={{ background:m.winner==="nukes"?"rgba(255,69,0,0.12)":"rgba(255,69,0,0.04)", borderRadius:8, padding:"8px 10px", textAlign:"center" }}>
-                      <div style={{ fontSize:11, color:"#ff4500", marginBottom:3 }}>☢️</div>
-                      {(m.nukes||[]).filter(Boolean).map((n,ni)=><div key={ni} style={{ fontSize:13, fontWeight:700, color:m.winner==="nukes"?"#ff4500":"rgba(255,255,255,0.7)" }}>{n}</div>)}
-                      {m.winner==="nukes"&&<div style={{ fontSize:10, color:"#ff4500", marginTop:4 }}>✓ WIN</div>}
-                    </div>
-                    <div style={{ textAlign:"center", fontSize:11, fontWeight:900, color:"rgba(255,255,255,0.15)" }}>VS</div>
-                    <div style={{ background:m.winner==="whales"?"rgba(0,170,255,0.12)":"rgba(0,170,255,0.04)", borderRadius:8, padding:"8px 10px", textAlign:"center" }}>
-                      <div style={{ fontSize:11, color:"#00aaff", marginBottom:3 }}>🐋</div>
-                      {(m.whales||[]).filter(Boolean).map((n,ni)=><div key={ni} style={{ fontSize:13, fontWeight:700, color:m.winner==="whales"?"#00aaff":"rgba(255,255,255,0.7)" }}>{n}</div>)}
-                      {m.winner==="whales"&&<div style={{ fontSize:10, color:"#00aaff", marginTop:4 }}>✓ WIN</div>}
-                    </div>
-                  </div>
+                  <MatchSides m={m} T={T} style={{ marginBottom:8 }}/>
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     {m.roundName&&<span style={{ fontSize:11, padding:"2px 8px", borderRadius:20, background:"rgba(255,255,255,0.06)", color:"rgba(255,255,255,0.5)" }}>🏅 {m.roundName}</span>}
                     {m.pointsWorth>0&&<span style={{ fontSize:11, padding:"2px 8px", borderRadius:20, background:"rgba(255,200,0,0.08)", color:"rgba(255,200,0,0.7)" }}>{m.pointsWorth}pts</span>}
-                    {m.winner==="tie"&&<span style={{ fontSize:11, color:"#ffd700" }}>🤝 TIE</span>}
-                    <div style={{ marginLeft:"auto", display:"flex", gap:5, alignItems:"center" }}>
-                      {["nukes","tie","whales"].map(w=>(
-                        <button key={w} onClick={()=>updateWinnerOnly(mi,w)}
-                          style={{ padding:"3px 8px", borderRadius:6, border:`1px solid ${m.winner===w?(w==="nukes"?"#ff4500":w==="whales"?"#00aaff":"#ffd700"):"rgba(255,255,255,0.08)"}`, background:"none", color:m.winner===w?"#fff":"rgba(255,255,255,0.3)", fontFamily:"inherit", fontSize:11, cursor:"pointer" }}>
-                          {w==="nukes"?"☢️":w==="whales"?"🐋":"🤝"}
-                        </button>
-                      ))}
+                    <div style={{ marginLeft:"auto", display:"flex", flexWrap:"wrap", gap:5, alignItems:"center" }}>
+                      <ResultButtons m={m} T={T} onPick={(w,tied)=>updateWinnerOnly(mi,w,tied)}/>
                       <button style={{ ...s.btnGhost, padding:"3px 10px", fontSize:11 }} onClick={()=>startEdit(mi)}>✏️ Edit</button>
                       <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:11 }} onClick={()=>remove(mi)}>✕</button>
                     </div>
@@ -2598,7 +2485,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
           {(fcmTokens||[]).length} subscriber{(fcmTokens||[]).length!==1?"s":""} · Sends to everyone who allowed notifications
         </div>
         <div><div style={s.label}>Title</div><input style={{ ...s.input, marginBottom:10 }} value={notifTitle} onChange={e=>setNotifTitle(e.target.value)} placeholder="e.g. Day 1 Results Are In!"/></div>
-        <div><div style={s.label}>Message</div><textarea rows={2} value={notifBody} onChange={e=>setNotifBody(e.target.value)} placeholder="e.g. Nukes lead 18-12 after Day 1. Check the leaderboard!"/></div>
+        <div><div style={s.label}>Message</div><textarea rows={2} value={notifBody} onChange={e=>setNotifBody(e.target.value)} placeholder="e.g. The leaders are up by 6 after Day 1. Check the leaderboard!"/></div>
         <button style={{ ...s.btnFire, marginTop:12, width:"100%" }} onClick={sendNotification} disabled={sending||!notifTitle.trim()}>
           {sending ? "Sending..." : `📬 Send to ${(fcmTokens||[]).length} Subscriber${(fcmTokens||[]).length!==1?"s":""}`}
         </button>

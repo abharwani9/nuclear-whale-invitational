@@ -6,12 +6,13 @@
 // every edit here re-reads the round in a transaction and changes one matchup.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { firestore } from "../firebase/hooks";
+import { TEAM_IDS, sameResult, withResult } from "./teams";
 
 export const newMatchupId = () =>
   `m_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
 const fingerprint = (m) =>
-  JSON.stringify([m.nukes || [], m.whales || [], m.competitionName || "", m.scrambleGroup || "", m.subLabel || ""]);
+  JSON.stringify([...TEAM_IDS.map(id => m[id] || []), m.competitionName || "", m.scrambleGroup || "", m.subLabel || ""]);
 
 // Older matchups have no id: use their position if the list is still the length
 // the admin was looking at, otherwise look for the same players and competition.
@@ -78,11 +79,12 @@ export function useMatchups(rounds, showToast) {
     });
   }, [edit, getMatchups]);
 
-  const setWinner = useCallback(async (round, index, winner) => {
-    const before = getMatchups(round)[index]?.winner ?? null;
-    if (before === winner) return;
-    const ok = await editOne(round, index, m => ({ ...m, winner }));
-    if (ok) showToast(winner ? "Result saved" : "Result cleared", false, () => editOne(round, index, m => ({ ...m, winner: before })));
+  // `tied` names the teams when only some of three tied.
+  const setWinner = useCallback(async (round, index, winner, tied) => {
+    const before = getMatchups(round)[index];
+    if (!before || sameResult(before, withResult(before, winner, tied))) return;
+    const ok = await editOne(round, index, m => withResult(m, winner, tied));
+    if (ok) showToast(winner ? "Result saved" : "Result cleared", false, () => editOne(round, index, m => withResult(m, before.winner, before.tied)));
   }, [editOne, getMatchups, showToast]);
 
   return { getMatchups, edit, editOne, setWinner };
