@@ -1,9 +1,27 @@
 // src/pages/AdminPanel.js
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useCollection, useDocument, firestore } from "../firebase/hooks";
 import { uploadToCloudinary } from "../cloudinary/config";
 import { seedDatabase } from "../firebase/seed";
 import AdminMedia from "./AdminMedia";
+import ScoreEntry from "./ScoreEntry";
+import CloseOut from "./CloseOut";
+import GolfAdmin from "./GolfAdmin";
+import { confirmAction } from "../components/ConfirmDialog";
+import { useMatchups, newMatchupId } from "../lib/useMatchups";
+
+// Saves when you leave the field, so typing "2.5" isn't cut short or saved per key.
+function PointsInput({ value, onSave, ...props }) {
+  const [text, setText] = useState(value ?? "");
+  useEffect(() => { setText(value ?? ""); }, [value]);
+  const commit = () => {
+    const next = text === "" ? "" : Number(text);
+    if (next !== "" && Number.isNaN(next)) { setText(value ?? ""); return; }
+    if (next !== (value ?? "")) onSave(next);
+  };
+  return <input type="text" inputMode="decimal" aria-label="Points for a win" {...props} value={text}
+    onChange={e=>setText(e.target.value)} onBlur={commit} onKeyDown={e=>{ if(e.key==="Enter") e.currentTarget.blur(); }}/>;
+}
 
 // ── DRAG-TO-REORDER HOOK ─────────────────────────────────────────────────────
 // Saves all item orders to Firebase in one batch when drag ends
@@ -98,6 +116,7 @@ const s = {
 };
 
 const SECTIONS = [
+  { id:"score",        label:"Enter Scores",     icon:"✅" },
   { id:"roster",       label:"Player Roster",    icon:"👤" },
   { id:"draft",        label:"Draft / Teams",    icon:"🎲" },
   { id:"rounds",       label:"Rounds",           icon:"⚔️"  },
@@ -105,6 +124,7 @@ const SECTIONS = [
   { id:"competitions", label:"Competitions",     icon:"🎯" },
   { id:"hole",         label:"Hole-in-One Pool", icon:"⛳" },
   { id:"media",        label:"Media Vault",      icon:"🎬" },
+  { id:"golf",         label:"Golf Game",        icon:"🏌️" },
   { id:"history",      label:"History",          icon:"📜" },
   { id:"rules",        label:"Rules",            icon:"📋" },
   { id:"settings",     label:"Settings",         icon:"⚙️"  },
@@ -113,11 +133,12 @@ const SECTIONS = [
 
 export default function AdminPanel({ authed, onAuth, onBack }) {
   const [code, setCode]       = useState("");
-  const [section, setSection] = useState(()=>{ try{ return sessionStorage.getItem("nwi_admin_section")||"rounds"; }catch(e){ return "rounds"; } });
+  const [section, setSection] = useState(()=>{ try{ return sessionStorage.getItem("nwi_admin_section")||"score"; }catch(e){ return "score"; } });
   const [toast, setToast]     = useState(null);
   const [seeding, setSeeding] = useState(false);
 
-  const { data: roster }       = useCollection("roster");
+  const { data: roster, loading: rosterLoading } = useCollection("roster");
+  const rosterLoaded = !rosterLoading;
   const { data: rounds }       = useCollection("rounds");
   const { data: schedule }     = useCollection("schedule");
   const { data: competitions } = useCollection("competitions");
@@ -128,13 +149,18 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
   const { data: drafts }       = useCollection("drafts");
   const { data: holePool }     = useCollection("holepool");
 
-  const showToast = (msg, err=false) => { setToast({msg,err}); setTimeout(()=>setToast(null), 3000); };
+  const toastTimer = useRef(null);
+  const showToast = useCallback((msg, err=false, undo=null) => {
+    clearTimeout(toastTimer.current);
+    setToast({ msg, err:err===true, undo });
+    toastTimer.current = setTimeout(()=>setToast(null), undo||err ? 6000 : 3000);
+  }, []);
   const tryLogin  = () => {
     if (ADMIN_CODES.includes(code.trim())) { onAuth(); setCode(""); }
     else showToast("Invalid access code", true);
   };
   const handleSeed = async () => {
-    if (!window.confirm("Populate with starter data? Only do once on fresh setup.")) return;
+    if (!(await confirmAction({ title:"Add starter data?", message:"Only for a brand new, empty app.", confirm:"Add starter data", cancel:"Not now" }))) return;
     setSeeding(true); await seedDatabase(); setSeeding(false);
   };
 
@@ -168,7 +194,7 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
         <div style={{ maxWidth:720, margin:"0 auto", display:"flex", alignItems:"center", gap:10 }}>
           <button style={s.btnGhost} onClick={onBack}>← App</button>
           <div style={{ flex:1, fontSize:17, fontWeight:800 }}>☢️🐋 ADMIN PANEL</div>
-          <button style={{ ...s.btnGhost, borderColor:"rgba(255,69,0,0.4)", color:"#ff4500", fontSize:11 }} onClick={handleSeed} disabled={seeding}>{seeding?"Seeding...":"⚡ Seed DB"}</button>
+          {rosterLoaded&&roster.length===0&&<button style={{ ...s.btnGhost, borderColor:"rgba(255,69,0,0.4)", color:"#ff4500", fontSize:11 }} onClick={handleSeed} disabled={seeding}>{seeding?"Adding...":"Add starter data"}</button>}
         </div>
       </div>
 
@@ -179,7 +205,11 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
       </div>
 
       <div style={{ maxWidth:720, margin:"0 auto", padding:"20px 16px 60px" }}>
-        {toast&&<div style={{ marginBottom:12, padding:"10px 14px", borderRadius:8, background:toast.err?"rgba(220,30,30,0.15)":"rgba(74,222,128,0.12)", border:`1px solid ${toast.err?"rgba(220,30,30,0.4)":"rgba(74,222,128,0.3)"}`, fontSize:14, color:toast.err?"#ff5555":"#4ade80" }}>{toast.msg}</div>}
+        {toast&&<div role="status" style={{ position:"fixed", left:16, right:16, bottom:"calc(env(safe-area-inset-bottom) + 16px)", zIndex:2000, maxWidth:460, margin:"0 auto", padding:"12px 14px", borderRadius:12, background:toast.err?"#5a1620":"#12351f", border:`1px solid ${toast.err?"#ff5555":"#4ade80"}`, fontSize:15, fontWeight:600, color:"#fff", display:"flex", alignItems:"center", gap:12 }}>
+          <span style={{ flex:1 }}>{toast.msg}</span>
+          {toast.undo&&<button style={{ minHeight:40, padding:"6px 14px", borderRadius:8, border:"1px solid rgba(255,255,255,0.4)", background:"none", color:"#fff", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer" }} onClick={()=>{ toast.undo(); setToast(null); }}>Undo</button>}
+        </div>}
+        {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} showToast={showToast} onSetUp={()=>{ sessionStorage.setItem("nwi_admin_section","rounds"); setSection("rounds"); }}/>}
 
         {section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
         {section==="draft"        && <DraftSection roster={roster} drafts={drafts} showToast={showToast}/>}
@@ -191,6 +221,7 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
         {section==="history"      && <HistorySection history={history} drafts={drafts} roster={roster} competitions={competitions} rounds={rounds} meta={meta} showToast={showToast}/>}
         {section==="rules"        && <RulesSection rules={rules} showToast={showToast}/>}
         {section==="settings"     && <SettingsSection meta={meta} history={history} competitions={competitions} showToast={showToast}/>}
+        {section==="golf"         && <GolfAdmin showToast={showToast}/>}
         {section==="analytics"    && <AnalyticsSection sessions={analytics||[]}/>}
       </div>
     </div>
@@ -417,7 +448,7 @@ function RosterSection({ roster, showToast }) {
             </div>
             <div style={s.row}>
               <button style={s.btnGhost} onClick={()=>{setEditing(p.id);setForm({name:p.name||"",handicap:p.handicap||"",hometown:p.hometown||"",nickname:p.nickname||"",bio:p.bio||"",photoURL:p.photoURL||"",favoriteClub:p.favoriteClub||"",strengths:p.strengths||"",weaknesses:p.weaknesses||"",golferComparison:p.golferComparison||"",bestPartOfGame:p.bestPartOfGame||""});}}>Edit</button>
-              <button style={s.btnDanger} onClick={async()=>{if(window.confirm("Remove from roster?"))await firestore.delete("roster",p.id);}}>✕</button>
+              <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Remove ${p.name} from the roster?`, confirm:"Remove" }))await firestore.delete("roster",p.id);}}>✕</button>
             </div>
           </div>
         ))}
@@ -536,7 +567,7 @@ function DraftSection({ roster, drafts, showToast }) {
             </div>
             <div style={s.row}>
               <button style={s.btnGhost} onClick={()=>startEdit(d)}>Edit</button>
-              <button style={s.btnDanger} onClick={async()=>{if(window.confirm("Delete draft?"))await firestore.delete("drafts",d.id);}}>✕</button>
+              <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Delete the ${d.year} draft?`, message:"This removes that year's team assignments.", confirm:"Delete draft" }))await firestore.delete("drafts",d.id);}}>✕</button>
             </div>
           </div>
         </div>
@@ -584,66 +615,32 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
     const curr = getMatchups(round);
     // Get last used competition in this round, or use round's competitionName
     const lastComp = curr.length>0 ? curr[curr.length-1].competitionName : (round.competitionName||"");
-    const comp = competitions.find(c=>c.name===lastComp);
-    const defPts = comp&&meta?.compPts?.[comp.id] ? Number(meta.compPts[comp.id]) : (round.pointsPerWin||2);
-    await saveMatchups(round, [...curr, {nukes:["",""],whales:["",""],winner:null,competitionName:lastComp,pointsWorth:""}]);
+    await edit(round, list => [...list, {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:lastComp,pointsWorth:""}]);
   };
 
-  // Local matchup state per round — avoids Firebase re-render flicker
-  const [localMatchups, setLocalMatchups] = useState({});
+  const { getMatchups, edit, editOne, setWinner } = useMatchups(rounds, showToast);
   const [collapsedRounds, setCollapsedRounds] = useState({});
   const toggleRound = (id) => setCollapsedRounds(c=>({...c,[id]:c[id]===false?true:false}));
 
-
-  // Keep local state in sync when Firebase updates (but don't overwrite mid-edit)
-  useEffect(() => {
-    setLocalMatchups(() => {
-      const next = {};
-      rounds.forEach(r => { next[r.id] = r.matchups || []; });
-      return next;
-    });
-  }, [rounds]);
-
-
-
-  const getMatchups = (round) => localMatchups[round.id] ?? round.matchups ?? [];
-
-  const updateLocal = (roundId, newMatchups) => {
-    setLocalMatchups(prev => ({...prev, [roundId]: newMatchups}));
+  const withPlayer = (m, side, idx, value) => {
+    const arr = [...(m[side] || ["",""])];
+    arr[idx] = value;
+    return { ...m, [side]: arr };
   };
+  const updateMatchupPlayer = (round, mi, side, idx, value) => editOne(round, mi, m => withPlayer(m, side, idx, value));
+  const updateMatchupField = (round, mi, field, value) => editOne(round, mi, m => ({ ...m, [field]: value }));
+  const updateWinner = setWinner;
 
-  const saveMatchups = async (round, newMatchups) => {
-    updateLocal(round.id, newMatchups);
-    await firestore.update("rounds", round.id, {matchups: newMatchups});
-  };
-
-  const updateMatchupPlayer = async (round, mi, side, idx, value) => {
-    const current = getMatchups(round);
-    const updated = current.map((m,i) => {
-      if (i !== mi) return m;
-      const arr = [...(m[side] || ["",""])];
-      arr[idx] = value;
-      return {...m, [side]: arr};
-    });
-    await saveMatchups(round, updated);
-  };
-
-  const updateWinner = async (round, mi, winner) => {
-    const current = getMatchups(round);
-    const updated = current.map((m,i) => i===mi ? {...m, winner} : m);
-    await saveMatchups(round, updated);
-    showToast("Result saved!");
-  };
+  // Scramble rows share the same four players.
+  const updateGroupPlayer = (round, g, side, idx, value) => g.rows[0]?.m.scrambleGroup
+    ? edit(round, list => list.map(m => m.scrambleGroup === g.grp ? withPlayer(m, side, idx, value) : m))
+    : updateMatchupPlayer(round, g.rows[0].mi, side, idx, value);
 
   const delMatchup = async (round, mi) => {
-    const current = getMatchups(round);
-    await saveMatchups(round, current.filter((_,i) => i !== mi));
-  };
-
-  const updateMatchupField = async (round, mi, field, value) => {
-    const current = getMatchups(round);
-    const updated = current.map((m,i) => i===mi ? {...m, [field]: value} : m);
-    await saveMatchups(round, updated);
+    const m = getMatchups(round)[mi];
+    const hasPlayers = [...(m?.nukes||[]), ...(m?.whales||[])].some(Boolean);
+    if (hasPlayers && !(await confirmAction({ title:"Delete this matchup?", message:m.winner?"Its result is deleted too.":undefined, confirm:"Delete matchup" }))) return;
+    editOne(round, mi, () => null);
   };
 
   return (
@@ -699,7 +696,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
             style={{ display:"flex", alignItems:"center", gap:8, marginTop:16, marginBottom:8, cursor:"grab", opacity:dragOverRound===ri?0.5:1 }}>
             <span data-drag-handle style={{ color:"rgba(255,255,255,0.3)", fontSize:20, cursor:"grab", padding:"4px 8px", touchAction:"none" }}>⠿</span>
             <div style={{ fontSize:13, fontWeight:800, color:"rgba(255,255,255,0.55)", letterSpacing:"0.08em", textTransform:"uppercase", flex:1 }}>{round.label}</div>
-            <button style={{ ...s.btnDanger, padding:"2px 8px", fontSize:11 }} onClick={async()=>{ if(window.confirm("Delete subsection?")) await firestore.delete("rounds",round.id); }}>✕</button>
+            <button style={{ ...s.btnDanger, padding:"2px 8px", fontSize:11 }} onClick={async()=>{ if(await confirmAction({ title:`Delete "${round.label}"?`, message:"The rounds under it stay.", confirm:"Delete heading" })) await firestore.delete("rounds",round.id); }}>✕</button>
           </div>
         ) : (
         <div key={round.id} draggable data-drag-idx={ri}
@@ -725,7 +722,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
               {round.competitionName&&<div style={{ fontSize:12, color:"#ffd700" }}>🏅 {round.competitionName}</div>}
             </div>
             <button style={s.btnGhost} onClick={e=>{e.stopPropagation();setEditingRound(round.id);setForm({name:round.name||"",day:round.day||"Day 1",competitionName:round.competitionName||""});}}>Edit</button>
-            <button style={s.btnDanger} onClick={async e=>{e.stopPropagation();if(window.confirm("Delete?"))await firestore.delete("rounds",round.id);}}>✕</button>
+            <button style={s.btnDanger} onClick={async e=>{e.stopPropagation();if(await confirmAction({ title:`Delete ${round.name}?`, message:`Its ${(round.matchups||[]).length} matchups and results go with it. This can't be undone.`, confirm:"Delete round" }))await firestore.delete("rounds",round.id);}}>✕</button>
           </div>
           ); })()}
           {collapsedRounds[round.id]===false && (()=>{
@@ -813,31 +810,22 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                       <div key={gi} style={{background:"rgba(255,200,0,0.04)",border:"1px solid rgba(255,200,0,0.2)",borderRadius:10,padding:"12px",marginBottom:8}}>
                         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
                           <div style={{fontSize:12,fontWeight:700,color:"#ffd700"}}>🏌️ 9-9-18 Scramble</div>
-                          <button style={{...s.btnGhost,fontSize:11}} onClick={()=>{
-                            // Split into independent matchups
-                            if(window.confirm("Split scramble into 3 independent matchup rows?")) {
-                              const cur = getMatchups(round);
-                              const others = cur.filter((_,i)=>!g.rows.some(r=>r.mi===i));
-                              const split = g.rows.map(r=>({...r.m,scrambleGroup:undefined}));
-                              saveMatchups(round,[...others,...split]);
+                          {firstM.scrambleGroup&&<button style={{...s.btnGhost,fontSize:11}} onClick={async()=>{
+                            if(await confirmAction({ title:"Split this scramble?", message:"Each row gets its own players from now on.", confirm:"Split", cancel:"Keep together", danger:false })) {
+                              edit(round, list => list.map(m => {
+                                if (m.scrambleGroup !== g.grp) return m;
+                                const { scrambleGroup, ...rest } = m;
+                                return rest;
+                              }));
                             }
-                          }}>Split ↗</button>
+                          }}>Split ↗</button>}
                         </div>
                         {/* Shared players — changes sync to all sub-rows */}
                         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
                           <div>
                             <div style={{fontSize:10,color:"#ff4500",marginBottom:4}}>☢️ Nukes</div>
                             {[0,1].map(pi=>(
-                              <select key={pi} style={{...s.select,marginBottom:4}} value={(firstM.nukes||["",""])[pi]||""} onChange={async e=>{
-                                const cur=getMatchups(round);
-                                const updated=cur.map((mu,i)=>{
-                                  if(!g.rows.some(r=>r.mi===i)) return mu;
-                                  const arr=[...(mu.nukes||["",""])];
-                                  arr[pi]=e.target.value;
-                                  return {...mu,nukes:arr};
-                                });
-                                await saveMatchups(round,updated);
-                              }}>
+                              <select key={pi} style={{...s.select,marginBottom:4}} value={(firstM.nukes||["",""])[pi]||""} onChange={e=>{ updateGroupPlayer(round,g,"nukes",pi,e.target.value); }}>
                                 <option value="">— Player —</option>
                                 {nukeNames.map(n=><option key={n}>{n}</option>)}
                               </select>
@@ -846,16 +834,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                           <div>
                             <div style={{fontSize:10,color:"#00aaff",marginBottom:4}}>🐋 Whales</div>
                             {[0,1].map(pi=>(
-                              <select key={pi} style={{...s.select,marginBottom:4}} value={(firstM.whales||["",""])[pi]||""} onChange={async e=>{
-                                const cur=getMatchups(round);
-                                const updated=cur.map((mu,i)=>{
-                                  if(!g.rows.some(r=>r.mi===i)) return mu;
-                                  const arr=[...(mu.whales||["",""])];
-                                  arr[pi]=e.target.value;
-                                  return {...mu,whales:arr};
-                                });
-                                await saveMatchups(round,updated);
-                              }}>
+                              <select key={pi} style={{...s.select,marginBottom:4}} value={(firstM.whales||["",""])[pi]||""} onChange={e=>{ updateGroupPlayer(round,g,"whales",pi,e.target.value); }}>
                                 <option value="">— Player —</option>
                                 {whaleNames.map(n=><option key={n}>{n}</option>)}
                               </select>
@@ -870,8 +849,8 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                           return (
                             <div key={mi} style={{display:"flex",alignItems:"center",gap:8,padding:"8px 10px",background:"rgba(255,255,255,0.03)",borderRadius:7,marginBottom:4}}>
                               <div style={{fontSize:11,fontWeight:700,color:"rgba(255,200,0,0.7)",width:60,flexShrink:0}}>{label}</div>
-                              <input type="number" step="0.5" style={{...s.input,width:50,padding:"3px 6px"}} value={m.pointsWorth||""} placeholder={String(pts)}
-                                onChange={e=>updateMatchupField(round,mi,"pointsWorth",Number(e.target.value)||"")}/>
+                              <PointsInput style={{...s.input,width:50,padding:"3px 6px"}} value={m.pointsWorth||""} placeholder={String(pts)}
+                                onSave={v=>updateMatchupField(round,mi,"pointsWorth",v)}/>
                               <div style={{fontSize:9,color:"rgba(255,255,255,0.3)"}}>pts</div>
                               <div style={{flex:1}}><WinnerBtns m={m} mi={mi}/></div>
                               <button style={{...s.btnDanger,padding:"2px 7px",fontSize:10}} onClick={()=>delMatchup(round,mi)}>✕</button>
@@ -880,12 +859,11 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                         })}
                         {/* Add sub-row */}
                         <button style={{...s.btnGhost,fontSize:11,marginTop:6}} onClick={()=>{
-                          const cur=getMatchups(round);
                           const si=g.rows.length;
                           const label=si===0?"Front 9":si===1?"Back 9":"18-Holes";
                           const pts=si===2?4:2;
-                          const newRow={nukes:firstM.nukes||["",""],whales:firstM.whales||["",""],winner:null,competitionName:g.comp.name,pointsWorth:pts,scrambleGroup:g.grp,subLabel:label};
-                          saveMatchups(round,[...cur,newRow]);
+                          const newRow={id:newMatchupId(),nukes:firstM.nukes||["",""],whales:firstM.whales||["",""],winner:null,competitionName:g.comp.name,pointsWorth:pts,scrambleGroup:g.grp,subLabel:label};
+                          edit(round, list => [...list,newRow]);
                         }}>+ Add Sub-match</button>
                       </div>
                     );
@@ -910,9 +888,9 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                           {(()=>{
                             const comp=competitions.find(c=>c.name===m.competitionName);
                             const defPts=comp&&meta?.compPts?.[comp.id]?Number(meta.compPts[comp.id]):round.pointsPerWin||2;
-                            return <input type="number" step="0.5" style={{...s.input,width:52,textAlign:"center"}} value={m.pointsWorth||""}
+                            return <PointsInput style={{...s.input,width:52,textAlign:"center"}} value={m.pointsWorth||""}
                               placeholder={String(defPts)}
-                              onChange={e=>updateMatchupField(round,mi,"pointsWorth",e.target.value===''?'':Number(e.target.value))}/>;
+                              onSave={v=>updateMatchupField(round,mi,"pointsWorth",v)}/>;
                           })()}
                           <span style={{fontSize:11,color:"rgba(255,255,255,0.35)"}}>pts/win</span>
                           <button style={{...s.btnDanger,padding:"3px 8px",fontSize:10}} onClick={()=>delMatchup(round,mi)}>✕</button>
@@ -934,14 +912,13 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
                     <button style={{...s.btnGhost,fontSize:11,color:"#ffd700",borderColor:"rgba(255,200,0,0.3)"}} onClick={()=>{
                       const scrComp=competitions.find(c=>c.isScramble);
                       if(!scrComp) return;
-                      const cur=getMatchups(round);
                       const grp=`sg_${Date.now()}`;
                       const newRows=[
-                        {nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Front 9"},
-                        {nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Back 9"},
-                        {nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:4,scrambleGroup:grp,subLabel:"18-Holes"},
+                        {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Front 9"},
+                        {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:2,scrambleGroup:grp,subLabel:"Back 9"},
+                        {id:newMatchupId(),nukes:["",""],whales:["",""],winner:null,competitionName:scrComp.name,pointsWorth:4,scrambleGroup:grp,subLabel:"18-Holes"},
                       ];
-                      saveMatchups(round,[...cur,...newRows]);
+                      edit(round, list => [...list,...newRows]);
                     }}>+ Scramble Entry</button>
                   )}
                 </div>
@@ -1160,7 +1137,7 @@ function ScheduleSection({ schedule, meta, showToast }) {
                     <button onClick={()=>{setEditingDayName(day);setEditingDayValue(day);}} style={{ background:"none", border:"none", color:"rgba(255,255,255,0.35)", cursor:"pointer", fontSize:11, padding:"0 0 0 2px" }}>✏️</button>
                     <button onClick={async()=>{
                       const hasItems=schedule.some(i=>i.day===day);
-                      if(hasItems&&!window.confirm(`Delete "${day}" and all its events?`)) return;
+                      if(hasItems&&!(await confirmAction({ title:`Delete "${day}" and all its events?`, confirm:"Delete day" }))) return;
                       if(hasItems) { for(const i of schedule.filter(x=>x.day===day)) await firestore.delete("schedule",i.id); }
                       const newDays2 = days.filter(d2=>d2!==day);
                       await saveDays(newDays2);
@@ -1273,7 +1250,7 @@ function CompetitionsSection({ competitions, showToast }) {
         await firestore.update("competitions",bId,{order:bOrd});
       }}>↓</button>
       <button style={s.btnGhost} onClick={()=>{setEditing(c.id);setForm({name:c.name||"",icon:c.icon||"🏅",desc:c.desc||"",section:c.section||"main",isScramble:c.isScramble||false});}}>✏️</button>
-      <button style={s.btnDanger} onClick={async()=>{if(window.confirm("Delete?"))await firestore.delete("competitions",c.id);}}>✕</button>
+      <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Delete ${c.name}?`, confirm:"Delete" }))await firestore.delete("competitions",c.id);}}>✕</button>
     </div>
   );
 
@@ -1332,100 +1309,6 @@ function CompetitionsSection({ competitions, showToast }) {
 }
 
 
-function CloseOutTournament({ history, rounds, competitions, meta, showToast }) {
-  const [busy, setBusy] = useState(false);
-  const curYear = Number(meta?.year || new Date().getFullYear());
-
-  const closeOut = async () => {
-    if (!window.confirm(`Close out the ${curYear} tournament?\n\nThis will:\n• Import all completed matches from Rounds into ${curYear} history\n• Calculate & save the final score and winner\n\n(Captains and other fields already on the ${curYear} entry are kept as-is.)`)) return;
-    setBusy(true);
-    try {
-      // 1) Find or create the history doc for the current year
-      let yearDoc = history.find(h => Number(h.year) === curYear);
-      let yearId = yearDoc?.id;
-      if (!yearId) {
-        const ref = await firestore.add("history", { year: curYear, winner:"TBD", notes:"", nukes_pts:0, whales_pts:0, location:meta?.location||"", course:meta?.course||"", matches:[], superlatives:[] });
-        yearId = ref.id;
-        yearDoc = { matches: [] };
-      }
-      const currentMatches = yearDoc.matches || [];
-
-      // 2) Import completed matches (same dedupe as Import Matches)
-      const newMatches = [];
-      rounds.forEach(round => {
-        (round.matchups || []).forEach(m => {
-          if (!m.nukes?.some(Boolean) && !m.whales?.some(Boolean)) return;
-          if (!m.winner) return;
-          const alreadyImported = currentMatches.some(em =>
-            JSON.stringify((em.nukes||[]).sort()) === JSON.stringify((m.nukes||[]).filter(Boolean).sort()) &&
-            JSON.stringify((em.whales||[]).sort()) === JSON.stringify((m.whales||[]).filter(Boolean).sort())
-          );
-          if (alreadyImported) return;
-          const comp = (competitions||[]).find(c=>c.name===m.competitionName);
-          const defaultPts = Number(meta?.compPts?.[comp?.id]) || 2;
-          newMatches.push({
-            nukes: (m.nukes||[]).filter(Boolean),
-            whales: (m.whales||[]).filter(Boolean),
-            winner: m.winner || null,
-            roundName: m.subLabel==="Front 9"?"Front 9 Scramble":m.subLabel==="Back 9"?"Back 9 Scramble":m.subLabel==="18-Holes"?"18-Hole Scramble":m.subLabel||m.competitionName||round.name||"",
-            pointsWorth: Number(m.pointsWorth) || defaultPts,
-            ...(m.subLabel ? { subLabel: m.subLabel } : {}),
-            ...(m.scrambleGroup ? { scrambleGroup: m.scrambleGroup } : {}),
-          });
-        });
-      });
-
-      // 3) Compute final score + winner from ALL matches on the year
-      const allMatches = [...currentMatches, ...newMatches];
-      let nukesPts = 0, whalesPts = 0;
-      allMatches.forEach(m => {
-        if (!m.winner || m.type==="heading") return;
-        const pts = Number(m.pointsWorth) || 0;
-        if (m.winner === "nukes") nukesPts += pts;
-        else if (m.winner === "whales") whalesPts += pts;
-        else if (m.winner === "tie") { nukesPts += pts/2; whalesPts += pts/2; }
-      });
-      const winner = nukesPts > whalesPts ? "THE NUKES" : whalesPts > nukesPts ? "THE WHALES" : "TBD";
-      await firestore.update("history", yearId, {
-        matches: allMatches,
-        nukes_pts: Math.round(nukesPts*10)/10,
-        whales_pts: Math.round(whalesPts*10)/10,
-        winner,
-      });
-
-      // 4) Optionally clear rounds
-      if (rounds.length > 0 && window.confirm(`${curYear} archived: ${winner==="TBD"?"Tie":winner} wins ${Math.round(nukesPts*10)/10}–${Math.round(whalesPts*10)/10}.\n\nDelete all ${rounds.length} round(s) and their matchups now?\n\nOK = delete rounds   ·   Cancel = keep rounds`)) {
-        for (const r of rounds) await firestore.delete("rounds", r.id);
-      }
-
-      // 5) Optionally advance the tournament year
-      if (window.confirm(`Advance tournament year from ${curYear} to ${curYear+1}?\n\nOK = advance to ${curYear+1}   ·   Cancel = stay on ${curYear}`)) {
-        await firestore.update("meta","tournament",{ year: curYear+1 });
-      }
-
-      showToast(`🏁 ${curYear} closed out!`);
-    } catch(e) { showToast("Error: " + e.message, true); }
-    setBusy(false);
-  };
-
-  return (
-    <div style={{ ...s.card, marginBottom:16, borderColor:"rgba(255,200,0,0.25)", background:"rgba(255,200,0,0.04)" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
-        <div style={{ flex:1, minWidth:200 }}>
-          <div style={{ fontSize:14, fontWeight:800, color:"#ffd700" }}>🏁 Close Out {curYear} Tournament</div>
-          <div style={{ fontSize:11, color:"rgba(255,255,255,0.4)", marginTop:3, lineHeight:1.5 }}>
-            One-tap archive: imports completed matches, saves final score & winner, then (optionally) clears rounds and advances the year. Captains you've set are preserved.
-          </div>
-        </div>
-        <button style={{ padding:"10px 18px", background:"rgba(255,200,0,0.15)", border:"1px solid rgba(255,200,0,0.4)", borderRadius:10, color:"#ffd700", fontFamily:"inherit", fontSize:13, fontWeight:800, cursor:"pointer" }}
-          onClick={closeOut} disabled={busy}>
-          {busy ? "Archiving..." : "Close Out"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function HistorySection({ history, drafts, roster, competitions, rounds, meta, showToast }) {
   const blank = { year:new Date().getFullYear()-1, winner:"TBD", notes:"", nukes_pts:"", whales_pts:"", location:"", course:"" };
   const [form, setForm]       = useState(blank);
@@ -1445,7 +1328,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
     <div>
       <div style={s.sectionTitle}>📜 Tournament History</div>
 
-      <CloseOutTournament history={history} rounds={rounds} competitions={competitions} meta={meta} showToast={showToast}/>
+      <CloseOut history={history} rounds={rounds} competitions={competitions} meta={meta} showToast={showToast}/>
 
       {/* Add / Edit year form */}
       <div style={s.card}>
@@ -1521,7 +1404,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
                 <div style={s.row}>
                   <button style={s.btnGhost} onClick={()=>setExpanded(isExpanded?null:h.id)}>{isExpanded?"▲ Hide":"▼ Edit"}</button>
                   <button style={s.btnGhost} onClick={()=>{setEditing(h.id);setForm({year:h.year,winner:h.winner,notes:h.notes||"",nukes_pts:h.nukes_pts||"",whales_pts:h.whales_pts||"",location:h.location||"",course:h.course||"",nukes_captain:h.nukes_captain||"",whales_captain:h.whales_captain||""});}}>✏️</button>
-                  <button style={s.btnDanger} onClick={async()=>{if(window.confirm("Delete this year?"))await firestore.delete("history",h.id);}}>✕</button>
+                  <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Delete ${h.year} from History?`, message:"All its matches and awards are deleted too. This can't be undone.", confirm:`Delete ${h.year}` }))await firestore.delete("history",h.id);}}>✕</button>
                 </div>
               </div>
             </div>
@@ -1544,19 +1427,13 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
                   </div>
                 )}
 
-                {/* Import from current tournament - show only once */}
-                {String(h.year)===String(meta?.year||2026)&&(
-                  <ImportFromRounds year={h} rounds={rounds} competitions={competitions} meta={meta} showToast={showToast}/>
-                )}
-
                 {/* Year in Review admin controls */}
                 <div style={{ padding:"12px 16px", background:"rgba(255,200,0,0.04)", borderBottom:"1px solid rgba(255,200,0,0.1)" }}>
                   <div style={{ fontSize:12, fontWeight:700, color:"#ffd700", marginBottom:10 }}>🏆 Year in Review</div>
                   <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                     <button style={{ padding:"7px 14px", background:"rgba(255,200,0,0.15)", border:"1px solid rgba(255,200,0,0.3)", borderRadius:8, color:"#ffd700", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}
                       onClick={async()=>{
-                        if(!window.confirm("Generate Year in Review? This saves it to this year's history entry.")) return;
-                        await firestore.update("history", h.id, { reviewData: { generated: new Date().toISOString() } });
+                                                await firestore.update("history", h.id, { reviewData: { generated: new Date().toISOString() } });
                         showToast("Year in Review generated!");
                       }}>⚡ Generate</button>
                     <button style={{ padding:"7px 14px", background:h.reviewUnlocked?"rgba(74,222,128,0.15)":"rgba(255,255,255,0.05)", border:`1px solid ${h.reviewUnlocked?"rgba(74,222,128,0.3)":"rgba(255,255,255,0.15)"}`, borderRadius:8, color:h.reviewUnlocked?"#4ade80":"rgba(255,255,255,0.4)", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}
@@ -1566,7 +1443,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
                       }}>{h.reviewUnlocked?"✓ Unlocked":"🔒 Locked"}</button>
                     {h.reviewData&&<button style={{ padding:"7px 14px", background:"rgba(255,85,85,0.1)", border:"1px solid rgba(255,85,85,0.2)", borderRadius:8, color:"#ff5555", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}
                       onClick={async()=>{
-                        if(!window.confirm("Delete the Year in Review card?")) return;
+                        if(!(await confirmAction({ title:"Delete the Year in Review?", confirm:"Delete" }))) return;
                         await firestore.update("history", h.id, { reviewData: null, reviewUnlocked: false });
                         showToast("Year in Review deleted.");
                       }}>🗑 Delete</button>}
@@ -1593,86 +1470,6 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
     </div>
   );
 }
-
-function ImportFromRounds({ year, rounds, competitions, meta, showToast }) {
-  const [importing, setImporting] = useState(false);
-
-  const doImport = async () => {
-    const currentMatches = year.matches || [];
-    const newMatches = [];
-
-    rounds.forEach(round => {
-      (round.matchups || []).forEach(m => {
-        if (!m.nukes?.some(Boolean) && !m.whales?.some(Boolean)) return; // skip empty
-        if (!m.winner) return; // only import completed matches
-        // Check if this matchup already exists (by player names) to avoid double counting
-        const alreadyImported = currentMatches.some(em =>
-          JSON.stringify((em.nukes||[]).sort()) === JSON.stringify((m.nukes||[]).filter(Boolean).sort()) &&
-          JSON.stringify((em.whales||[]).sort()) === JSON.stringify((m.whales||[]).filter(Boolean).sort())
-        );
-        if (alreadyImported) return;
-        const comp = (competitions||[]).find(c=>c.name===m.competitionName);
-        const defaultPts = Number(meta?.compPts?.[comp?.id]) || 2;
-        newMatches.push({
-          nukes: (m.nukes||[]).filter(Boolean),
-          whales: (m.whales||[]).filter(Boolean),
-          winner: m.winner || null,
-          roundName: m.subLabel==="Front 9"?"Front 9 Scramble":m.subLabel==="Back 9"?"Back 9 Scramble":m.subLabel==="18-Holes"?"18-Hole Scramble":m.subLabel||m.competitionName||round.name||"",
-          pointsWorth: Number(m.pointsWorth) || defaultPts,
-          ...(m.subLabel ? { subLabel: m.subLabel } : {}),
-          ...(m.scrambleGroup ? { scrambleGroup: m.scrambleGroup } : {}),
-        });
-      });
-    });
-
-    if (newMatches.length === 0) {
-      showToast("No new matches to import — all already imported or rounds are empty", true);
-      return;
-    }
-
-    setImporting(true);
-    try {
-      const allMatches = [...currentMatches, ...newMatches];
-      // Calculate points and winner from all matches
-      let nukesPts = 0, whalesPts = 0;
-      allMatches.forEach(m => {
-        if (!m.winner) return;
-        const pts = m.pointsWorth || 0;
-        const tie = pts / 2;
-        if (m.winner === "nukes") nukesPts += pts;
-        else if (m.winner === "whales") whalesPts += pts;
-        else if (m.winner === "tie") { nukesPts += tie; whalesPts += tie; }
-      });
-      const winner = nukesPts > whalesPts ? "THE NUKES" : whalesPts > nukesPts ? "THE WHALES" : "TBD";
-      await firestore.update("history", year.id, {
-        matches: allMatches,
-        nukes_pts: Math.round(nukesPts * 10) / 10,
-        whales_pts: Math.round(whalesPts * 10) / 10,
-        winner,
-      });
-      showToast(`Imported ${newMatches.length} match${newMatches.length!==1?"es":""}! Score: Nukes ${Math.round(nukesPts*10)/10} – Whales ${Math.round(whalesPts*10)/10}`);
-    } catch(e) { showToast("Error: " + e.message, true); }
-    setImporting(false);
-  };
-
-  return (
-    <div style={{ padding:"12px 16px", background:"rgba(74,222,128,0.06)", borderBottom:"1px solid rgba(74,222,128,0.15)" }}>
-      <div style={{ display:"flex", alignItems:"center", gap:12 }}>
-        <div style={{ flex:1 }}>
-          <div style={{ fontSize:13, fontWeight:700, color:"#4ade80" }}>⬇ Import Matches Only</div>
-          <div style={{ fontSize:11, color:"rgba(255,255,255,0.35)", marginTop:2 }}>
-            Pull results mid-tournament without archiving. To finalize the year, use 🏁 Close Out at the top instead (it imports, scores, and archives in one step).
-          </div>
-        </div>
-        <button style={{ padding:"8px 16px", background:"rgba(74,222,128,0.15)", border:"1px solid rgba(74,222,128,0.3)", borderRadius:8, color:"#4ade80", fontFamily:"inherit", fontSize:12, fontWeight:700, cursor:"pointer" }}
-          onClick={doImport} disabled={importing}>
-          {importing ? "Importing..." : "Import Matches"}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 
 function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast }) {
   const blankMatch = { nukes:["",""], whales:["",""], winner:null, roundName:"", pointsWorth:"" };
@@ -1751,7 +1548,7 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
   };
 
   const remove = async (mi) => {
-    if (!window.confirm("Remove this match?")) return;
+    if (!(await confirmAction({ title:"Remove this match?", confirm:"Remove match" }))) return;
     const arr = localMatches.filter((_,i)=>i!==mi);
     setLocalMatches(arr);
     await saveAll(arr);
@@ -1821,7 +1618,7 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
         {!adding&&editingMi===null&&<div style={{ display:"flex", gap:6 }}>
           {(year.matches||[]).length>0&&(
             <button style={{ ...s.btnDanger, fontSize:11, padding:"5px 10px" }} onClick={async()=>{
-              if(!window.confirm(`Clear all ${(year.matches||[]).length} matches from ${year.year}? This can't be undone.`)) return;
+              if(!(await confirmAction({ title:`Clear all ${(year.matches||[]).length} matches from ${year.year}?`, message:"This can't be undone.", confirm:"Clear all" }))) return;
               setLocalMatches([]);
               await saveAll([]);
               showToast("All results cleared");
@@ -1832,7 +1629,7 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
         </div>}
       </div>
 
-      {adding&&<MatchForm vals={form} setVals={setForm} onSave={addMatch} onCancel={()=>{setAdding(false);setForm(blankMatch);}} saveLabel="Save Match"/>}
+      {adding&&MatchForm({ vals:form, setVals:setForm, onSave:addMatch, onCancel:()=>{setAdding(false);setForm(blankMatch);}, saveLabel:"Save Match" })}
 
       {/* Add subheading UI */}
       {addingHeading&&(
@@ -1865,7 +1662,7 @@ function MatchesEditor({ year, nukeNames, whaleNames, competitions, showToast })
             </div>
           )}
           {m.type!=="heading"&&editingMi===mi&&editForm
-            ? <MatchForm vals={editForm} setVals={setEditForm} onSave={saveEdit} onCancel={()=>{setEditingMi(null);setEditForm(null);}} saveLabel="Save Changes"/>
+            ? MatchForm({ vals:editForm, setVals:setEditForm, onSave:saveEdit, onCancel:()=>{setEditingMi(null);setEditForm(null);}, saveLabel:"Save Changes" })
             : m.type!=="heading"&&(
               <div style={{ background:matchDragOver===mi?"rgba(255,255,255,0.08)":"rgba(255,255,255,0.03)", border:`1px solid ${matchDragOver===mi?"rgba(255,255,255,0.3)":m.winner==="nukes"?"rgba(255,69,0,0.2)":m.winner==="whales"?"rgba(0,170,255,0.2)":m.winner==="tie"?"rgba(255,200,0,0.15)":"rgba(255,255,255,0.06)"}`, borderRadius:10, padding:"11px 12px", marginBottom:8, display:"flex", gap:8, alignItems:"flex-start", cursor:"grab" }}>
                 <span data-drag-handle style={{ color:"rgba(255,255,255,0.3)", fontSize:20, paddingTop:4, cursor:"grab", flexShrink:0, padding:"4px 8px", touchAction:"none" }}>⠿</span>
@@ -2207,7 +2004,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                 <span style={{ color:"rgba(255,255,255,0.3)", fontSize:12 }}>{isCollapsed?"▶ Show":"▼ Hide"}</span>
               </div>
               <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:11, flexShrink:0 }} onClick={async()=>{
-                if(window.confirm(`Delete ${entry.year} from the pool?${won?" It was won — the winner's payout will be recalculated.":""} This cannot be undone.`)) {
+                if(await confirmAction({ title:`Delete ${entry.year} from the pool?`, message:`${won?"It was won, so the winner's payout will be recalculated. ":""}This can't be undone.`, confirm:"Delete" })) {
                   await commit({ entries: yearEntries.filter(e=>String(e.year)!==String(entry.year)) });
                   showToast(`${entry.year} removed`);
                 }
@@ -2355,7 +2152,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                     <div style={{ fontSize:18, fontWeight:900, color:"#ffd700" }}>${Math.round(w.amount||0)}</div>
                     <button style={{ ...s.btnGhost, padding:"3px 8px", fontSize:11 }} onClick={()=>{setEditingWinner(realIdx);setEditWinnerForm({name:w.name,year:w.year,date:w.date?new Date(w.date).toISOString().split("T")[0]:""});}}>✏️</button>
                     <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:11 }} onClick={async()=>{
-                      if(window.confirm("Remove this winner? Its years will be released back into the pool.")) {
+                      if(await confirmAction({ title:"Remove this winner?", message:"Its years go back into the pool.", confirm:"Remove winner" })) {
                         await commit({ wins: winners.filter((_,i2)=>i2!==realIdx) });
                         showToast("Removed!");
                       }
@@ -2658,10 +2455,6 @@ function SettingsSection({ meta, history, competitions, showToast }) {
       {/* Notifications & Access */}
       <div style={s.card}>
         <div style={{ fontSize:14, fontWeight:700, marginBottom:14 }}>🔔 Notifications &amp; Access</div>
-        <div style={{ marginTop:10, padding:"12px", background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.06)", borderRadius:8 }}>
-          <div style={s.label}>Admin Codes</div>
-          <div style={{ fontSize:13, color:"rgba(255,255,255,0.5)" }}><strong style={{ color:"#ff4500" }}>nuke2026</strong> · <strong style={{ color:"#00aaff" }}>whale2026</strong> · <strong style={{ color:"#ffd700" }}>admin2026</strong></div>
-        </div>
         <div style={{ marginTop:10 }}>
           <div style={s.label}>Cloudflare Worker URL (for push notifications)</div>
           <input style={s.input} value={form.workerUrl||""} onChange={e=>setForm(f=>({...f,workerUrl:e.target.value}))} placeholder="https://nwi-notif.your-name.workers.dev"/>
@@ -2733,7 +2526,7 @@ function SettingsSection({ meta, history, competitions, showToast }) {
                 const currentYear = meta?.year;
                 const histYear = (history||[]).find(h => String(h.year) === String(currentYear));
                 if (!histYear) { showToast(`No history entry for ${currentYear} — add it in History tab first`, true); return; }
-                if (!window.confirm(`Import superlative winners into ${currentYear} history? This will replace existing superlatives for that year.`)) return;
+                if (!(await confirmAction({ title:`Save winners to ${currentYear} history?`, message:"This replaces the superlatives already saved for that year. Tied categories are skipped.", confirm:"Save winners", cancel:"Not now" }))) return;
                 // Calculate winners from votes
                 const cats = meta?.superlativeCategories || [];
                 const newSuperlatives = [];
@@ -2755,7 +2548,7 @@ function SettingsSection({ meta, history, competitions, showToast }) {
                 showToast(`✅ Imported ${newSuperlatives.length} superlatives into ${currentYear} history!`);
               }}>⬆ Import to History</button>
               <button style={{ ...s.btnDanger, fontSize:11, padding:"4px 10px" }} onClick={async()=>{
-                if(!window.confirm("Clear ALL votes? This cannot be undone.")) return;
+                if(!(await confirmAction({ title:"Clear all votes?", message:"This can't be undone.", confirm:"Clear votes" }))) return;
                 for(const v of (votes||[])) await firestore.delete("votes", v.id);
                 showToast("All votes cleared!");
               }}>Clear All Votes</button>
@@ -2827,7 +2620,7 @@ function SettingsSection({ meta, history, competitions, showToast }) {
                 <div style={{ fontSize:11, color:"rgba(255,255,255,0.25)", marginTop:2 }}>Added {t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : "unknown"}</div>
               </div>
               <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:11 }} onClick={async()=>{
-                if(window.confirm("Remove this subscriber?")) {
+                if(await confirmAction({ title:"Remove this subscriber?", confirm:"Remove" })) {
                   await firestore.delete("fcm_tokens", t.id);
                   showToast("Subscriber removed");
                 }
@@ -2835,7 +2628,7 @@ function SettingsSection({ meta, history, competitions, showToast }) {
             </div>
           ))}
           <button style={{ ...s.btnDanger, marginTop:8, width:"100%" }} onClick={async()=>{
-            if(window.confirm(`Remove ALL ${(fcmTokens||[]).length} subscribers? They will need to re-allow notifications.`)) {
+            if(await confirmAction({ title:`Remove all ${(fcmTokens||[]).length} subscribers?`, message:"Everyone will have to turn notifications on again.", confirm:"Remove all" })) {
               for (const t of (fcmTokens||[])) await firestore.delete("fcm_tokens", t.id);
               showToast("All subscribers removed");
             }

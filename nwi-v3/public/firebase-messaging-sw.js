@@ -24,7 +24,7 @@ messaging.onBackgroundMessage(payload => {
 
   return self.registration.showNotification(title, {
     body,
-    icon: '/logo192.png',
+    icon: '/logo192v2.png',
     tag: 'nwi',
     renotify: true,
   });

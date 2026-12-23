@@ -3,6 +3,7 @@ import { useState, useEffect, Component } from "react";
 import { useCollection, useDocument } from "../firebase/hooks";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
+import GolfTab from "./GolfTab";
 
 const TEAMS = {
   nukes:  { name: "THE NUKES",  emoji: "☢️", color: "#ff4500", bg: "rgba(255,69,0,0.1)"   },
@@ -169,6 +170,7 @@ class ErrorBoundary extends Component {
 const TABS = [
   { id: "leaderboard",  label: "Leaderboard",  icon: "🏆" },
   { id: "matchups",     label: "Matchups",      icon: "⚔️"  },
+  { id: "golf",         label: "Golf Game",     icon: "🏌️" },
   { id: "countdown",    label: "Countdown",     icon: "⏳" },
   { id: "schedule",     label: "Schedule",      icon: "📅" },
   { id: "competitions", label: "Competitions",  icon: "🎯" },
@@ -180,6 +182,43 @@ const TABS = [
   { id: "rules",        label: "Rules",         icon: "📋" },
   { id: "mockdraft",    label: "Mock Draft",    icon: "🃏" },
 ];
+
+// The four things people open most sit in the bottom bar; the rest are under More.
+const MAIN_TABS = [
+  { id: "leaderboard", label: "Scores",   icon: "🏆" },
+  { id: "matchups",    label: "Matchups", icon: "⚔️" },
+  { id: "golf",        label: "Golf",     icon: "🏌️" },
+  { id: "schedule",    label: "Schedule", icon: "📅" },
+];
+
+function BottomNav({ tab, onSelect }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = e => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  const more = TABS.filter(t => !MAIN_TABS.some(m => m.id === t.id));
+  const inMore = more.some(t => t.id === tab);
+  const pick = (id) => { setOpen(false); onSelect(id); };
+  return (
+    <>
+      {open && <div onClick={() => setOpen(false)} style={{ position:"fixed", inset:0, zIndex:89, background:"rgba(3,5,9,0.7)" }}/>}
+      <nav className="bottom-nav" aria-label="Main">
+        {open && (
+          <div className="more-sheet" id="nwi-more">
+            {more.map(t => <button key={t.id} className={`more-item${tab === t.id ? " active" : ""}`} onClick={() => pick(t.id)}><span aria-hidden="true" style={{ fontSize:22 }}>{t.icon}</span>{t.label}</button>)}
+          </div>
+        )}
+        <div className="nav-row">
+          {MAIN_TABS.map(t => <button key={t.id} className={`nav-item${tab === t.id && !open ? " active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => pick(t.id)}><span aria-hidden="true" style={{ fontSize:21, lineHeight:1.1 }}>{t.icon}</span>{t.label}</button>)}
+          <button className={`nav-item${open || inMore ? " active" : ""}`} aria-expanded={open} aria-controls="nwi-more" onClick={() => setOpen(o => !o)}><span aria-hidden="true" style={{ fontSize:21, lineHeight:1.1 }}>☰</span>More</button>
+        </div>
+      </nav>
+    </>
+  );
+}
 
 function SuperlativesTab({ meta, roster, votes, drafts }) {
   const categories = meta?.superlativeCategories || [];
@@ -354,7 +393,8 @@ function MockDraftTab({ roster, competitions, meta, getHandicap, history, rounds
   // ── State ──────────────────────────────────────────────────────────────────
   const [nukes, setNukes_] = useState([]);
   const [whales, setWhales_] = useState([]);
-  const [unassigned, setUnassigned] = useState(sortedRoster.map(p=>p.name));
+  // Worked out from the roster each time, so it fills in when the roster arrives late.
+  const unassigned = sortedRoster.map(p=>p.name).filter(n=>!nukes.includes(n)&&!whales.includes(n));
   const [assignSort, setAssignSort] = useState("hcp");
   const [selComp, setSelComp] = useState(null); // restored after load
   const [selNukes, setSelNukes] = useState([]);
@@ -378,7 +418,6 @@ function MockDraftTab({ roster, competitions, meta, getHandicap, history, rounds
       if(sw.length) setWhales_(sw);
       if(Object.keys(ss).length) setSavedMatchups(ss);
       if(Object.keys(sp).length) setPtsOverride(sp);
-      if(sn.length||sw.length) setUnassigned(sortedRoster.map(p=>p.name).filter(n=>![...sn,...sw].includes(n)));
       // Restore selected competition
       const sc = sessionStorage.getItem("nwi_mock_selcomp");
       if(sc) { try { setSelComp(JSON.parse(sc)); } catch(e){} }
@@ -575,12 +614,10 @@ function MockDraftTab({ roster, competitions, meta, getHandicap, history, rounds
   const deleteMatchup=(cid,idx)=>setSavedMatchups(s=>{const next={...s,[cid]:(s[cid]||[]).filter((_,i)=>i!==idx)};try{sessionStorage.setItem("nwi_mock_saved",JSON.stringify(next));}catch(e){}return next;});
 
   const assign=(name,team)=>{
-    setUnassigned(u=>u.filter(n=>n!==name));
     setNukes(n=>n.filter(n2=>n2!==name));
     setWhales(w=>w.filter(n=>n!==name));
     if(team==="nukes") setNukes(n=>[...n,name]);
     if(team==="whales") setWhales(w=>[...w,name]);
-    if(team==="none") setUnassigned(u=>[...u,name]);
     setSelNukes([]); setSelWhales([]);
   };
 
@@ -655,11 +692,11 @@ function MockDraftTab({ roster, competitions, meta, getHandicap, history, rounds
                 <div key={name} style={{display:"flex",alignItems:"center",gap:6,padding:"5px 7px",background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.06)",borderRadius:8}}>
                   <PhotoAvatar roster={roster} name={name} size={24}/>
                   <div style={{flex:1,minWidth:0}}>
-                    <div style={{fontSize:11,fontWeight:600,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{name}</div>
-                    <div style={{fontSize:9,color:"rgba(255,255,255,0.4)"}}>HCP {getHandicap(name)} · {s.w}-{s.t}-{s.l}</div>
+                    <div style={{fontSize:13,fontWeight:600,lineHeight:1.1}}>{name}</div>
+                    <div style={{fontSize:11,color:"rgba(255,255,255,0.55)"}}>HCP {getHandicap(name)}</div>
                   </div>
-                  <button onClick={()=>assign(name,"nukes")} style={{padding:"2px 6px",background:"rgba(255,69,0,0.15)",border:"1px solid rgba(255,69,0,0.3)",borderRadius:5,color:"#ff4500",fontFamily:"inherit",fontSize:10,fontWeight:700,cursor:"pointer"}}>☢️</button>
-                  <button onClick={()=>assign(name,"whales")} style={{padding:"2px 6px",background:"rgba(0,170,255,0.15)",border:"1px solid rgba(0,170,255,0.3)",borderRadius:5,color:"#00aaff",fontFamily:"inherit",fontSize:10,fontWeight:700,cursor:"pointer"}}>🐋</button>
+                  <button aria-label={`${name} to Nukes`} onClick={()=>assign(name,"nukes")} style={{minWidth:32,minHeight:38,padding:"2px 6px",background:"rgba(255,69,0,0.15)",border:"1px solid rgba(255,69,0,0.3)",borderRadius:5,color:"#ff4500",fontFamily:"inherit",fontSize:10,fontWeight:700,cursor:"pointer"}}>☢️</button>
+                  <button aria-label={`${name} to Whales`} onClick={()=>assign(name,"whales")} style={{minWidth:32,minHeight:38,padding:"2px 6px",background:"rgba(0,170,255,0.15)",border:"1px solid rgba(0,170,255,0.3)",borderRadius:5,color:"#00aaff",fontFamily:"inherit",fontSize:10,fontWeight:700,cursor:"pointer"}}>🐋</button>
                 </div>
               );
             })}
@@ -683,7 +720,7 @@ function MockDraftTab({ roster, competitions, meta, getHandicap, history, rounds
           ))}
         </div>
 
-        <button onClick={()=>{setNukes([]);setWhales([]);setUnassigned(sortedRoster.map(p=>p.name));setSelNukes([]);setSelWhales([]);setSavedMatchups({});setPtsOverride({});try{["nwi_mock_saved","nwi_mock_nukes","nwi_mock_whales","nwi_mock_pts","nwi_mock_selcomp"].forEach(k=>sessionStorage.removeItem(k));}catch(e){}}}
+        <button onClick={()=>{setNukes([]);setWhales([]);setSelNukes([]);setSelWhales([]);setSavedMatchups({});setPtsOverride({});try{["nwi_mock_saved","nwi_mock_nukes","nwi_mock_whales","nwi_mock_pts","nwi_mock_selcomp"].forEach(k=>sessionStorage.removeItem(k));}catch(e){}}}
           style={{width:"100%",padding:"8px",background:"rgba(255,140,0,0.12)",border:"1px solid rgba(255,140,0,0.35)",borderRadius:8,color:"#ff8c00",fontFamily:"inherit",fontSize:12,fontWeight:700,cursor:"pointer"}}>
           🔄 Reset All Players
         </button>
@@ -1213,7 +1250,6 @@ export default function PublicApp({ onGoAdmin }) {
   const { data: holePool }     = useCollection("holepool");
   const { data: meta }         = useDocument("meta", "tournament");
   const { data: drafts }       = useCollection("drafts");
-  const { data: fcmTokens }    = useCollection("fcm_tokens");
   const { data: votes }        = useCollection("votes");
 
   // Current year draft — maps playerName → team
@@ -1225,6 +1261,7 @@ export default function PublicApp({ onGoAdmin }) {
   const activePlayers = roster.filter(p => teamAssign[p.name]); // includes tbd
 
   const tournamentDate = new Date((meta?.date || "2026-08-13") + "T" + (meta?.startTime || "10:00") + ":00");
+  const tournamentTime = tournamentDate.getTime();
 
   // Smart landing tab: before the tournament starts, first-time visits land on Countdown;
   // once tournament day arrives, land on Leaderboard. A tab the user already picked (sessionStorage) always wins.
@@ -1302,8 +1339,9 @@ export default function PublicApp({ onGoAdmin }) {
 
   // ── Countdown ───────────────────────────────────────────────────────────────
   useEffect(() => {
+    if (tab !== "countdown") return;
     const tick = () => {
-      const diff = tournamentDate - new Date();
+      const diff = tournamentTime - Date.now();
       if (diff <= 0) { setCountdown({ over: true }); return; }
       setCountdown({
         days:    Math.floor(diff / 86400000),
@@ -1315,9 +1353,10 @@ export default function PublicApp({ onGoAdmin }) {
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [tournamentDate]);
+  }, [tournamentTime, tab]);
 
   const [notifEnabled, setNotifEnabled] = useState(null);
+  const [notifNote, setNotifNote] = useState("");
   const [selectedMatchup, setSelectedMatchup] = useState(null);
   const [collapsedRounds, setCollapsedRounds] = useState({});
   const [showReview, setShowReview] = useState(null);
@@ -1325,26 +1364,22 @@ export default function PublicApp({ onGoAdmin }) {
   const [tokenKey, setTokenKey]         = useState(null);
 
   useEffect(() => {
-    if (!messaging) return;
+    // Still show the bell: tapping it explains how to get notifications on iPhone.
+    if (!messaging) { setNotifEnabled(false); return; }
 
     // Stable device ID — never changes
     let deviceId = localStorage.getItem("nwi_device_id");
     if (!deviceId) { deviceId = Math.random().toString(36).slice(2); localStorage.setItem("nwi_device_id", deviceId); }
 
-    // Instantly restore bell state from Firestore using stable device ID
-    import("../firebase/hooks").then(({ firestore }) => {
-      firestore.getDoc("notif_prefs", deviceId).then(pref => {
-        setNotifEnabled(pref?.enabled !== false); // default true if no pref
-      }).catch(() => setNotifEnabled(true));
-    });
+    // Only phones that already said yes are set up here. Everyone else taps the bell.
+    const allowed = typeof Notification !== "undefined" && Notification.permission === "granted";
+    if (!allowed) { setNotifEnabled(false); return; }
 
     const init = async () => {
       try {
-        const permission = await Notification.requestPermission();
-        if (permission !== "granted") { setNotifEnabled(false); return; }
         const sw = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { updateViaCache:"none" });
         const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw });
-        if (!token) return;
+        if (!token) { setNotifEnabled(false); return; }
         setNotifToken(token);
         const key = token.slice(-20);
         setTokenKey(key);
@@ -1364,6 +1399,7 @@ export default function PublicApp({ onGoAdmin }) {
         }
       } catch(e) {
         console.log("Notification init:", e.message);
+        setNotifEnabled(on => on ?? false);
       }
     };
     init();
@@ -1371,30 +1407,39 @@ export default function PublicApp({ onGoAdmin }) {
   }, []);
 
   const toggleNotifications = async () => {
+    setNotifNote("");
     const { firestore } = await import("../firebase/hooks");
-    const deviceId = localStorage.getItem("nwi_device_id");
-    if (notifEnabled) {
-      if (tokenKey) {
-        try { await firestore.delete("fcm_tokens", tokenKey); } catch(e) {}
+    let deviceId = localStorage.getItem("nwi_device_id");
+    if (!deviceId) { deviceId = Math.random().toString(36).slice(2); localStorage.setItem("nwi_device_id", deviceId); }
+    try {
+      if (notifEnabled) {
+        if (tokenKey) await firestore.delete("fcm_tokens", tokenKey);
+        await firestore.set("notif_prefs", deviceId, { enabled: false });
+        setNotifEnabled(false);
+        setNotifNote("Notifications are off.");
+        return;
       }
-      if (deviceId) await firestore.set("notif_prefs", deviceId, { enabled: false });
-      setNotifEnabled(false);
-    } else {
-      if (tokenKey && notifToken) {
-        await firestore.set("fcm_tokens", tokenKey, { token: notifToken, updatedAt: new Date().toISOString(), deviceId });
-      } else {
-        const sw = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { updateViaCache:"none" });
-        const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw });
-        if (token) {
-          const key = token.slice(-20);
-          setNotifToken(token);
-          setTokenKey(key);
-          localStorage.setItem("nwi_token_key", key);
-          await firestore.set("fcm_tokens", key, { token, updatedAt: new Date().toISOString(), deviceId });
-        }
+      if (typeof Notification === "undefined" || !messaging) {
+        setNotifNote("On iPhone, add NWI to your Home Screen first, then open it there and tap the bell.");
+        return;
       }
-      if (deviceId) await firestore.set("notif_prefs", deviceId, { enabled: true });
+      if (await Notification.requestPermission() !== "granted") {
+        setNotifNote("Notifications are blocked. Allow them for NWI in your phone or browser settings.");
+        return;
+      }
+      const sw = await navigator.serviceWorker.register("/firebase-messaging-sw.js", { updateViaCache:"none" });
+      const token = notifToken || await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: sw });
+      if (!token) throw new Error("no token");
+      const key = token.slice(-20);
+      setNotifToken(token);
+      setTokenKey(key);
+      localStorage.setItem("nwi_token_key", key);
+      await firestore.set("fcm_tokens", key, { token, updatedAt: new Date().toISOString(), deviceId });
+      await firestore.set("notif_prefs", deviceId, { enabled: true });
       setNotifEnabled(true);
+      setNotifNote("You'll get NWI updates on this device.");
+    } catch(e) {
+      setNotifNote("That didn't work. Check your connection and try again.");
     }
   };
 
@@ -1643,11 +1688,15 @@ export default function PublicApp({ onGoAdmin }) {
     @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800;900&family=Barlow:wght@300;400;500&display=swap');
     *{box-sizing:border-box;margin:0;padding:0;}
     button,select,a,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
-    .tab-bar{display:flex;overflow-x:auto;gap:6px;padding:10px 12px;justify-content:flex-start;scrollbar-width:none;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#0d1520,#07090e);border-bottom:1px solid rgba(255,255,255,0.06);}
-    .tab-bar::-webkit-scrollbar{display:none;}
-    @media(min-width:600px){.tab-bar{justify-content:center;flex-wrap:wrap;}}
-    .tab-btn{flex-shrink:0;padding:7px 12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:20px;color:rgba(255,255,255,0.45);font-family:inherit;font-size:12px;font-weight:600;letter-spacing:0.04em;cursor:pointer;transition:all 0.15s;white-space:nowrap;touch-action:manipulation;}
-    .tab-btn.active{background:${dynamicColors ? dynamicColors.glow : 'rgba(255,255,255,0.12)'};border-color:${dynamicColors ? dynamicColors.accent : 'rgba(255,255,255,0.25)'};color:#fff;}
+    .bottom-nav{position:fixed;left:0;right:0;bottom:0;z-index:90;background:#0b1220;border-top:1px solid rgba(255,255,255,0.1);padding-bottom:env(safe-area-inset-bottom);}
+    .nav-row{display:grid;grid-template-columns:repeat(5,1fr);max-width:680px;margin:0 auto;}
+    .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;background:none;border:none;border-top:3px solid transparent;color:rgba(255,255,255,0.62);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;}
+    .nav-item.active{color:#fff;border-top-color:${dynamicColors ? dynamicColors.accent : '#ff7a1a'};}
+    .more-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:680px;margin:0 auto;padding:14px 12px 10px;}
+    .more-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:74px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);color:rgba(255,255,255,0.85);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;}
+    .more-item.active{background:rgba(255,255,255,0.14);border-color:rgba(255,255,255,0.35);color:#fff;}
+    button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #ffd700;outline-offset:2px;}
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;}}
     .card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:12px;}
     .nuke-card{border-color:rgba(255,69,0,0.3)!important;box-shadow:0 0 20px rgba(255,69,0,0.1);}
     .whale-card{border-color:rgba(0,170,255,0.25)!important;box-shadow:0 0 20px rgba(0,170,255,0.08);}
@@ -1686,14 +1735,15 @@ export default function PublicApp({ onGoAdmin }) {
             </button>
             <div style={{ fontSize:11, letterSpacing:"0.2em", color:"rgba(255,255,255,0.3)", textTransform:"uppercase", display:"flex", alignItems:"center", gap:8 }}>
               <span><span className="live-dot"/>LIVE · {meta?.year || 2026}</span>
-              {messaging && notifEnabled !== null && (
-                <button onClick={toggleNotifications} title={notifEnabled?"Turn off notifications":"Turn on notifications"}
-                  style={{ background:"none", border:"none", cursor:"pointer", fontSize:16, opacity:notifEnabled?1:0.35, padding:0, lineHeight:1 }}>
+              {notifEnabled !== null && (
+                <button onClick={toggleNotifications} aria-label={notifEnabled?"Turn off notifications":"Turn on notifications"} title={notifEnabled?"Turn off notifications":"Turn on notifications"}
+                  style={{ background:"none", border:"none", cursor:"pointer", fontSize:20, opacity:notifEnabled?1:0.6, minWidth:44, minHeight:44, lineHeight:1 }}>
                   {notifEnabled ? "🔔" : "🔕"}
                 </button>
               )}
             </div>
           </div>
+          {notifNote && <div role="status" style={{ fontSize:14, color:"rgba(255,255,255,0.75)", textAlign:"right", marginBottom:8 }}>{notifNote}</div>}
           <div style={{ textAlign:"center", marginBottom:16 }}>
             <h1 style={{ fontWeight:900, fontSize:"clamp(24px,6vw,46px)", letterSpacing:"0.04em", textTransform:"uppercase", lineHeight:1.05, background:"linear-gradient(90deg,#ff4500,#ff8c00 35%,#fff 50%,#00aaff 65%,#0066cc)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent" }}>
               NUCLEAR WHALE<br/>INVITATIONAL
@@ -1715,17 +1765,12 @@ export default function PublicApp({ onGoAdmin }) {
         </div>
       </div>
 
-      {/* Tab bar — full width, centered on desktop, scrollable on mobile */}
-      <div className="tab-bar">
-        {TABS.map(t => (
-          <button key={t.id} className={`tab-btn${tab===t.id?" active":""}`} onClick={()=>{ try{sessionStorage.setItem("nwi_pub_tab",t.id);}catch(e){} setTab(t.id); }}>
-            {t.icon} {t.label}
-          </button>
-        ))}
-      </div>
+      <BottomNav tab={tab} onSelect={id=>{ try{sessionStorage.setItem("nwi_pub_tab",id);}catch(e){} setTab(id); window.scrollTo(0,0); }}/>
 
       {/* Content */}
-      <div style={{ maxWidth:680, margin:"0 auto", padding:"20px 16px 80px", animation:"slideIn 0.2s ease" }} key={tab}>
+      <div style={{ maxWidth:680, margin:"0 auto", padding:"20px 16px calc(env(safe-area-inset-bottom) + 100px)", animation:"slideIn 0.2s ease" }} key={tab}>
+
+        {tab==="golf" && <GolfTab roster={roster} drafts={drafts} history={history} stats={allTimeStats} year={meta?.year}/>}
 
         {/* ── LEADERBOARD ── */}
         {tab==="leaderboard" && (

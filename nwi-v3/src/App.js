@@ -2,6 +2,7 @@
 import { useState } from "react";
 import PublicApp from "./pages/PublicApp";
 import AdminPanel from "./pages/AdminPanel";
+import ConfirmHost from "./components/ConfirmDialog";
 
 export default function App() {
   const [page, setPage] = useState(() => sessionStorage.getItem("nwi_page") || "public");
@@ -13,6 +14,7 @@ export default function App() {
 
   return (
     <>
+      <ConfirmHost/>
       {page === "public" && (
         <PublicApp onGoAdmin={goAdmin} />
       )}

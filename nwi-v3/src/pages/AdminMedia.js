@@ -2,6 +2,7 @@
 import { useState, useRef } from "react";
 import { uploadToCloudinary } from "../cloudinary/config";
 import { useCollection, firestore } from "../firebase/hooks";
+import { confirmAction } from "../components/ConfirmDialog";
 
 const s = {
   label: { fontSize:11, color:"rgba(255,255,255,0.4)", letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:6 },
@@ -93,7 +94,7 @@ export default function AdminMedia({ showToast }) {
   };
 
   const deleteMedia = async (item) => {
-    if(!window.confirm(`Remove "${item.name}"?`)) return;
+    if(!(await confirmAction({ title:`Remove "${item.name}"?`, confirm:"Remove" }))) return;
     setDeleting(item.id);
     try { await firestore.delete("media",item.id); showToast("Removed."); }
     catch(e) { showToast("Error: "+e.message,true); }
