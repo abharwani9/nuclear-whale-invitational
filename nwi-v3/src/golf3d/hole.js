@@ -2,7 +2,7 @@
 // Owl's Nest hole 6, "Bullfrog": par 4, water off the tee, bunkers to carry, two-tiered green.
 // Par and yardage are from the resort's scorecard (blue tees). The shape is our own sketch of it.
 // Units are yards. x is right, y is toward the green, height is up. The pond's surface is 0.
-export const HOLE = { name: "Bullfrog", number: 6, course: "Owl's Nest", par: 4, yards: 321, pin: { x: 22, y: 316 } };
+export const HOLE = { name: "Bullfrog", number: 6, index: 11, course: "Owl's Nest", par: 4, yards: 321, pin: { x: 22, y: 316 } };
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -58,7 +58,7 @@ export function height(x, y) {
   h = mix(h, -2.2, smooth(1.14, 0.86, pondReach(x, y)));
   const g = greenReach(x, y);
   if (g < 1.9) {
-    const top = 7 + 0.018 * (y - GREEN.y) + 0.012 * (x - GREEN.x) + 0.5 * smooth(-1, 6, y - GREEN.y - 2);
+    const top = 7 + 0.018 * (y - GREEN.y) + 0.012 * (x - GREEN.x) + 0.28 * smooth(-1, 8, y - GREEN.y - 2);
     h = mix(top, h, smooth(1.12, 1.9, g));
   }
   const b = bunkerReach(x, y);

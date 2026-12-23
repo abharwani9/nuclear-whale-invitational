@@ -176,9 +176,9 @@ function applyTeams(list){for(const t of Array.isArray(list)?list:[]){const T=TE
 const PL={
 akash:{id:'akash',name:'Akash Bharwani',short:'Akash',nick:'Brown Bear',team:'whales',hcp:21,num:69,home:'Iquique, Chile',club:'69-Iron',str:'Glamour muscles, investment portfolio',weak:'Injury prone',best:'Swinging with the boys',rec:'17W 0T 4L',titles:'2024, 2026',long:20,injury:1,limp:1,tags:['Bomber','Injury prone']},
 james:{id:'james',name:'James Curtis',short:'James',nick:'Throat Goat',team:'nukes',hcp:24,home:'Gilford, NH',club:'The big dawg driver',str:'Thrives in nature',weak:'Fear of commitment',best:'Big dawg driver',rec:'13W 1T 7L',titles:'2024',long:20,dbl:1,treehug:1,tags:['Bomber','Double shots']},
-john:{id:'john',name:'John Hickey',short:'John',nick:'Lil Sweaty',team:'whales',hcp:8,home:'Dedham, MA',club:null,str:'Marathon training, everything',weak:'Napkins, and hitting good shots',best:'Fore-somes with the boys',rec:'10W 4T 7L',titles:'2024, 2026',perfect:1,rage:1,tags:['100% everything','Small penis']},
-chris:{id:'chris',name:'Chris Vargas',short:'Chris',nick:'Puerto Rican Missile',team:'nukes',hcp:28,num:911,home:'Ronkonkoma, NY',club:null,str:'Whipping the cart',weak:'Hangovers',best:'Whipping the cart',rec:'6W 2T 13L',titles:'none yet',topper:.04,hangover:1,tags:['💣 Bomb','Tops it','Hungover']},
-pat:{id:'pat',name:'Patrick McGlew',short:'Pat',nick:'Fatty McGlew',team:'whales',hcp:25,home:'Cattaraugus, NY',club:'Slice Iron',str:'Vibes',weak:'Vibes, golf',best:'Transfusions',rec:'5W 1T 15L',titles:'2026',topper:.04,pick:1,vibes:1,slicer:1,tags:['Tops it','Slicer','Vibes']},
+john:{id:'john',name:'John Hickey',short:'John',nick:'Lil Sweaty',team:'whales',hcp:8,home:'Dedham, MA',club:null,str:'Marathon training, everything',weak:'Napkins, and hitting good shots',best:'Fore-somes with the boys',rec:'10W 4T 7L',titles:'2024, 2026',rage:1,tags:['Good at golf','Small penis']},
+chris:{id:'chris',name:'Chris Vargas',short:'Chris',nick:'Puerto Rican Missile',team:'nukes',hcp:28,num:911,home:'Ronkonkoma, NY',club:null,str:'Whipping the cart',weak:'Hangovers',best:'Whipping the cart',rec:'6W 2T 13L',titles:'none yet',hangover:1,tags:['💣 Bomb','Hungover']},
+pat:{id:'pat',name:'Patrick McGlew',short:'Pat',nick:'Fatty McGlew',team:'whales',hcp:25,home:'Cattaraugus, NY',club:'Slice Iron',str:'Vibes',weak:'Vibes, golf',best:'Transfusions',rec:'5W 1T 15L',titles:'2026',steady:1,pick:1,vibes:1,slicer:1,tags:['Slicer','Vibes']},
 francis:{id:'francis',name:'Francis Sirois',short:'Francis',nick:'Quick Draw',team:'nukes',hcp:22,home:'Santa Monica, CA',club:'Fairway wood',str:'Quick draw',weak:'Driver (never touches one)',best:'Getting it up and down',rec:'6W 2T 6L',titles:'2025',noDriver:1,holster:1,surf:1,tags:['No driver','Holstered']}
 ,matt:{id:'matt',name:'Matt Sirois',short:'Matt',nick:'SentientDawn819',team:'whales',hcp:0.1,num:'0',home:'Ottawa, Canada',club:'7 Iron',str:'Maple Syrup, Basketball',weak:'Houses and Dairy',best:'Shoots Righty - Putts Lefty',rec:'9W 0T 5L',titles:'2025, 2026',ace:1,tags:['Sunday Tiger']}
 };
@@ -190,7 +190,7 @@ const ANG={DR:1.15,'3W':1.05,'5I':1,'7I':.95,'9I':.9,PW:.8,SW:.7};
 const LIE={tee:{p:1,a:1,t:'Tee'},fairway:{p:1,a:1,t:'Fairway'},fringe:{p:.96,a:1,t:'Fringe'},rough:{p:.82,a:1.35,mis:1.6,t:'Rough'},bunker:{p:.6,a:1.5,mis:2.2,t:'Bunker'},woods:{p:.5,a:2,mis:2.5,t:'Trees'},green:{p:1,a:1,t:'Green'}};
 const ROLLM={tee:1,fairway:1,fringe:1,rough:.3,bunker:0,woods:0,green:.5};
 const getVibe=()=>G.vibe==='high'?{n:.6,p:1.05}:G.vibe==='bad'?{n:1.7,p:.92}:{n:1,p:1};
-function skills(p){const h=p.hcp;if(p.perfect)return{drv:285,ang:.15,pwr:.003,top:0,fat:0,shank:0,putt:.05};return{drv:265-h*1.5+(p.long||0),ang:1.1+h*.17,pwr:.03+h*.003,top:.02+h*.002+(p.topper||0),fat:.02+h*.002,shank:.004+h*.001,putt:.6+h*.1}}
+function skills(p){const h=p.hcp;return{drv:265-h*1.5+(p.long||0),ang:1.1+h*.17,pwr:.03+h*.003,putt:.6+h*.1}}
 
 /* ---------- NWI app: roster, challenges, results ---------- */
 const EMBED=window.parent!==window;
@@ -214,7 +214,10 @@ function applyRoster(list){
 addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==window.parent||e.data?.type!=='nwi-golf:config')return;
   try{applyTeams(e.data.teams);applyRoster(e.data.golfers)}catch(err){console.error('Roster skipped:',err)}
   const c=e.data.challenge;if(c&&Array.isArray(c.holes)&&Array.isArray(c.nets)){CHAL={name:clean(c.name,40),seed:Number(c.seed)||1,sel:['front','back','all'].includes(c.course)?c.course:'all',holes:c.holes.map(Number),nets:c.nets.map(Number),net:Number(c.net)};selHoles=CHAL.sel}
-  if(!$('#sPlayers').classList.contains('hidden'))buildGrid();titleState()});
+  if(!$('#sPlayers').classList.contains('hidden'))buildGrid();titleState();
+  // The app already asked for a golfer and holes, so go straight to the first tee unless a round is waiting to be resumed.
+  const w=e.data.pick;if(w&&!CHAL&&!G){const id=Object.keys(PL).find(k=>(PL[k].appName||PL[k].name)===clean(w.golfer,40));
+    if(id){if(['front','back','all'].includes(w.holes))selHoles=w.holes;if(loadRound()){$('#goSolo').textContent='New round as '+PL[id].short;$('#goSolo').onclick=()=>confirmStart(id)}else confirmStart(id)}}});
 // How the player stands against the challenged round, over the holes both have finished.
 function versus(){if(!G||!G.chal)return null;let me=0,them=0;for(const s of G.scores){const i=G.chal.holes.indexOf(s.id);if(i<0)continue;me+=s.strokes-recv(G.pl.hcp,s.si);them+=G.chal.nets[i]}return{d:me-them,name:G.chal.name}}
 const versusText=()=>{const v=versus();return!v?'':v.d===0?' Level with '+v.name+'.':' '+Math.abs(v.d)+(v.d<0?' ahead of ':' behind ')+v.name+' (net).'};
@@ -357,6 +360,7 @@ function cartGirl(next){
   if(R()<.38){modal('\uD83D\uDE45','Cart girl skipped you','The cart girl has skipped you because Jimmy was hitting on her.',[['Ugh, Jimmy',()=>next()]]);return}
   const lines=['The beverage cart just rolled up.','Cindy is waving a tray of little bottles.','The cart girl is parked on the path. Free transfusions.'];
   const tx=lines[Math.floor(R()*lines.length)]+' '+G.pl.short+', you in?';
+  if(/^baby /i.test(G.pl.name)){modal('\uD83C\uDF7C','Cart girl!',tx.replace('Free transfusions.','She checked, and it is milk only.').replace(', you in?',', thirsty?'),[['Milk \uD83E\uDD5B',()=>{toast('\uD83E\uDD5B Milk','Burped and ready to go.');next()}]]);return}
   const dry=G.pl.id==='john'||/^greg\S* domico$/i.test(G.pl.name);
   if(dry){const j=G.pl.id==='john';modal('\uD83C\uDF79','Cart girl!',tx.replace(', you in?',', what will it be?'),[['Water \uD83D\uDCA7',()=>{toast('\uD83D\uDCA7 Water',j?'Hydrated. John is somehow still furious.':'Hydrated and annoyingly responsible.');next()}],['Non-alcoholic beer \uD83C\uDF7A',()=>{toast('\uD83C\uDF7A Non-alcoholic beer',j?'Tastes like nothing. John approves, angrily.':'Tastes like nothing. '+G.pl.short+' approves.');next()}]]);return}
   if(G.pl.id==='chris'){modal('\uD83C\uDF79','Cart girl!',tx.replace(', you in?',', how many?'),[['Double transfusion \uD83E\uDE78\uD83E\uDE78',()=>{takeShot(2);next()}],['Quadruple transfusion \uD83E\uDE78\uD83E\uDE78\uD83E\uDE78\uD83E\uDE78',()=>{takeShot(4);next()}]]);return}
@@ -364,7 +368,7 @@ function cartGirl(next){
   modal('\uD83C\uDF79','Cart girl!',tx,[['Single transfusion \uD83E\uDE78',()=>{takeShot(1);next()}],[dn2+' transfusion \uD83E\uDE78\uD83E\uDE78',()=>{takeShot(2);next()}],['Pass',()=>{toast('No thanks','Wise, or a mistake.');next()},1]]);
 }
 function takeShot(m){
-  const n=(G.pl.dbl?2:1)*m;G.drinks+=n;G.ev.shots+=n;const r=R();let fx,msg;
+  const n=(G.pl.dbl?2:1)*m;G.drinks+=n;G.ev.shots+=n;const r=G.pl.steady?.5:R();let fx,msg;
   if(r<.45){fx={left:4,pwr:1.05,noise:1.3};msg=['Liquid courage','+5% power, but the marker runs faster and aim is looser for 4 swings']}
   else if(r<.75){fx={left:4,pwr:1,noise:.7};msg=['Smooth as silk','Steadier hands: slower marker and tighter aim for 4 swings']}
   else{fx={left:3,pwr:1.1,noise:1.6};msg=['Hot wheels','+10% power but a fast marker and wild aim for 3 swings']}
@@ -444,7 +448,7 @@ function strike(){
   G.state='flight';setControls();$('#mlabel').textContent='';
   G.prev={x:G.ball.x,y:G.ball.y};G.prevLie=G.lie;
   const res=club.k==='PT'?computePutt(pw):computeShot(club,P,e);
-  if(G.pl.ace)makeAce(res);
+  if(G.pl.ace&&!G.chal)makeAce(res); // solo only: a challenge is a fair fight
   sfx(club.k==='PT'?'putt':'hit');G.trail=[];G.fl={res,t:0};G.camPts=[res.start,res.final,res.land];
   if(G.fx.left>0&&club.k!=='PT'){G.fx.left--;if(G.fx.left===0)recalc()}
   for(const n of res.notes)toast(n[0],n[1]);
@@ -457,14 +461,14 @@ function makeAce(r){const pin={x:G.hole.pin.x,y:G.hole.pin.y},d=dist(r.start,pin
 function computeShot(club,P,e){
   const h=G.hole,st=G.st,pl=G.pl,lie=LIE[G.lie],b={x:G.ball.x,y:G.ball.y},notes=[];
   if(G.drinks>=4&&R()<.06){notes.push(['SWING AND A MISS!','Too many transfusions. The ball never moved.']);return{type:'full',start:b,land:b,final:b,carry:0,roll:0,apex:0,notes,airDur:.6,rollDur:.1,whiff:true,surf:G.lie}}
-  let ang=G.aim+rad(e*14*(pl.perfect?.1:1))+rad(gauss()*st.ang*lie.a*(ANG[club.k]||1)*G.noiseMul*getVibe().n);
+  let ang=G.aim+rad(e*14)+rad(gauss()*st.ang*lie.a*(ANG[club.k]||1)*G.noiseMul*getVibe().n);
   if(pl.slicer&&club.k!=='PT'&&R()<.72){const sl=4+R()*9;ang-=rad(sl);if(sl>9)notes.push(['Hard slice!',pl.short+' is lefty. It bends hard left.'])}
   if(pl.sweaty&&R()<.07){ang+=rad((R()<.5?-1:1)*(10+R()*8));notes.push(['Sweaty grip!','Lil Sweaty loses the club for a second.'])}
   if(pl.injury&&!G.hurt&&R()<.03){G.hurt=true;G.pm*=.9;G.ev.injury++;notes.push(['Tweaked something','Injury prone, as advertised. -10% power from here on.'])}
   let d=st.drv*club.f*P*lie.p*G.pm*G.pwrMul*dn()*getVibe().p*(1+gauss()*st.pwr);
   // Mishits come from bad timing, and higher handicaps get away with less. A clean strike is nearly safe.
-  const off=clamp((Math.abs(e)-.1)/.2,0,1),bad=pl.perfect?0:Math.min(.8,(off*off*(3-2*off)*(.18+pl.hcp*.012)+pl.hcp*.0008+(pl.topper||0)*.5)*(lie.mis||1));
-  let kind=null;if(R()<bad){const k=R();kind=k<(pl.topper?.65:.45)?'top':k<.8?'fat':'shank'}
+  const off=clamp((Math.abs(e)-.1)/.2,0,1),bad=Math.min(.8,(off*off*(3-2*off)*(.18+pl.hcp*.012)+pl.hcp*.0008)*(lie.mis||1));
+  let kind=null;if(R()<bad){const k=R();kind=k<.45?'top':k<.8?'fat':'shank'}
   if(!kind&&Math.abs(e)<.012&&P>.93){d*=1.03;notes.push(['Flushed it!',''])}
   if(kind==='fat'){d*=.5+R()*.25;notes.push(['Chunked it','Hit it fat.'])}
   if(kind==='shank'){ang+=(R()<.5?-1:1)*rad(30+R()*30);d*=.55;notes.push(['SHANK!','Straight off the hosel.'])}
@@ -549,7 +553,7 @@ function report(){
   if(G.reported)return;G.reported=true;clearRound();
   const nets=G.scores.map(s=>s.strokes-recv(G.pl.hcp,s.si)),sum=a=>a.reduce((x,y)=>x+y,0);
   const full=G.ids.length===(G.sel==='all'?18:9),net=sum(nets),v=versus();
-  tell({type:'nwi-golf:result',result:{golfer:G.pl.appName||G.pl.name,team:G.pl.team,hcp:G.pl.hcp,course:full?G.sel:'short',ranked:full&&!G.pl.ace,holes:G.scores.map(s=>s.id),strokes:G.scores.map(s=>s.strokes),nets,par:sum(G.scores.map(s=>s.par)),gross:sum(G.scores.map(s=>s.strokes)),net,seed:G.seed,drinks:G.drinks,beat:v&&full&&v.d<0&&!G.pl.ace?v.name:null}});
+  tell({type:'nwi-golf:result',result:{golfer:G.pl.appName||G.pl.name,team:G.pl.team,hcp:G.pl.hcp,course:full?G.sel:'short',ranked:full&&!(G.pl.ace&&!G.chal),holes:G.scores.map(s=>s.id),strokes:G.scores.map(s=>s.strokes),nets,par:sum(G.scores.map(s=>s.par)),gross:sum(G.scores.map(s=>s.strokes)),net,seed:G.seed,drinks:G.drinks,beat:v&&full&&v.d<0?v.name:null}});
 }
 function finishRound(){G.state='over';report();$('#hud').classList.add('hidden');renderCard(true);show('#sCard');}
 

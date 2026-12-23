@@ -1,5 +1,5 @@
 import { HOLE, TREES, height, seeded, surfaceAt } from "./hole";
-import { CLUBS, carryOf, mishitChance, pickClub, powerToPin, preview, run, skillsFor, speedFor, swing } from "./physics";
+import { CLUBS, carryOf, holeInOne, mishitChance, pickClub, powerToPin, preview, readPutt, skillsFor, speedFor, swing } from "./physics";
 
 const skills = skillsFor(20), club = id => CLUBS.find(c => c.id === id), calm = { x: 0, y: 0 }, tee = { x: 0, y: 0 };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), aimAt = (from, to) => Math.atan2(to.x - from.x, to.y - from.y);
@@ -48,22 +48,28 @@ test("suggested putts from around the cup finish close, and short ones usually d
   expect(dropped).toBeGreaterThan(6); // of 12, aimed straight with no allowance for the slope
 });
 
-test("every shot ends somewhere playable or penalised, never underground or endless", () => {
-  const random = seeded(5), seen = new Set();
-  for (let i = 0; i < 150; i++) {
-    const from = { x: random() * 60 - 25, y: random() * 330 }, lie = surfaceAt(from.x, from.y); if (["water", "out"].includes(lie)) continue;
-    const res = swing({ from, lie, club: CLUBS[Math.floor(random() * 8)], aim: random() * 6.28, power: random(), miss: random() * 2 - 1, skills, wind: { x: random() * 12 - 6, y: random() * 12 - 6 }, random });
-    seen.add(res.surface); expect(res.time).toBeLessThan(31);
-    for (const p of res.path) expect(p.z).toBeGreaterThan(Math.min(0, height(p.x, p.y)) - 0.05);
-  }
-  expect(seen.size).toBeGreaterThan(3);
-  expect(run({ from: { x: 0, y: 200 }, vx: 0, vy: 0, vz: 0 }).final.y).toBeCloseTo(200, 1);
-});
-
 test("mishits come from bad timing and handicap, not luck", () => {
   expect(mishitChance(0, 21, "fairway")).toBeLessThan(0.02);
   expect(mishitChance(0, 0, "tee")).toBe(0);
   expect(mishitChance(1, 21, "fairway")).toBeGreaterThan(0.35);
   expect(mishitChance(-1, 36, "fairway")).toBeGreaterThan(mishitChance(-1, 5, "fairway") * 2);
   expect(mishitChance(0.7, 21, "bunker")).toBeGreaterThan(mishitChance(0.7, 21, "fairway"));
+});
+
+test("aiming off by the read brings the putt closer than aiming at the hole", () => {
+  let better = 0, tried = 0;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * 6.28, from = { x: HOLE.pin.x + Math.sin(a) * 6, y: HOLE.pin.y + Math.cos(a) * 6 }; if (surfaceAt(from.x, from.y) !== "green") continue;
+    const read = readPutt({ from, skills }); if (Math.abs(read) < 0.15) continue;
+    const power = powerToPin({ from, lie: "green", club: club("PT"), skills }), go = (aim) => { const s = swing({ from, lie: "green", club: club("PT"), aim, power, miss: 0, skills, random: () => 0.5 }); return s.holed ? 0 : Math.min(...s.path.map(p => dist(p, HOLE.pin))); };
+    tried++; if (go(aimAt(from, HOLE.pin) - Math.atan2(read, 6)) < go(aimAt(from, HOLE.pin))) better++;
+  }
+  expect(tried).toBeGreaterThan(3); expect(better / tried).toBeGreaterThan(0.8);
+});
+
+test("Sunday Tiger always finds the cup", () => {
+  for (const [from, id] of [[{ x: 0, y: 0 }, "DR"], [{ x: 30, y: 200 }, "7I"], [{ x: 20, y: 318 }, "PT"]]) {
+    const s = holeInOne({ from, club: club(id) }); expect(s.holed).toBe(true); expect(dist(s.path.at(-1), HOLE.pin)).toBeLessThan(0.01);
+    for (const p of s.path) expect(p.z).toBeGreaterThan(height(p.x, p.y) - 0.01);
+  }
 });

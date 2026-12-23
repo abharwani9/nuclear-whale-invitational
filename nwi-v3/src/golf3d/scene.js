@@ -7,7 +7,7 @@ import {
   SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { GREEN, HOLE, POND, TREES, bunkerIn, clamp, fairwayIn, greenIn, height, pondReach, seeded, surfaceAt, teeIn } from "./hole";
+import { GREEN, HOLE, POND, TREES, bunkerIn, clamp, fairwayIn, greenIn, height, pondReach, seeded, slope, surfaceAt, teeIn } from "./hole";
 
 const X0 = -130, X1 = 135, Y0 = -75, Y1 = 440, SKY = "#8fc1ea", HAZE = "#c3d8e4";
 const at = (x, y, up = 0) => new Vector3(x, height(x, y) + up, -y);
@@ -167,41 +167,94 @@ function flagstick(color) {
   return { group: g, pole, flag, tick: (t, wind) => { const p = geo.attributes.position, k = clamp(Math.hypot(wind.x, wind.y) / 8, 0.15, 1); for (let i = 0; i < p.count; i++) { const x = base[i * 3]; p.setZ(i, Math.sin(x * 7 - t * 8) * 0.09 * x * (0.4 + k)); p.setY(i, base[i * 3 + 1] - x * (1 - k) * 0.55); } p.needsUpdate = true; flag.rotation.y = Math.atan2(wind.y, wind.x); } };
 }
 
+// Slope lines on the green, a yard apart: green is flat, yellow is a gentle slope, red is steep.
+// White beads run along them downhill, faster where it is steeper.
+function slopeLines() {
+  const group = new Group(), WIDE = 0.014, tint = new Color(), low = new Color("#1fe05a"), mid = new Color("#ffe03a"), high = new Color("#ff2a1f");
+  const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72, side: DoubleSide, depthWrite: false, toneMapped: false }), beads = new InstancedMesh(new SphereGeometry(0.021, 8, 6), new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), 500);
+  beads.frustumCulled = false; group.visible = false; group.add(beads); let mesh = null, runs = [];
+  const colorAt = (x, y) => { const s = slope(x, y), k = Math.hypot(s.x, s.y); return k < 0.035 ? tint.lerpColors(low, mid, clamp((k - 0.012) / 0.023, 0, 1)) : tint.lerpColors(mid, high, clamp((k - 0.035) / 0.05, 0, 1)); };
+  return {
+    group,
+    // Covers the ball, the hole and a little around both.
+    show(from) {
+      const { pin } = HOLE, dx = pin.x - from.x, dy = pin.y - from.y, l2 = dx * dx + dy * dy || 1, pos = [], col = []; runs = [];
+      const near = (x, y) => { const u = clamp(((x - from.x) * dx + (y - from.y) * dy) / l2, 0, 1); return Math.hypot(x - from.x - dx * u, y - from.y - dy * u) < 3.6 && greenIn(x, y) > 0.15; };
+      const piece = (x1, y1, x2, y2) => {
+        if (!near(x1, y1) || !near(x2, y2)) return;
+        const across = x1 === x2, a = across ? WIDE : 0, b = across ? 0 : WIDE, corner = (x, y) => { pos.push(x, height(x, y) + 0.018, -y); const c = colorAt(x, y); col.push(c.r, c.g, c.b); };
+        corner(x1 - a, y1 - b); corner(x1 + a, y1 + b); corner(x2 + a, y2 + b); corner(x1 - a, y1 - b); corner(x2 + a, y2 + b); corner(x2 - a, y2 - b);
+      };
+      const X = Math.floor(GREEN.x - GREEN.a), Y = Math.floor(GREEN.y - GREEN.b);
+      for (let i = 0; i <= GREEN.a * 2 + 1; i++) for (let j = 0; j <= GREEN.b * 2 + 1; j++) {
+        const x = X + i, y = Y + j;
+        for (let k = 0; k < 4; k++) { piece(x + k / 4, y, x + (k + 1) / 4, y); piece(x, y + k / 4, x, y + (k + 1) / 4); }
+        [[1, 0], [0, 1]].forEach(([ax, ay]) => { if (runs.length < 500 && near(x, y) && near(x + ax, y + ay)) { const s = slope(x + ax / 2, y + ay / 2), down = -(s.x * ax + s.y * ay); if (Math.abs(down) > 0.004) runs.push({ x, y, ax, ay, down, off: ((x * 7 + y * 13) % 10) / 10 }); } });
+      }
+      if (mesh) { group.remove(mesh); mesh.geometry.dispose(); }
+      const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute("color", new BufferAttribute(new Float32Array(col), 3));
+      mesh = new Mesh(geo, mat); group.add(mesh); beads.count = runs.length; group.visible = true;
+    },
+    hide() { group.visible = false; },
+    tick(t, o) { if (!group.visible) return; runs.forEach((r, i) => { const go = (t * clamp(Math.abs(r.down) * 14, 0.12, 1.3) + r.off) % 1, u = r.down > 0 ? go : 1 - go, x = r.x + r.ax * u, y = r.y + r.ay * u; o.position.copy(at(x, y, 0.03)); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); beads.setMatrixAt(i, o.matrix); }); beads.instanceMatrix.needsUpdate = true; },
+  };
+}
+
 function label(text, color) {
   const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d");
   g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; let size = 84; do { g.font = `900 ${size}px 'Barlow Condensed',Arial`; size -= 4; } while (g.measureText(text).width > 236 && size > 20);
   g.fillText(text, 128, 68); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
 // A golfer standing left of the ball. Arms and club hang from one hinge tilted toward the ball.
-function golfer({ color, name, face }) {
+// Face, hair, beard and hat. The face looks along +x.
+function modelHead({ add, head, m, skin, look, shirtColor }) {
+  const { hair = "short", hat, beard } = look, R = 0.112, hairMat = m(look.hairColor || "#2a1e17", 0.95), hatMat = m(look.hatColor || shirtColor, 0.85), white = m("#ffffff", 0.4), black = m("#15161a", 0.4);
+  // A piece of shell around the head: from the crown down (tall), or a band of it facing forward.
+  const shell = (r, from, tall, half = Math.PI) => new SphereGeometry(r, 24, 14, Math.PI - half, half * 2, from, tall);
+  // One smooth skull whose lower half runs forward and down into a chin.
+  const skull = new SphereGeometry(R, 30, 24), at = skull.attributes.position;
+  for (let i = 0; i < at.count; i++) { const down = Math.max(0, -at.getY(i) / R), front = Math.max(0, at.getX(i) / R); at.setX(i, at.getX(i) + 0.03 * down); at.setY(i, at.getY(i) - 0.012 * down * (1 + front)); }
+  skull.computeVertexNormals();
+  add(head, skull, skin, 0, 0.02, 0).scale.set(1, 1.18, 0.9);
+  add(head, new SphereGeometry(0.019, 10, 8), skin, 0.113, 0.0, 0).scale.set(1, 1.3, 0.85);
+  [-1, 1].forEach(s => {
+    add(head, new SphereGeometry(0.024, 10, 8), skin, -0.004, 0.012, s * 0.101).scale.set(0.8, 1.3, 0.5);
+    add(head, new SphereGeometry(0.0165, 12, 8), white, 0.094, 0.036, s * 0.037).scale.set(0.6, 0.8, 1); add(head, new SphereGeometry(0.0085, 10, 8), black, 0.103, 0.035, s * 0.036);
+    add(head, new CapsuleGeometry(0.0055, 0.026, 3, 6).rotateX(Math.PI / 2), hairMat, 0.1, 0.062, s * 0.037);
+  });
+  add(head, new CapsuleGeometry(0.004, 0.034, 3, 6).rotateX(Math.PI / 2), m("#9c5a4c"), 0.101, -0.046, 0);
+
+  if (hair !== "bald" && hat !== "turban") { const top = add(head, shell(hair === "buzz" ? 0.1145 : 0.121, 0, hat ? 1.75 : 1.5), hairMat, -0.006, 0.022, 0); top.scale.set(1, 1.17, 0.92); top.rotation.z = 0.46;
+    if (hair === "swept" && !["cap", "backwards", "bucket", "fedora"].includes(hat)) { const wave = add(head, new SphereGeometry(0.075, 16, 12), hairMat, 0.03, 0.125, 0); wave.scale.set(1.1, 0.5, 1.15); wave.rotation.z = 0.2; } }
+
+  if (beard === "stubble") { const o = add(head, shell(0.1135, 1.85, 0.8, 1.35), new MeshStandardMaterial({ color: look.hairColor, transparent: true, opacity: 0.45, roughness: 1 }), 0.002, 0.012, 0); o.scale.set(1, 1.18, 0.92); o.castShadow = false; }
+  if (beard === "short" || beard === "full") { const o = add(head, shell(0.119, 1.9, 0.95, 1.5), hairMat, 0.001, 0.01, 0); o.scale.set(1, 1.2, 0.95); add(head, new SphereGeometry(0.07, 16, 12), hairMat, 0.05, -0.095, 0).scale.set(0.9, beard === "full" ? 1.35 : 0.65, 1.1); if (beard === "full") add(head, new SphereGeometry(0.055, 14, 10), hairMat, 0.06, -0.165, 0).scale.set(0.8, 1.3, 1.05); }
+  if (beard && beard !== "stubble") add(head, new CapsuleGeometry(0.0105, beard === "mustache" ? 0.06 : 0.05, 4, 8).rotateX(Math.PI / 2), hairMat, 0.108, -0.026, 0);
+
+  if (hat === "cap" || hat === "backwards") { const h = new Group(), on = (...x) => add(h, ...x); on(shell(0.127, 0, 1.5), hatMat, 0, 0.045, 0); const brim = on(new CylinderGeometry(0.1, 0.1, 0.012, 20), hatMat, 0.1, 0.055, 0); brim.scale.set(1.05, 1, 0.85); on(new SphereGeometry(0.012, 8, 6), hatMat, 0, 0.172, 0); if (hat === "backwards") h.rotation.y = Math.PI; head.add(h); }
+  if (hat === "bucket") { add(head, new CylinderGeometry(0.1, 0.128, 0.11, 22), hatMat, 0, 0.115, 0); add(head, new CylinderGeometry(0.128, 0.195, 0.05, 26, 1, true), Object.assign(hatMat.clone(), { side: DoubleSide }), 0, 0.045, 0); }
+  if (hat === "fedora") { add(head, new CylinderGeometry(0.092, 0.122, 0.13, 22), hatMat, 0, 0.13, 0).scale.set(1.08, 1, 0.92); add(head, new CylinderGeometry(0.124, 0.126, 0.03, 22), black, 0, 0.082, 0).scale.set(1.07, 1, 0.92); add(head, new CylinderGeometry(0.2, 0.2, 0.01, 28), hatMat, 0, 0.068, 0).scale.set(1.08, 1, 0.95); }
+  if (hat === "headband") add(head, new CylinderGeometry(0.119, 0.121, 0.035, 24, 1, true), Object.assign(hatMat.clone(), { side: DoubleSide }), 0, 0.075, 0).scale.set(1, 1, 0.93);
+  if (hat === "turban") { add(head, new SphereGeometry(0.135, 22, 16), hatMat, -0.012, 0.115, 0).scale.set(1.05, 0.85, 1); [[0.07, 0.24, 0.128], [0.1, -0.2, 0.13], [0.135, 0.3, 0.118], [0.17, -0.22, 0.092]].forEach(([y, tilt, r]) => { const wrap = add(head, new TorusGeometry(r, 0.024, 8, 30).rotateX(Math.PI / 2), hatMat, -0.008, y, 0); wrap.rotation.x = tilt; wrap.rotation.z = 0.14; }); }
+  if (look.glasses) { [-1, 1].forEach(s => add(head, new TorusGeometry(0.026, 0.0035, 6, 20).rotateY(Math.PI / 2), black, 0.11, 0.036, s * 0.038)); }
+}
+
+function golfer({ color, name, look }) {
   const g = new Group(), body = new Group(), chest = new Group(), hinge = new Group(), arms = new Group(), wrist = new Group();
-  const m = (c, r = 0.8) => new MeshStandardMaterial({ color: c, roughness: r }), shirt = m(color), skin = m("#c68f68", 0.7), pants = m("#e9e4d6"), dark = m("#20242c"), steel = new MeshStandardMaterial({ color: "#d5dade", metalness: 0.7, roughness: 0.3 });
+  const m = (c, r = 0.8) => new MeshStandardMaterial({ color: c, roughness: r }), shirtColor = look.shirt || color, wide = look.build || 1, big = look.arms || 1, size = look.size || 1, shirt = m(shirtColor), skin = m(look.skin || "#d9a583", 0.7), pants = m("#e9e4d6"), dark = m("#20242c"), steel = new MeshStandardMaterial({ color: "#d5dade", metalness: 0.7, roughness: 0.3 });
   const add = (parent, geo, mat, x, y, z) => { const o = new Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
   [-1, 1].forEach(s => { const bone = (a, b, wide) => { const o = add(body, new CapsuleGeometry(wide, a.distanceTo(b), 4, 12), pants, 0, 0, 0); o.position.copy(a).add(b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), a.clone().sub(b).normalize()); }; const knee = new Vector3(0.09, 0.51, s * 0.18); bone(new Vector3(-0.09, 0.9, s * 0.1), knee, 0.1); bone(knee, new Vector3(-0.01, 0.12, s * 0.21), 0.078); add(body, new CapsuleGeometry(0.065, 0.19, 4, 8).rotateZ(Math.PI / 2), dark, 0.08, 0.06, s * 0.21); });
-  add(body, new SphereGeometry(0.19, 16, 12), pants, -0.1, 0.95, 0).scale.set(0.95, 0.85, 1.05);
-  chest.position.set(-0.09, 1.0, 0); add(chest, new CylinderGeometry(0.158, 0.162, 0.045, 18), dark, 0, 0.055, 0).scale.z = 1.14; chest.rotation.z = -0.36;
-  add(chest, new CapsuleGeometry(0.17, 0.27, 6, 16), shirt, 0, 0.29, 0).scale.set(0.88, 1, 1.18);
-  [-1, 1].forEach(s => add(chest, new SphereGeometry(0.098, 12, 10), shirt, 0, 0.46, s * 0.2));
-  const back = new Mesh(new PlaneGeometry(0.31, 0.155), new MeshBasicMaterial({ map: label(name, "#ffffff"), transparent: true })); back.position.set(-0.158, 0.38, 0); back.rotation.y = -Math.PI / 2; chest.add(back);
+  add(body, new SphereGeometry(0.19, 16, 12), pants, -0.1, 0.95, 0).scale.set(0.95 * wide, 0.85, 1.05 * wide);
+  chest.position.set(-0.09, 1.0, 0); add(chest, new CylinderGeometry(0.158, 0.162, 0.045, 18), dark, 0, 0.055, 0).scale.set(wide, 1, 1.14 * wide); chest.rotation.z = -0.36;
+  add(chest, new CapsuleGeometry(0.17, 0.27, 6, 16), shirt, 0, 0.29, 0).scale.set(0.88 * wide, 1, 1.18 * wide);
+  [-1, 1].forEach(s => add(chest, new SphereGeometry(0.08, 14, 12), look.sleeveless ? skin : shirt, 0, 0.46, s * 0.2 * wide).scale.setScalar(big > 1 ? 1.12 : 1));
+  const back = new Mesh(new PlaneGeometry(0.31, 0.155), new MeshBasicMaterial({ map: label(name, shirtColor === "#ffffff" ? "#20242c" : "#ffffff"), transparent: true })); back.position.set(-0.158 * wide, 0.38, 0); back.rotation.y = -Math.PI / 2; chest.add(back);
   const head = new Group(); head.position.set(0.03, 0.68, 0); chest.add(head); add(chest, new CylinderGeometry(0.052, 0.06, 0.12, 10), skin, 0.01, 0.56, 0);
-  const skull = add(head, new SphereGeometry(0.112, 18, 14), skin, 0, 0.02, 0); skull.scale.set(1, 1.15, 0.92); const cap = [add(head, new SphereGeometry(0.12, 18, 10, 0, 6.3, 0, 1.55), shirt, -0.005, 0.045, 0), add(head, new CylinderGeometry(0.105, 0.105, 0.014, 18), shirt, 0.085, 0.05, 0)]; cap[1].scale.set(1.05, 1, 0.85);
-  // The profile photo becomes a bobblehead that always turns to the camera. Without one, the cap stays.
-  if (face) { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => { try {
-    const c = document.createElement("canvas"); c.width = 256; c.height = 304; const p = c.getContext("2d", { willReadFrequently: true });
-    p.drawImage(img, 0, 0, 256, 304);
-    // Match the arms and neck to the cheeks in the photo.
-    const px = [...p.getImageData(92, 158, 16, 16).data, ...p.getImageData(148, 158, 16, 16).data], sum = [0, 0, 0]; for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4] += px[i];
-    const rgb = sum.map(v => v / (px.length / 4)); if (rgb[0] - rgb[2] > 18) skin.color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, SRGBColorSpace);
-    p.clearRect(0, 0, 256, 304); p.save(); p.beginPath(); p.ellipse(128, 152, 118, 142, 0, 0, 7); p.clip(); p.drawImage(img, 0, 0, 256, 304); p.restore();
-    p.lineWidth = 9; p.strokeStyle = "#ffffff"; p.beginPath(); p.ellipse(128, 152, 119, 143, 0, 0, 7); p.stroke();
-    const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
-    const photo = new Sprite(new SpriteMaterial({ map, toneMapped: false, alphaTest: 0.4 })); photo.scale.set(0.5, 0.594, 1); photo.position.y = 0.13; head.add(photo); cap.forEach(o => { o.visible = false; });
-    skull.material = new MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // unseen, but still casts the shadow
-  } catch (e) { console.warn("Face skipped:", e); } }; img.src = face; }
+  modelHead({ add, head, m, skin, look, shirtColor });
   // The hinge swings; its down direction points at the hands and ball.
   hinge.position.set(0.14, 1.42, 0); hinge.rotation.z = 0.52; hinge.add(arms);
   [-1, 1].forEach(s => { const from = new Vector3(-0.06, 0.02, s * 0.19), to = new Vector3(0, -0.6, s * 0.03), len = from.distanceTo(to), limb = new Group(); limb.position.copy(from); limb.lookAt(to); arms.add(limb);
-    add(limb, new CapsuleGeometry(0.052, len * 0.42, 4, 8).rotateX(Math.PI / 2), shirt, 0, 0, len * 0.24); add(limb, new CapsuleGeometry(0.036, len * 0.5, 4, 8).rotateX(Math.PI / 2), skin, 0, 0, len * 0.7); });
+    add(limb, new CapsuleGeometry(0.057 * big, len * 0.42, 4, 8).rotateX(Math.PI / 2), look.sleeveless ? skin : shirt, 0, 0, len * 0.24); add(limb, new CapsuleGeometry(0.036 * (1 + (big - 1) * 0.6), len * 0.5, 4, 8).rotateX(Math.PI / 2), skin, 0, 0, len * 0.7); });
   add(arms, new SphereGeometry(0.058, 10, 8), m("#ffffff"), 0, -0.62, 0); wrist.position.y = -0.62; arms.add(wrist);
   const shaft = add(wrist, new CylinderGeometry(0.009, 0.007, 1, 6).translate(0, -0.5, 0), steel, 0, 0, 0), grip = add(wrist, new CylinderGeometry(0.016, 0.013, 0.26, 8), dark, 0, -0.05, 0);
   const wood = add(wrist, new SphereGeometry(0.065, 14, 10), dark, 0.03, 0, 0), iron = add(wrist, new CylinderGeometry(0.045, 0.045, 0.018, 12).rotateX(Math.PI / 2), steel, 0.03, 0, 0);
@@ -210,9 +263,10 @@ function golfer({ color, name, face }) {
   const reach = () => { // stretch the club to the ground, whatever the pose
     const y = 1.42 - 0.62 * Math.cos(0.52), len = (y - 0.05) / Math.cos(0.52); shaft.scale.y = len; wood.position.y = iron.position.y = -len; return 0.14 + Math.sin(0.52) * (0.62 + len);
   };
-  const toBall = reach() + 0.03;
+  const toBall = reach() * size + 0.03; g.scale.setScalar(size);
   return {
-    group: g, toBall,
+    group: g, toBall, size,
+    greet(on) { head.rotation.z = on ? 0.42 : 0; },
     club(id) { const isWood = id === "DR" || id === "3W"; wood.visible = isWood; iron.visible = !isWood; },
     // turn: radians of the arms around the shoulders. Negative is the backswing, positive the follow-through.
     pose(turn, putt) {
@@ -222,15 +276,16 @@ function golfer({ color, name, face }) {
   };
 }
 
-export function createScene(canvas, { team, name, face, wind }) {
+export function createScene(canvas, { team, name, look: style, wind }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
   const scene = new Scene(); scene.background = new Color(SKY); scene.fog = new Fog(HAZE, 170, 900);
   const camera = new PerspectiveCamera(52, 1, 0.1, 3000);
   scene.add(new HemisphereLight("#cfe4ff", "#5d6b3a", 1.35));
   const sun = new DirectionalLight("#fff0d2", 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+  const fill = new DirectionalLight("#ffe9cf", 0); scene.add(fill, fill.target); // lights the golfer's face when they are introduced
   Object.assign(sun.shadow.camera, { near: 1, far: 260, left: -48, right: 48, top: 48, bottom: -48 }); scene.add(sun, sun.target);
-  const water = pond(), frog = bullfrog(), flag = flagstick(team), man = golfer({ color: team, name, face });
+  const water = pond(), frog = bullfrog(), flag = flagstick(team), man = golfer({ color: team, name, look: style });
   scene.add(ground(), forest(), skyAndHills(), water.group, frog.group, flag.group, man.group);
 
   const ball = new Mesh(new SphereGeometry(0.03, 18, 14), new MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, emissive: "#555555" })); ball.castShadow = true; scene.add(ball);
@@ -239,7 +294,8 @@ export function createScene(canvas, { team, name, face, wind }) {
   // Points out the flag from far away, always the same size on screen.
   const arrow = document.createElement("canvas"); arrow.width = arrow.height = 64; const pen = arrow.getContext("2d"); pen.fillStyle = "#ffffff"; pen.strokeStyle = "#07090e"; pen.lineWidth = 5; pen.lineJoin = "round"; pen.beginPath(); pen.moveTo(10, 14); pen.lineTo(54, 14); pen.lineTo(32, 56); pen.closePath(); pen.stroke(); pen.fill();
   const pointer = new Sprite(new SpriteMaterial({ map: new CanvasTexture(arrow), sizeAttenuation: false, depthTest: false, fog: false, toneMapped: false })); pointer.center.set(0.5, 0); pointer.scale.setScalar(0.032); pointer.position.copy(at(HOLE.pin.x, HOLE.pin.y, 3.2)); scene.add(pointer);
-  const line = new InstancedMesh(new CircleGeometry(0.035, 10).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#ffd700", transparent: true, opacity: 0.85 }), 40); line.frustumCulled = false; line.count = 0; scene.add(line);
+  const line = new InstancedMesh(new CircleGeometry(0.035, 10).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#ffd700", toneMapped: false }), 40); line.frustumCulled = false; line.count = 0; scene.add(line);
+  const read = slopeLines(); scene.add(read.group);
   const splash = new InstancedMesh(new SphereGeometry(0.07, 6, 5), new MeshBasicMaterial({ color: "#e8f6ff" }), 36); splash.visible = false; splash.frustumCulled = false; scene.add(splash);
   const blades = new BufferGeometry(); blades.setAttribute("position", new BufferAttribute(new Float32Array([-0.012, 0, 0, 0.012, 0, 0, 0.006, 0.13, 0.02, 0.014, 0, 0.02, 0.03, 0, 0.035, 0.045, 0.1, 0.01]), 3)); blades.setAttribute("normal", new BufferAttribute(new Float32Array(Array(6).fill([0, 1, 0]).flat()), 3));
   const grass = new InstancedMesh(blades, new MeshStandardMaterial({ side: DoubleSide, roughness: 1 }), 5200); grass.receiveShadow = true; grass.frustumCulled = false; scene.add(grass);
@@ -263,24 +319,27 @@ export function createScene(canvas, { team, name, face, wind }) {
       target.visible = !!spot && !putting; line.count = 0;
       if (!spot) return;
       target.position.copy(surfaceAt(spot.x, spot.y) === "water" ? new Vector3(spot.x, 0.1, -spot.y) : at(spot.x, spot.y, 0.12)); target.scale.setScalar(clamp(Math.hypot(spot.x - from.x, spot.y - from.y) * 0.016, 0.5, 4.2));
-      if (putting) { const d = Math.hypot(spot.x - from.x, spot.y - from.y), n = Math.min(40, Math.floor(d / 0.22)); for (let i = 0; i < n; i++) { const u = (i + 1) / n; o.position.copy(at(from.x + (spot.x - from.x) * u, from.y + (spot.y - from.y) * u, 0.03)); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); line.setMatrixAt(i, o.matrix); } line.count = n; line.instanceMatrix.needsUpdate = true; }
+      if (putting) { const d = Math.hypot(spot.x - from.x, spot.y - from.y), n = Math.min(40, Math.floor(d / 0.22)); for (let i = 0; i < n; i++) { const u = (i + 1) / n; o.position.copy(at(from.x + (spot.x - from.x) * u, from.y + (spot.y - from.y) * u, 0.045)); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); line.setMatrixAt(i, o.matrix); } line.count = n; line.instanceMatrix.needsUpdate = true; }
     },
     // The ball grows a little with distance so it can still be seen.
     ballAt(p, upTo, path) {
       ball.position.set(p.x, p.z + 0.03, -p.y); if (path) light(ball.position);
       if (path) { const n = Math.min(110, Math.floor(upTo / 2)), step = upTo / Math.max(1, n); for (let i = 0; i < n; i++) { const q = path[Math.floor(i * step)]; o.position.set(q.x, q.z + 0.03, -q.y); o.scale.setScalar(clamp(camera.position.distanceTo(o.position) * 0.0028, 0.006, 0.5) * (0.35 + 0.65 * i / n)); o.updateMatrix(); trail.setMatrixAt(i, o.matrix); } trail.count = n; trail.instanceMatrix.needsUpdate = true; }
     },
+    showRead(from) { if (from) read.show(from); else read.hide(); },
     hideMan() { man.group.visible = false; }, pullFlag(out) { flag.pole.visible = flag.flag.visible = !out; },
     splashAt(p) { splashAt = { t: 0, x: p.x, y: p.y }; splash.visible = true; },
     view(kind, d, snap) {
       const { from, aim, p, heading } = d;
+      if (kind !== "hello") fill.intensity = 0;
       if (kind === "address") { const putt = d.putting, back = putt ? 3.9 : 6.2, side = putt ? -0.35 : -0.5, x = from.x - Math.sin(aim) * back + Math.cos(aim) * side, y = from.y - Math.cos(aim) * back - Math.sin(aim) * side, base = height(from.x, from.y); wantEye.set(x, Math.max(height(x, y) + 0.8, base + (putt ? 1.75 : 2.35)), -y); wantLook.set(from.x + Math.sin(aim) * (putt ? 5 : 40), putt ? base - 0.75 : base - 2.4 + (d.spot ? (height(d.spot.x, d.spot.y) - base) * 0.16 : 0), -(from.y + Math.cos(aim) * (putt ? 5 : 40))); }
       else if (kind === "flight") { const back = d.back, x = p.x - Math.sin(heading) * back, y = p.y - Math.cos(heading) * back; wantEye.set(x, Math.max(height(x, y), 0) + clamp(back * 0.3, 1.4, 5) + Math.max(0, p.z - height(p.x, p.y)) * 0.75, -y); wantLook.set(p.x, p.z, -p.y); }
+      else if (kind === "hello") { const m = man.group.position, up = man.size, c = Math.cos(aim), s = Math.sin(aim), ahead = 1.15 - d.u * 0.5; wantEye.set(m.x + (c * 1.75 + s * ahead) * up, m.y + 1.62 * up, m.z + (s * 1.75 - c * ahead) * up); wantLook.set(m.x + c * 0.25 * up, m.y + 1.34 * up, m.z + s * 0.25 * up); fill.intensity = 2.2; fill.target.position.copy(m); fill.position.copy(wantEye); }
       else if (kind === "tour") { const u = d.u, x = 30 * Math.sin(u * 3), y = -20 + 285 * u; wantEye.set(x, height(x, y) * 0.4 + 34 - 16 * u, -y); wantLook.set(GREEN.x * u, 3, -(y + 75)); }
       const k = snap ? 1 : 1 - Math.exp(-d.dt * (kind === "flight" ? 3.2 : 4.5)); eye.lerp(wantEye, k); look.lerp(wantLook, snap ? 1 : 1 - Math.exp(-d.dt * 7)); camera.position.copy(eye); camera.lookAt(look);
     },
     draw(t, dt) {
-      water.tick(t); frog.tick(t); flag.tick(t, wind);
+      water.tick(t); frog.tick(t); read.tick(t, o); flag.tick(t, wind);
       if (splashAt) { splashAt.t += dt; for (let i = 0; i < 36; i++) { const a = i * 2.4, v = 1 + (i % 5) * 0.55, s = splashAt.t; o.position.set(splashAt.x + Math.cos(a) * v * s, Math.max(-1, (3 + i % 7) * s - 5.4 * s * s), -splashAt.y + Math.sin(a) * v * s); o.scale.setScalar(1.6); o.updateMatrix(); splash.setMatrixAt(i, o.matrix); } splash.instanceMatrix.needsUpdate = true; if (splashAt.t > 1.6) { splashAt = null; splash.visible = false; } }
       ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position) * 0.12, 1, 30));
       pointer.visible = camera.position.distanceTo(pointer.position) > 45;

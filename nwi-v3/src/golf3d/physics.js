@@ -36,7 +36,7 @@ export function speedFor(carry, loftDeg) {
 }
 
 // Runs a whole shot. path holds one point every 1/60 s; events mark bounces, trees, splash and cup.
-export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin = 0.6, random = Math.random, airOnly = false }) {
+export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin = 0.6, random = Math.random, airOnly = false, noCup = false }) {
   let { x, y } = from, z = height(x, y) + 0.02, rolling = vz <= 0, t = 0, n = 0, landed = null;
   const path = [{ x, y, z }], events = [], hit = new Set();
   const { pin } = HOLE;
@@ -75,7 +75,7 @@ export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin =
       x += vx * STEP; y += vy * STEP; z = height(x, y);
     }
     // The cup is a touch bigger than real life, and a ball going too fast skips over it.
-    if (z - height(x, y) < 0.12) {
+    if (!noCup && z - height(x, y) < 0.12) {
       const dx = x - px, dy = y - py, l2 = dx * dx + dy * dy, u = l2 ? clamp(((pin.x - px) * dx + (pin.y - py) * dy) / l2, 0, 1) : 0;
       if (Math.hypot(pin.x - px - dx * u, pin.y - py - dy * u) < 0.12 && Math.hypot(vx, vy) < 2.6) { x = pin.x; y = pin.y; z = height(x, y); events.push({ at: n, type: "cup" }); return end("green", true); }
     }
@@ -129,4 +129,26 @@ export function pickClub({ from, lie, skills }) {
   if (lie === "bunker" && Math.hypot(HOLE.pin.x - from.x, HOLE.pin.y - from.y) < 60) return 6;
   for (let i = 6; i > 0; i--) { const p = powerToPin({ from, lie, club: CLUBS[i], skills }); if (p && p < 0.96) return i; }
   return lie === "fairway" ? 1 : 2;
+}
+
+// What the green does to a well-paced putt aimed straight at the hole: yards it misses by (right is positive).
+export function readPutt({ from, skills }) {
+  const { pin } = HOLE, dx = pin.x - from.x, dy = pin.y - from.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+  const v = PUTT_TOP * Math.sqrt(powerToPin({ from, lie: "green", club: CLUBS[CLUBS.length - 1], skills }));
+  const { path } = run({ from, vx: ux * v, vy: uy * v, vz: 0, noCup: true });
+  const at = path.find(p => (p.x - from.x) * ux + (p.y - from.y) * uy >= d) || path[path.length - 1];
+  return (at.x - from.x) * uy - (at.y - from.y) * ux;
+}
+
+// Sunday Tiger: every swing finds the cup.
+export function holeInOne({ from, club }) {
+  const { pin } = HOLE, d = Math.hypot(pin.x - from.x, pin.y - from.y), putt = club.id === "PT", fly = putt ? 0 : Math.max(0, d - Math.min(4, d * 0.3)), high = clamp(d * 0.11, 2, 28);
+  const air = putt ? 0 : Math.round((1.4 + d / 70) * 60), roll = Math.round((putt ? 0.6 + d * 0.16 : 1.3) * 60), z0 = height(from.x, from.y), path = [];
+  const spot = (far) => ({ x: from.x + (pin.x - from.x) * far / d, y: from.y + (pin.y - from.y) * far / d });
+  for (let i = 0; i <= air + roll; i++) {
+    const inAir = i < air, u = inAir ? i / air : (i - air) / roll, p = spot(inAir ? fly * u : fly + (d - fly) * (1 - (1 - u) ** 2)), ground = height(p.x, p.y);
+    if (!inAir) { path.push({ ...p, z: ground }); continue; }
+    const land = spot(fly); path.push({ ...p, z: Math.max(ground, z0 + (height(land.x, land.y) - z0) * u + 4 * high * u * (1 - u)) });
+  }
+  return { path, events: [...(putt ? [] : [{ at: air, type: "bounce", surface: "green", hard: 6 }]), { at: air + roll, type: "cup" }], final: { ...pin }, surface: "green", holed: true, landed: spot(fly), time: path.length / 60 };
 }
