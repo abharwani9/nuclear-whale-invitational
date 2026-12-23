@@ -1,11 +1,14 @@
 // src/pages/GolfTab.js
 // The NWI golf game inside the app. The game itself is public/golf/index.html and
 // runs in a full-screen frame; this page gives it the roster and saves the scores.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCollection, firestore } from "../firebase/hooks";
 import { TeamMark } from "../components/Teams";
 import { COURSES, buildGolfers, leaderboard, netToPar, teamRace, toPar } from "../lib/golf";
+import Loading from "../components/Loading";
 
+// The 3D toolkit is large, so it only loads when someone opens the test hole.
+const Golf3D = lazy(() => import("../golf3d/Golf3D"));
 const UNSAVED = "nwi_golf_unsaved";
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage is full or blocked */ } };
@@ -17,6 +20,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const [me, setMe] = useState(() => read("nwi_golf_me", ""));
   const [unsaved, setUnsaved] = useState(() => read(UNSAVED, []));
   const [notice, setNotice] = useState("");
+  const [in3D, setIn3D] = useState(false);
   const [needName, setNeedName] = useState(false);
   const nameRef = useRef(null);
   const frame = useRef(null);
@@ -99,6 +103,8 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
 
       <button onClick={() => start({})}
         style={{ width: "100%", minHeight: 58, borderRadius: 14, border: "none", background: "linear-gradient(#ff7a3d,#e24a10)", color: "#fff", fontFamily: "inherit", fontSize: 22, fontWeight: 900, textTransform: "uppercase", cursor: "pointer" }}>Tee off</button>
+      <button onClick={() => setIn3D(true)}
+        style={{ width: "100%", minHeight: 54, marginTop: 10, borderRadius: 14, border: "1px solid rgba(255,255,255,0.3)", background: "rgba(255,255,255,0.06)", color: "#fff", fontFamily: "inherit", fontSize: 19, fontWeight: 800, cursor: "pointer" }}>Try the 3D test hole</button>
 
       {(unsaved.length > 0 || notice) && (
         <div role="status" style={{ marginTop: 12, padding: "10px 14px", borderRadius: 12, background: "rgba(255,200,0,0.1)", border: "1px solid rgba(255,200,0,0.3)", fontSize: 15, display: "flex", alignItems: "center", gap: 10 }}>
@@ -150,6 +156,8 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
           </div>
         ))}
       </>}
+
+      {in3D && <Suspense fallback={<div style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e" }}><Loading text="Building the hole…"/></div>}><Golf3D golfers={golfers} me={me} T={T} onExit={() => setIn3D(false)}/></Suspense>}
 
       {playing && (
         <div role="dialog" aria-label="NWI Golf" style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e", padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>

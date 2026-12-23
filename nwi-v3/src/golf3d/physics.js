@@ -1,0 +1,125 @@
+// src/golf3d/physics.js
+// Ball flight, bounce, roll and putting over the real ground shape. Yards and seconds.
+import { HOLE, TREES, clamp, height, slope, surfaceAt } from "./hole";
+
+const STEP = 1 / 120, G = 10.72, LIFT = 6.4, DRAG = 0.0021;
+export const CLUBS = [
+  { id: "DR", name: "Driver", share: 1, loft: 14, spin: 0.9 }, { id: "3W", name: "3 Wood", share: 0.91, loft: 16, spin: 0.85 },
+  { id: "5I", name: "5 Iron", share: 0.76, loft: 20, spin: 0.72 }, { id: "7I", name: "7 Iron", share: 0.65, loft: 25, spin: 0.6 },
+  { id: "9I", name: "9 Iron", share: 0.53, loft: 32, spin: 0.46 }, { id: "PW", name: "Wedge", share: 0.44, loft: 38, spin: 0.38 },
+  { id: "SW", name: "Sand Wedge", share: 0.31, loft: 47, spin: 0.3 }, { id: "PT", name: "Putter", share: 0, loft: 0, spin: 1 },
+];
+// How each surface plays: power and accuracy from it, bounce up, speed kept on a bounce, and rolling drag.
+export const LIE = {
+  tee: { label: "Tee", power: 1, wild: 1, up: 0.27, keep: 0.5, drag: 0.5 }, fairway: { label: "Fairway", power: 1, wild: 1, up: 0.27, keep: 0.5, drag: 0.5 },
+  fringe: { label: "Fringe", power: 0.98, wild: 1, up: 0.24, keep: 0.58, drag: 0.14 }, green: { label: "Green", power: 1, wild: 1, up: 0.24, keep: 0.62, drag: 0.056 },
+  rough: { label: "Rough", power: 0.86, wild: 1.6, up: 0.2, keep: 0.45, drag: 0.55 }, bunker: { label: "Bunker", power: 0.68, wild: 1.7, up: 0, keep: 0.1, drag: 2 },
+};
+export const PUTT_MAX = 26; // yards at full power on flat ground
+const PUTT_TOP = Math.sqrt(2 * LIE.green.drag * G * PUTT_MAX);
+
+export function skillsFor(handicap) {
+  const h = clamp(Number.isFinite(Number(handicap)) && handicap !== "" && handicap != null ? Number(handicap) : 20, 0, 40);
+  return { drive: 268 - h * 1.7, wild: 0.35 + h * 0.075, touch: 0.012 + h * 0.0014, putt: 0.12 + h * 0.022 };
+}
+export const carryOf = (club, skills) => skills.drive * 0.93 * club.share;
+
+const flatCarry = (speed, loft) => {
+  let x = 0, z = 0, vx = speed * Math.cos(loft), vz = speed * Math.sin(loft);
+  while (z >= 0 && x < 500) { const v = Math.hypot(vx, vz); vx -= DRAG * v * vx * STEP; vz -= (LIFT + DRAG * v * vz) * STEP; x += vx * STEP; z += vz * STEP; }
+  return x;
+};
+export function speedFor(carry, loftDeg) {
+  let lo = 1, hi = 170; const loft = loftDeg * Math.PI / 180;
+  for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (flatCarry(mid, loft) < carry) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+
+// Runs a whole shot. path holds one point every 1/60 s; events mark bounces, trees, splash and cup.
+export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin = 0.6, random = Math.random, airOnly = false }) {
+  let { x, y } = from, z = height(x, y) + 0.02, rolling = vz <= 0, t = 0, n = 0, landed = null;
+  const path = [{ x, y, z }], events = [], hit = new Set();
+  const { pin } = HOLE;
+  const end = (surface, holed = false) => { path.push({ x, y, z }); return { path, events, final: { x, y }, surface, holed, landed: landed || { x, y }, time: t }; };
+  while (t < 32) {
+    const px = x, py = y;
+    if (!rolling) {
+      const ax = vx - wind.x, ay = vy - wind.y, v = Math.hypot(ax, ay, vz), side = curve * Math.min(1, v / 60);
+      const flat = Math.hypot(vx, vy) || 1;
+      vx += (-DRAG * v * ax + side * vy / flat) * STEP; vy += (-DRAG * v * ay - side * vx / flat) * STEP; vz += (-LIFT - DRAG * v * vz) * STEP;
+      x += vx * STEP; y += vy * STEP; z += vz * STEP;
+      if (!airOnly) for (let i = 0; i < TREES.length; i++) {
+        const tree = TREES[i]; if (hit.has(i) || Math.abs(tree.x - x) > tree.wide || Math.abs(tree.y - y) > tree.wide) continue;
+        const up = (z - tree.base) / tree.tall; if (up > 1 || up < 0.08) continue;
+        const wide = tree.pine ? tree.wide * (1.05 - up) : up < 0.3 ? 0.35 : tree.wide * Math.sqrt(Math.max(0, 1 - ((up - 0.65) / 0.37) ** 2));
+        if (Math.hypot(tree.x - x, tree.y - y) < wide) { hit.add(i); vx = vx * 0.22 + (random() - 0.5) * 9; vy = vy * 0.22 + (random() - 0.5) * 9; vz = Math.min(vz * 0.3, 2); curve = 0; events.push({ at: n, type: "tree" }); }
+      }
+      const ground = height(x, y), wet = surfaceAt(x, y);
+      if (wet === "water" && z <= 0) { z = 0; landed = landed || { x, y }; events.push({ at: n, type: "splash" }); return end("water"); }
+      if (z <= ground) {
+        if (wet === "out") { z = ground; return end("out"); }
+        landed = landed || { x, y }; z = ground; if (airOnly) return end(wet);
+        const s = slope(x, y), l = Math.hypot(s.x, s.y, 1), nx = -s.x / l, ny = -s.y / l, nz = 1 / l, into = vx * nx + vy * ny + vz * nz, lie = LIE[wet];
+        // Speed along the ground, with backspin taking more off the lofted clubs.
+        const grip = events.some(e => e.type === "bounce") ? lie.keep : lie.keep * (0.05 + 0.85 * spin);
+        vx = (vx - into * nx) * grip - into * nx * lie.up; vy = (vy - into * ny) * grip - into * ny * lie.up; vz = (vz - into * nz) * grip - into * nz * lie.up;
+        events.push({ at: n, type: "bounce", surface: wet, hard: -into }); curve = 0;
+        if (-into * lie.up < 1.5) { rolling = true; vz = 0; }
+      }
+    } else {
+      const on = surfaceAt(x, y); if (on === "water") { z = 0; events.push({ at: n, type: "splash" }); return end("water"); } if (on === "out") return end("out");
+      const s = slope(x, y), v = Math.hypot(vx, vy), drag = LIE[on].drag;
+      if (v < 0.06 && Math.hypot(s.x, s.y) <= drag * 1.15) return end(on);
+      const slow = Math.min(v, drag * G * STEP);
+      vx += -s.x * G * STEP - (v ? vx / v * slow : 0); vy += -s.y * G * STEP - (v ? vy / v * slow : 0);
+      x += vx * STEP; y += vy * STEP; z = height(x, y);
+    }
+    // The cup is a touch bigger than real life, and a ball going too fast skips over it.
+    if (z - height(x, y) < 0.12) {
+      const dx = x - px, dy = y - py, l2 = dx * dx + dy * dy, u = l2 ? clamp(((pin.x - px) * dx + (pin.y - py) * dy) / l2, 0, 1) : 0;
+      if (Math.hypot(pin.x - px - dx * u, pin.y - py - dy * u) < 0.12 && Math.hypot(vx, vy) < 2.6) { x = pin.x; y = pin.y; z = height(x, y); events.push({ at: n, type: "cup" }); return end("green", true); }
+    }
+    t += STEP; if (Math.round(t / STEP) % 2 === 0) { path.push({ x, y, z }); n++; }
+  }
+  return end(surfaceAt(x, y));
+}
+
+const gauss = (random) => (random() + random() + random() + random() - 2) * 0.87;
+
+// power 0..1 from the meter; miss is -1..1, where 0 is a perfect strike (right is positive).
+export function swing({ from, lie, club, aim, power, miss, skills, wind, random = Math.random }) {
+  const L = LIE[lie] || LIE.rough;
+  if (club.id === "PT") {
+    const v = PUTT_TOP * Math.sqrt(power) * (1 + gauss(random) * skills.touch * 1.5), a = aim + (gauss(random) * skills.putt) * Math.PI / 180;
+    return run({ from, vx: Math.sin(a) * v, vy: Math.cos(a) * v, vz: 0, random });
+  }
+  const loft = club.loft * Math.PI / 180, topped = Math.abs(miss) > 0.86 && random() < 0.5;
+  const carry = carryOf(club, skills) * Math.max(0.05, power) * L.power * (1 - 0.1 * Math.abs(miss)) * (1 + gauss(random) * skills.touch * L.wild);
+  const speed = speedFor(carry, club.loft) * (topped ? 0.55 : 1), up = topped ? 0.04 : loft;
+  const a = aim + (miss * 4.5 + gauss(random) * skills.wild * L.wild) * Math.PI / 180, flat = speed * Math.cos(up);
+  const shot = run({ from, vx: Math.sin(a) * flat, vy: Math.cos(a) * flat, vz: speed * Math.sin(up), wind, curve: miss * 9, spin: club.spin, random });
+  return { ...shot, topped };
+}
+
+// Where a clean, full-aim shot lands, for the target marker. Ignores wind, as a player would have to judge it.
+export function preview({ from, lie, club, aim, power = 1, skills }) {
+  const L = LIE[lie] || LIE.rough, loft = club.loft * Math.PI / 180, speed = speedFor(carryOf(club, skills) * power * L.power, club.loft), flat = speed * Math.cos(loft);
+  return run({ from, vx: Math.sin(aim) * flat, vy: Math.cos(aim) * flat, vz: speed * Math.sin(loft), airOnly: true });
+}
+// The power that lands a shot (or rolls a putt) level with the flag.
+export function powerToPin({ from, lie, club, skills }) {
+  const { pin } = HOLE, d = Math.hypot(pin.x - from.x, pin.y - from.y);
+  if (club.id === "PT") { const rise = height(pin.x, pin.y) - height(from.x, from.y); return clamp((LIE.green.drag * (d + 0.3) + rise) / (LIE.green.drag * PUTT_MAX), 0.015, 1); }
+  const aim = Math.atan2(pin.x - from.x, pin.y - from.y); let lo = 0.05, hi = 1;
+  const far = p => { const { final } = preview({ from, lie, club, aim, power: p, skills }); return Math.hypot(final.x - from.x, final.y - from.y); };
+  if (far(1) < d) return null;
+  for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (far(mid) < d) lo = mid; else hi = mid; }
+  return hi;
+}
+export function pickClub({ from, lie, skills }) {
+  if (lie === "green" || lie === "fringe") return CLUBS.length - 1;
+  if (lie === "tee") return 0;
+  if (lie === "bunker" && Math.hypot(HOLE.pin.x - from.x, HOLE.pin.y - from.y) < 60) return 6;
+  for (let i = 6; i > 0; i--) { const p = powerToPin({ from, lie, club: CLUBS[i], skills }); if (p && p < 0.96) return i; }
+  return lie === "fairway" ? 1 : 2;
+}
