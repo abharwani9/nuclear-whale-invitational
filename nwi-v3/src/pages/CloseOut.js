@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { firestore } from "../firebase/hooks";
 import { mergeRoundResults } from "../lib/scoring";
+import { confirmAction } from "../components/ConfirmDialog";
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -17,6 +18,11 @@ export default function CloseOut({ history, rounds, competitions, meta, showToas
   const { score } = result;
 
   const save = async () => {
+    if (opts.clearRounds && rounds.length && !(await confirmAction({
+      title: `Delete all ${rounds.length} rounds?`,
+      message: `The live leaderboard goes blank for everyone and Enter Scores will be empty. The ${year} results stay in History.${result.pending ? ` ${plural(result.pending, "match", "matches")} without a result will be lost.` : ""}`,
+      confirm: "Delete rounds", cancel: "Go back",
+    }))) return;
     setBusy(true);
     try {
       const data = {

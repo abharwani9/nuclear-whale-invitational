@@ -1,3 +1,4 @@
+import { PRACTICE } from "../firebase/practice";
 // src/cloudinary/config.js
 // ─────────────────────────────────────────────────────────────────────────────
 // CLOUDINARY SETUP (free, no credit card required)
@@ -35,6 +36,8 @@ export const RESOURCE_TYPES = {
 
 // Upload a file to Cloudinary — returns the secure URL
 export async function uploadToCloudinary(file, type, onProgress) {
+  // Practice copies show the picture on this device without uploading it.
+  if (PRACTICE) return URL.createObjectURL(file);
   const resourceType = RESOURCE_TYPES[type] || "auto";
   const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`;
 

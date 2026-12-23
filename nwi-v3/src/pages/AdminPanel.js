@@ -7,6 +7,8 @@ import AdminMedia from "./AdminMedia";
 import ScoreEntry from "./ScoreEntry";
 import CloseOut from "./CloseOut";
 import GolfAdmin from "./GolfAdmin";
+import Panel from "../components/Panel";
+import { PRACTICE } from "../firebase/practice";
 import { confirmAction } from "../components/ConfirmDialog";
 import { useMatchups, newMatchupId } from "../lib/useMatchups";
 
@@ -107,6 +109,7 @@ const s = {
   select:   { background:"#1a2035", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, color:"#e8edf3", fontFamily:"inherit", fontSize:14, padding:"9px 12px", width:"100%", outline:"none" },
   card:     { background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, padding:"18px 16px", marginBottom:10 },
   btnFire:  { padding:"9px 18px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" },
+  btnPrimary:{ padding:"9px 18px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" },
   btnBlue:  { padding:"9px 18px", background:"linear-gradient(135deg,#0066cc,#00ccff)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" },
   btnGhost: { padding:"8px 14px", background:"none", border:"1px solid rgba(255,255,255,0.2)", borderRadius:8, color:"rgba(255,255,255,0.6)", fontFamily:"inherit", fontSize:12, fontWeight:600, cursor:"pointer" },
   btnDanger:{ padding:"7px 12px", background:"rgba(220,30,30,0.15)", border:"1px solid rgba(220,30,30,0.4)", borderRadius:8, color:"#ff5555", fontFamily:"inherit", fontSize:12, cursor:"pointer" },
@@ -115,25 +118,35 @@ const s = {
   sectionTitle: { fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", marginBottom:16 },
 };
 
-const SECTIONS = [
-  { id:"score",        label:"Enter Scores",     icon:"✅" },
-  { id:"roster",       label:"Player Roster",    icon:"👤" },
-  { id:"draft",        label:"Draft / Teams",    icon:"🎲" },
-  { id:"rounds",       label:"Rounds",           icon:"⚔️"  },
-  { id:"schedule",     label:"Schedule",         icon:"📅" },
-  { id:"competitions", label:"Competitions",     icon:"🎯" },
-  { id:"hole",         label:"Hole-in-One Pool", icon:"⛳" },
-  { id:"media",        label:"Media Vault",      icon:"🎬" },
-  { id:"golf",         label:"Golf Game",        icon:"🏌️" },
-  { id:"history",      label:"History",          icon:"📜" },
-  { id:"rules",        label:"Rules",            icon:"📋" },
-  { id:"settings",     label:"Settings",         icon:"⚙️"  },
-  { id:"analytics",    label:"Analytics",        icon:"📊" },
+const GROUPS = [
+  { name:"Tournament", items:[
+    { id:"score",         label:"Enter Scores",     icon:"✅", hint:"Tap who won" },
+    { id:"rounds",        label:"Rounds",           icon:"⚔️", hint:"Matchups and pairings" },
+    { id:"draft",         label:"Teams",            icon:"🎲", hint:"Who is on which team" },
+    { id:"schedule",      label:"Schedule",         icon:"📅", hint:"Events and lodging" },
+  ]},
+  { name:"Players and prizes", items:[
+    { id:"roster",        label:"Players",          icon:"👤", hint:"Profiles and handicaps" },
+    { id:"competitions",  label:"Competitions",     icon:"🎯", hint:"Formats you play" },
+    { id:"hole",          label:"Hole-in-One Pool", icon:"⛳", hint:"Buy-ins and payouts" },
+    { id:"voting",        label:"Voting",           icon:"🏅", hint:"Superlatives and results" },
+  ]},
+  { name:"Content", items:[
+    { id:"history",       label:"History",          icon:"📜", hint:"Past years, Close Out" },
+    { id:"media",         label:"Media",            icon:"🎬", hint:"Photos, videos, links" },
+    { id:"rules",         label:"Rules",            icon:"📋", hint:"What players see" },
+    { id:"golf",          label:"Golf Rounds",      icon:"🏌️", hint:"Game leaderboard" },
+  ]},
+  { name:"App", items:[
+    { id:"notifications", label:"Notifications",    icon:"🔔", hint:"Send and manage" },
+    { id:"settings",      label:"Settings",         icon:"⚙️", hint:"Date, course, points" },
+    { id:"analytics",     label:"Analytics",        icon:"📊", hint:"Who is visiting" },
+  ]},
 ];
 
 export default function AdminPanel({ authed, onAuth, onBack }) {
   const [code, setCode]       = useState("");
-  const [section, setSection] = useState(()=>{ try{ return sessionStorage.getItem("nwi_admin_section")||"score"; }catch(e){ return "score"; } });
+  const [section, setSection] = useState(()=>{ try{ return sessionStorage.getItem("nwi_admin_section")||"home"; }catch(e){ return "home"; } });
   const [toast, setToast]     = useState(null);
   const [seeding, setSeeding] = useState(false);
 
@@ -148,6 +161,13 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
   const { data: meta }         = useDocument("meta", "tournament");
   const { data: drafts }       = useCollection("drafts");
   const { data: holePool }     = useCollection("holepool");
+
+  const go = (id) => {
+    try { sessionStorage.setItem("nwi_admin_section", id); } catch(e) {}
+    setSection(id);
+    window.scrollTo(0, 0);
+  };
+  const matchCount = rounds.reduce((n, r) => n + (r.matchups||[]).filter(m => [...(m.nukes||[]), ...(m.whales||[])].some(Boolean) && !m.winner).length, 0);
 
   const toastTimer = useRef(null);
   const showToast = useCallback((msg, err=false, undo=null) => {
@@ -186,22 +206,18 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
         *{box-sizing:border-box;margin:0;padding:0;}
         button,select,a,input,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
         textarea{background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.12);border-radius:8px;color:#e8edf3;font-family:'Barlow',sans-serif;font-size:14px;padding:9px 12px;width:100%;resize:vertical;}
-        .sec-btn{flex-shrink:0;padding:7px 12px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:8px;color:rgba(255,255,255,0.45);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;}
-        .sec-btn.active{background:rgba(255,255,255,0.1);border-color:rgba(255,255,255,0.2);color:#fff;}
+        .tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:92px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.1);color:#e8edf3;font-family:inherit;text-align:left;cursor:pointer;}
+        .tile:active{background:rgba(255,255,255,0.1);}
+        button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #ffd700;outline-offset:2px;}
       `}</style>
 
       <div style={{ background:"#0d1520", borderBottom:"1px solid rgba(255,255,255,0.08)", padding:"12px 16px" }}>
         <div style={{ maxWidth:720, margin:"0 auto", display:"flex", alignItems:"center", gap:10 }}>
-          <button style={s.btnGhost} onClick={onBack}>← App</button>
-          <div style={{ flex:1, fontSize:17, fontWeight:800 }}>☢️🐋 ADMIN PANEL</div>
+          {section!=="home"&&<button style={{ ...s.btnGhost, minHeight:44, fontSize:15, color:"#fff" }} onClick={()=>go("home")}>← Menu</button>}
+          <div style={{ flex:1, fontSize:19, fontWeight:800 }}>{section==="home"?"Admin":""}</div>
+          <button style={{ ...s.btnGhost, minHeight:44, fontSize:15, color:"#fff" }} onClick={onBack}>Exit to app</button>
           {rosterLoaded&&roster.length===0&&<button style={{ ...s.btnGhost, borderColor:"rgba(255,69,0,0.4)", color:"#ff4500", fontSize:11 }} onClick={handleSeed} disabled={seeding}>{seeding?"Adding...":"Add starter data"}</button>}
         </div>
-      </div>
-
-      <div style={{ background:"#0a0f1a", borderBottom:"1px solid rgba(255,255,255,0.06)", padding:"8px 16px", display:"flex", gap:6, overflowX:"auto", scrollbarWidth:"none" }}>
-        {SECTIONS.map(sec=>(
-          <button key={sec.id} className={`sec-btn${section===sec.id?" active":""}`} onClick={()=>{sessionStorage.setItem("nwi_admin_section",sec.id);setSection(sec.id);}}>{sec.icon} {sec.label}</button>
-        ))}
       </div>
 
       <div style={{ maxWidth:720, margin:"0 auto", padding:"20px 16px 60px" }}>
@@ -209,7 +225,21 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
           <span style={{ flex:1 }}>{toast.msg}</span>
           {toast.undo&&<button style={{ minHeight:40, padding:"6px 14px", borderRadius:8, border:"1px solid rgba(255,255,255,0.4)", background:"none", color:"#fff", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer" }} onClick={()=>{ toast.undo(); setToast(null); }}>Undo</button>}
         </div>}
-        {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} showToast={showToast} onSetUp={()=>{ sessionStorage.setItem("nwi_admin_section","rounds"); setSection("rounds"); }}/>}
+        {section==="home" && GROUPS.map(group=>(
+          <section key={group.name} style={{ marginBottom:22 }}>
+            <h2 style={{ fontSize:17, fontWeight:800, marginBottom:8 }}>{group.name}</h2>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))", gap:8 }}>
+              {group.items.map(item=>(
+                <button key={item.id} className="tile" onClick={()=>go(item.id)}>
+                  <span aria-hidden="true" style={{ fontSize:22 }}>{item.icon}</span>
+                  <span style={{ fontSize:17, fontWeight:800 }}>{item.label}</span>
+                  <span style={{ fontSize:14, color:"rgba(255,255,255,0.62)" }}>{item.id==="score"&&matchCount?`${matchCount} to score`:item.hint}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+        {section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} showToast={showToast} onSetUp={()=>go("rounds")}/>}
 
         {section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
         {section==="draft"        && <DraftSection roster={roster} drafts={drafts} showToast={showToast}/>}
@@ -220,7 +250,7 @@ export default function AdminPanel({ authed, onAuth, onBack }) {
         {section==="media"        && <AdminMedia showToast={showToast}/>}
         {section==="history"      && <HistorySection history={history} drafts={drafts} roster={roster} competitions={competitions} rounds={rounds} meta={meta} showToast={showToast}/>}
         {section==="rules"        && <RulesSection rules={rules} showToast={showToast}/>}
-        {section==="settings"     && <SettingsSection meta={meta} history={history} competitions={competitions} showToast={showToast}/>}
+        {["settings","voting","notifications"].includes(section) && <SettingsSection key={section} view={section} meta={meta} history={history} competitions={competitions} showToast={showToast}/>}
         {section==="golf"         && <GolfAdmin showToast={showToast}/>}
         {section==="analytics"    && <AnalyticsSection sessions={analytics||[]}/>}
       </div>
@@ -362,8 +392,7 @@ function RosterSection({ roster, showToast }) {
         All players who have ever played. Team assignments are done in <strong style={{ color:"#fff" }}>Draft / Teams</strong> per year.
       </div>
 
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14, color:editing?"#ff8c00":"#4ade80" }}>{editing?"✏️ Edit Player":"➕ Add Player"}</div>
+      <Panel title={editing?"Edit player":"Add a player"} open={!!editing}>
         <div style={s.grid2}>
           <div><div style={s.label}>Name *</div><input style={s.input} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Full name"/></div>
           <div><div style={s.label}>Nickname (optional)</div><input style={s.input} value={form.nickname||""} onChange={e=>setForm(f=>({...f,nickname:e.target.value}))} placeholder={'e.g. "The Shark"' }/></div>
@@ -433,7 +462,7 @@ function RosterSection({ roster, showToast }) {
           <button style={s.btnFire} onClick={save}>{editing?"Save Changes":"Add to Roster"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
-      </div>
+      </Panel>
 
       <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:4 }}>
         {[...roster].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>(
@@ -646,8 +675,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
   return (
     <div>
       <div style={s.sectionTitle}>⚔️ Rounds & Matchups</div>
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14, color:editingRound?"#ff8c00":"#4ade80" }}>{editingRound?"✏️ Edit Round":"➕ Add Round"}</div>
+      <Panel title={editingRound?"Edit round":"Add a round"} open={!!editingRound} startOpen={!rounds.length}>
         <div style={s.grid2}>
           <div><div style={s.label}>Round Name</div><input style={s.input} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="e.g. Round 1"/></div>
           <div><div style={s.label}>Day</div>
@@ -667,7 +695,7 @@ function RoundsSection({ rounds, roster, drafts, competitions, meta, showToast }
           <button style={s.btnFire} onClick={saveRound}>{editingRound?"Save":"Add Round"}</button>
           {editingRound&&<button style={s.btnGhost} onClick={()=>{setEditingRound(null);setForm(blankRound);}}>Cancel</button>}
         </div>
-      </div>
+      </Panel>
 
       {/* Add segment button */}
       <div style={{ display:"flex", gap:8, marginBottom:12, alignItems:"center" }}>
@@ -1155,8 +1183,7 @@ function ScheduleSection({ schedule, meta, showToast }) {
       </div>
 
       {/* Add/edit event form */}
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14, color:editing?"#ff8c00":"#4ade80" }}>{editing?"✏️ Edit":"➕ Add Event"}</div>
+      <Panel title={editing?"Edit event":"Add an event"} open={!!editing}>
         <div style={s.grid2}>
           <div>
             <div style={s.label}>Day</div>
@@ -1173,7 +1200,7 @@ function ScheduleSection({ schedule, meta, showToast }) {
           <button style={s.btnFire} onClick={save}>{editing?"Save":"Add"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(f=>({...f,time:"",event:"",icon:"⛳",course:""}));}}>Cancel</button>}
         </div>
-      </div>
+      </Panel>
 
       {/* Events grouped by day, sorted by time, draggable */}
       {allCurrentDays.map(day=>{
@@ -1259,8 +1286,7 @@ function CompetitionsSection({ competitions, showToast }) {
       <div style={s.sectionTitle}>🎯 Competitions</div>
 
       {/* Form */}
-      <div className="card" style={{padding:16,marginBottom:20}}>
-        <div style={s.label}>{editing?"Edit Competition":"Add Competition"}</div>
+      <Panel title={editing?"Edit competition":"Add a competition"} open={!!editing}>
         <div style={s.grid2}>
           <div>
             <div style={s.label}>Icon</div>
@@ -1289,7 +1315,7 @@ function CompetitionsSection({ competitions, showToast }) {
           <button style={s.btnPrimary} onClick={save}>{editing?"Save":"Add"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
-      </div>
+      </Panel>
 
       {/* Main Events */}
       <div style={{marginBottom:20}}>
@@ -1331,8 +1357,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
       <CloseOut history={history} rounds={rounds} competitions={competitions} meta={meta} showToast={showToast}/>
 
       {/* Add / Edit year form */}
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14, color:editing?"#ff8c00":"#4ade80" }}>{editing?"✏️ Edit Year":"➕ Add Tournament Year"}</div>
+      <Panel title={editing?"Edit year":"Add a past year"} open={!!editing}>
         <div style={s.grid2}>
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={form.year} onChange={e=>setForm(f=>({...f,year:e.target.value}))}/></div>
           <div><div style={s.label}>Winner</div>
@@ -1366,7 +1391,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
           <button style={s.btnFire} onClick={save}>{editing?"Save Changes":"Add Year"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
-      </div>
+      </Panel>
 
       {/* Year cards */}
       {[...history].sort((a,b)=>b.year-a.year).map(h=>{
@@ -1776,15 +1801,14 @@ function RulesSection({ rules, showToast }) {
     <div>
       <div style={s.sectionTitle}>📋 Rules</div>
       <div style={{ fontSize:12, color:"rgba(255,255,255,0.3)", marginBottom:14 }}>Use ▲▼ to reorder</div>
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14, color:editing?"#ff8c00":"#4ade80" }}>{editing?"✏️ Edit":"➕ Add Rule"}</div>
+      <Panel title={editing?"Edit rule":"Add a rule"} open={!!editing}>
         <div><div style={s.label}>Title</div><input style={{...s.input,marginBottom:10}} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/></div>
         <div><div style={s.label}>Body</div><textarea rows={3} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))}/></div>
         <div style={{ ...s.row, marginTop:14 }}>
           <button style={s.btnFire} onClick={save}>{editing?"Save":"Add"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
-      </div>
+      </Panel>
       <div style={{ fontSize:11, color:"rgba(255,255,255,0.3)", marginBottom:8 }}>⠿ Drag to reorder</div>
       {sorted.map((r,ri)=>(
         <div key={r.id} draggable
@@ -1951,19 +1975,18 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
       <div style={s.sectionTitle}>⛳ Hole-in-One Pool</div>
 
       {/* Editable description */}
-      <div style={{ ...s.card, marginBottom:16 }}>
-        <div style={{ fontSize:13, fontWeight:700, marginBottom:8 }}>📝 Pool Description</div>
+      <Panel title="Pool description">
         <textarea
           style={{ ...s.input, width:"100%", minHeight:72, resize:"vertical", fontFamily:"inherit", fontSize:12, lineHeight:1.5 }}
           value={poolDesc}
           onChange={e=>setPoolDesc(e.target.value)}
           placeholder="Describe the pool rules, how it works, etc."
         />
-        <button style={{ ...s.btn, marginTop:8, fontSize:12 }} onClick={async()=>{
+        <button style={{ ...s.btnFire, marginTop:8 }} onClick={async()=>{
           await firestore.update("meta","tournament",{holePoolDescription:poolDesc});
           showToast("Description saved!");
         }}>Save Description</button>
-      </div>
+      </Panel>
 
       {/* Running total */}
       <div style={{ ...s.card, background:"rgba(74,222,128,0.06)", borderColor:"rgba(74,222,128,0.2)", textAlign:"center", marginBottom:16 }}>
@@ -1973,14 +1996,13 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
       </div>
 
       {/* Add historical year */}
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14 }}>📋 Add / Edit a Year</div>
+      <Panel title="Add or edit a year">
         <div style={s.grid2}>
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={editYear||""} onChange={e=>setEditYear(e.target.value)} placeholder={String(currentYear-1)}/></div>
           <div><div style={s.label}>Buy-In Per Player ($)</div><input style={s.input} type="number" step="1" value={editBuyIn} onChange={e=>setEditBuyIn(e.target.value)} placeholder="e.g. 20"/></div>
         </div>
         <button style={{ ...s.btnFire, marginTop:12 }} onClick={addYear}>Save Year</button>
-      </div>
+      </Panel>
 
       {/* Per-year opt-in toggles — collapsible */}
       {yearEntries.map(entry=>{
@@ -2040,8 +2062,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
 
       {/* Player standings — bought in vs. potential winnings */}
       {standings.length>0&&(
-        <div style={s.card}>
-          <div style={{ fontSize:14, fontWeight:700, marginBottom:4 }}>📊 Player Standings</div>
+        <Panel title="Player standings" note={`${standings.length} players`}>
           <div style={{ fontSize:11, color:"rgba(255,255,255,0.3)", marginBottom:12 }}>What each player has put in, and what they'd win if they aced now (full pot from their opted-in years).</div>
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
             {standings.map(p=>(
@@ -2058,7 +2079,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
               </div>
             ))}
           </div>
-        </div>
+        </Panel>
       )}
 
       {/* Record winner — toggle with year selector */}
@@ -2105,8 +2126,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
 
       {/* Past payouts */}
       {winners.length>0&&(
-        <div style={s.card}>
-          <div style={{ fontSize:13, fontWeight:700, color:"rgba(255,255,255,0.5)", marginBottom:10 }}>🎉 Past Payouts</div>
+        <Panel title="Past payouts" note={`${winners.length} so far`}>
           {[...winners].reverse().map((w,i)=>{
             const realIdx = winners.length - 1 - i;
             const isEditing = editingWinner === realIdx;
@@ -2162,7 +2182,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
               </div>
             );
           })}
-        </div>
+        </Panel>
       )}
     </div>
   );
@@ -2228,7 +2248,7 @@ function LocationAutocomplete({ value, onChange }) {
   );
 }
 
-function SettingsSection({ meta, history, competitions, showToast }) {
+function SettingsSection({ view, meta, history, competitions, showToast }) {
   const { data: votes } = useCollection("votes");
   const [form, setForm] = useState({ name:"", year:"", date:"", startTime:"10:00", location:"", tagline:"" });
   const [loaded, setLoaded] = useState(false);
@@ -2291,6 +2311,7 @@ function SettingsSection({ meta, history, competitions, showToast }) {
   };
 
   const sendNotification = async () => {
+    if (PRACTICE) return showToast("Practice copy: no notification was sent.");
     if (!notifTitle.trim()) return showToast("Title is required", true);
     const tokens = (fcmTokens||[]).map(t=>t.token).filter(Boolean);
     if (tokens.length === 0) return showToast("No subscribers yet — no one has allowed notifications", true);
@@ -2314,9 +2335,9 @@ function SettingsSection({ meta, history, competitions, showToast }) {
 
   return (
     <div>
-      <div style={s.sectionTitle}>⚙️ Settings</div>
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14 }}>🏆 Tournament Info</div>
+      <div style={s.sectionTitle}>{{ settings:"⚙️ Settings", voting:"🏅 Voting", notifications:"🔔 Notifications" }[view]}</div>
+      {view==="settings"&&<>
+      <Panel title="Tournament" note="Year, date, location and course" startOpen>
         <div style={s.grid2}>
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={form.year} onChange={e=>setForm(f=>({...f,year:e.target.value}))}/></div>
           <div><div style={s.label}>Tournament Date</div><input style={s.input} type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
@@ -2331,11 +2352,10 @@ function SettingsSection({ meta, history, competitions, showToast }) {
           <div style={s.label}>Golf Course</div>
           <input style={s.input} value={form.course||""} onChange={e=>setForm(f=>({...f,course:e.target.value}))} placeholder="e.g. Whittaker Woods Golf Club"/>
         </div>
-      </div>
+      </Panel>
 
       {/* Countdown screen image */}
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:4 }}>⏳ Countdown Screen</div>
+      <Panel title="Countdown picture" note={meta?.itsTimeImage?"Picture added":"No picture yet"}>
         <div style={{ fontSize:12, color:"rgba(255,255,255,0.35)", marginBottom:14 }}>Shown centered below the countdown at all times — both before and after it reaches zero.</div>
         {meta?.itsTimeImage ? (
           <div style={{ display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
@@ -2354,11 +2374,10 @@ function SettingsSection({ meta, history, competitions, showToast }) {
             <input type="file" accept="image/*" style={{ display:"none" }} disabled={uploadingImg} onChange={handleItsTimeUpload}/>
           </label>
         )}
-      </div>
+      </Panel>
 
       {/* Display & Weather */}
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14 }}>🎨 Display &amp; Weather</div>
+      <Panel title="Colors and weather">
         <div style={{ marginTop:10, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px", background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)", borderRadius:8 }}>
           <div>
             <div style={{ fontSize:13, fontWeight:600 }}>Dynamic Team Colors</div>
@@ -2374,12 +2393,11 @@ function SettingsSection({ meta, history, competitions, showToast }) {
           <input style={s.input} value={form.weatherLocation||""} onChange={e=>setForm(f=>({...f,weatherLocation:e.target.value}))} placeholder="e.g. Plymouth (nearest city for weather forecast)"/>
           <div style={{ fontSize:11, color:"rgba(255,255,255,0.3)", marginTop:4 }}>Enter the nearest large city — this is what the weather forecast uses</div>
         </div>
-      </div>
+      </Panel>
 
       {/* Competition Settings */}
-      <div style={s.card}>
-        <div style={{ marginTop:10 }}>
-          <div style={{fontSize:15,fontWeight:800,color:'#e8edf3',letterSpacing:'0.04em',marginBottom:4}}>Competition Settings</div>
+      <Panel title="Handicaps and points" note="For each competition">
+        <div>
           <div style={{ fontSize:11, color:"rgba(255,255,255,0.35)", marginBottom:10, lineHeight:1.5 }}>
             <strong style={{color:"rgba(255,255,255,0.5)"}}>HCP %</strong> — how much of the handicap difference applies to this format (100% = full strokes, 75% = common for 4-ball).&nbsp;
             <strong style={{color:"rgba(255,255,255,0.5)"}}>Pts</strong> — default points awarded per win in this competition.&nbsp;
@@ -2450,23 +2468,12 @@ function SettingsSection({ meta, history, competitions, showToast }) {
             );
           })()}
         </div>
-      </div>
+      </Panel>
 
-      {/* Notifications & Access */}
-      <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, marginBottom:14 }}>🔔 Notifications &amp; Access</div>
-        <div style={{ marginTop:10 }}>
-          <div style={s.label}>Cloudflare Worker URL (for push notifications)</div>
-          <input style={s.input} value={form.workerUrl||""} onChange={e=>setForm(f=>({...f,workerUrl:e.target.value}))} placeholder="https://nwi-notif.your-name.workers.dev"/>
-        </div>
-        <div style={{ marginTop:10 }}>
-          <div style={s.label}>Worker Secret</div>
-          <input style={s.input} type="password" value={form.workerSecret||""} onChange={e=>setForm(f=>({...f,workerSecret:e.target.value}))} placeholder="The secret you set in Cloudflare"/>
-        </div>
-        <button style={{ ...s.btnFire, marginTop:14, width:"100%" }} onClick={save}>Save Settings</button>
-        <div style={{ fontSize:11, color:"rgba(255,255,255,0.3)", marginTop:8, textAlign:"center" }}>Saves Tournament Info, Display &amp; Weather, and Competition Settings. (The countdown image saves on upload.)</div>
-      </div>
+        <button style={{ ...s.btnFire, marginTop:6, width:"100%", minHeight:48, fontSize:15 }} onClick={save}>Save settings</button>
+      </>}
 
+      {view==="voting"&&<>
       {/* Superlatives voting */}
       <div style={s.card}>
         <div style={{ fontSize:14, fontWeight:700, marginBottom:14 }}>🏅 Superlatives Voting</div>
@@ -2595,6 +2602,9 @@ function SettingsSection({ meta, history, competitions, showToast }) {
         </div>
       )}
 
+      </>}
+
+      {view==="notifications"&&<>
       {/* Send Notification */}
       <div style={s.card}>
         <div style={{ fontSize:14, fontWeight:700, marginBottom:4 }}>🔔 Send Push Notification</div>
@@ -2610,8 +2620,7 @@ function SettingsSection({ meta, history, competitions, showToast }) {
 
       {/* Subscriber management */}
       {(fcmTokens||[]).length>0&&(
-        <div style={s.card}>
-          <div style={{ fontSize:14, fontWeight:700, marginBottom:10 }}>📱 Subscribers ({(fcmTokens||[]).length})</div>
+        <Panel title="Subscribers" note={`${(fcmTokens||[]).length} devices`}>
           <div style={{ fontSize:12, color:"rgba(255,255,255,0.35)", marginBottom:12 }}>Tokens are anonymous. Remove stale ones if someone stopped using the app.</div>
           {[...(fcmTokens||[])].sort((a,b)=>b.updatedAt?.localeCompare(a.updatedAt||"")||0).map((t,i)=>(
             <div key={t.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 10px", background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)", borderRadius:8, marginBottom:6 }}>
@@ -2633,8 +2642,23 @@ function SettingsSection({ meta, history, competitions, showToast }) {
               showToast("All subscribers removed");
             }
           }}>Remove All Subscribers</button>
-        </div>
+        </Panel>
       )}
+
+      {/* Notifications & Access */}
+      <Panel title="Connection" note="Set up once. You rarely need this.">
+        <div style={{ marginTop:10 }}>
+          <div style={s.label}>Cloudflare Worker URL (for push notifications)</div>
+          <input style={s.input} value={form.workerUrl||""} onChange={e=>setForm(f=>({...f,workerUrl:e.target.value}))} placeholder="https://nwi-notif.your-name.workers.dev"/>
+        </div>
+        <div style={{ marginTop:10 }}>
+          <div style={s.label}>Worker Secret</div>
+          <input style={s.input} type="password" value={form.workerSecret||""} onChange={e=>setForm(f=>({...f,workerSecret:e.target.value}))} placeholder="The secret you set in Cloudflare"/>
+        </div>
+        <button style={{ ...s.btnFire, marginTop:14, width:"100%", minHeight:48, fontSize:15 }} onClick={save}>Save connection</button>
+      </Panel>
+
+      </>}
     </div>
   );
 }
@@ -2674,10 +2698,6 @@ function AnalyticsSection({ sessions: rawSessions }) {
       return true;
     });
   };
-
-  // Debug: show what we have
-  const withDate = sessions.filter(s=>s.startedAt);
-  const debugInfo = `${sessions.length} total · ${withDate.length} with date · sample: ${withDate[0]?.startedAt?.slice(0,19)||"none"}`;
 
   const filtered = getFiltered();
   const uniqueDevices = new Set(filtered.map(s => s.deviceId).filter(Boolean)).size;
@@ -2751,7 +2771,6 @@ function AnalyticsSection({ sessions: rawSessions }) {
         </div>
       )}
 
-      <div style={{fontSize:10,color:"rgba(255,255,255,0.25)",marginBottom:8,fontFamily:"monospace"}}>{debugInfo}</div>
 
       {loading ? (
         <div style={{color:"rgba(255,255,255,0.3)",textAlign:"center",padding:40}}>Loading...</div>

@@ -4,6 +4,7 @@ import { useCollection, useDocument } from "../firebase/hooks";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
+import { PRACTICE } from "../firebase/practice";
 
 const TEAMS = {
   nukes:  { name: "THE NUKES",  emoji: "☢️", color: "#ff4500", bg: "rgba(255,69,0,0.1)"   },
@@ -170,7 +171,7 @@ class ErrorBoundary extends Component {
 const TABS = [
   { id: "leaderboard",  label: "Leaderboard",  icon: "🏆" },
   { id: "matchups",     label: "Matchups",      icon: "⚔️"  },
-  { id: "golf",         label: "Golf Game",     icon: "🏌️" },
+  { id: "golf",         label: "Play a Round",  icon: "🏌️" },
   { id: "countdown",    label: "Countdown",     icon: "⏳" },
   { id: "schedule",     label: "Schedule",      icon: "📅" },
   { id: "competitions", label: "Competitions",  icon: "🎯" },
@@ -187,7 +188,7 @@ const TABS = [
 const MAIN_TABS = [
   { id: "leaderboard", label: "Scores",   icon: "🏆" },
   { id: "matchups",    label: "Matchups", icon: "⚔️" },
-  { id: "golf",        label: "Golf",     icon: "🏌️" },
+  { id: "golf",        label: "Play a Round", icon: "🏌️" },
   { id: "schedule",    label: "Schedule", icon: "📅" },
 ];
 
@@ -1274,6 +1275,7 @@ export default function PublicApp({ onGoAdmin }) {
 
   // ── Analytics tracking ─────────────────────────────────────────────────────
   useEffect(() => {
+    if (PRACTICE) return;
     const sessionKey = "nwi_session_id";
     const sessionStartKey = "nwi_session_start";
     const now = Date.now();
@@ -1313,6 +1315,7 @@ export default function PublicApp({ onGoAdmin }) {
 
   // Track tab changes
   useEffect(() => {
+    if (PRACTICE) return;
     const sessionId = sessionStorage.getItem("nwi_session_id");
     if (!sessionId) return;
     (async () => {

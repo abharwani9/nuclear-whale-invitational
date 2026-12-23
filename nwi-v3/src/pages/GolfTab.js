@@ -16,6 +16,8 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
   const [me, setMe] = useState(() => read("nwi_golf_me", ""));
   const [unsaved, setUnsaved] = useState(() => read(UNSAVED, []));
   const [notice, setNotice] = useState("");
+  const [needName, setNeedName] = useState(false);
+  const nameRef = useRef(null);
   const frame = useRef(null);
 
   const golfers = useMemo(() => buildGolfers({ roster, drafts, history, stats }), [roster, drafts, history, stats]);
@@ -64,6 +66,13 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
     setNotice(results.every(Boolean) ? "Your rounds are on the leaderboard." : "Still can't save. Check your connection and try again.");
   };
 
+  // Scores are saved under the person playing, whichever golfer they pick.
+  const start = (options) => {
+    if (!me) { setNeedName(true); nameRef.current?.focus(); nameRef.current?.scrollIntoView?.({ block: "center" }); return; }
+    setNotice("");
+    setPlaying(options);
+  };
+
   const board = leaderboard(rounds, course);
   const race = teamRace(board, teamOf);
   const recent = [...rounds].sort((a, b) => String(b.playedAt).localeCompare(String(a.playedAt))).slice(0, 6);
@@ -73,19 +82,21 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
 
   return (
     <div>
-      <div style={{ fontSize: 26, fontWeight: 900, textTransform: "uppercase", letterSpacing: "0.03em" }}>NWI Golf</div>
+      <div style={{ fontSize: 26, fontWeight: 900, textTransform: "uppercase", letterSpacing: "0.03em" }}>Play a Round</div>
       <div style={{ fontSize: 16, color: muted, marginBottom: 14 }}>Drumlins West, played as anyone on the roster.</div>
 
       <label style={{ display: "block", fontSize: 14, color: muted, marginBottom: 12 }}>
-        Your name on the leaderboard
-        <select value={me} onChange={e => { setMe(e.target.value); write("nwi_golf_me", e.target.value); }}
-          style={{ display: "block", width: "100%", marginTop: 6, minHeight: 46, padding: "8px 12px", borderRadius: 10, background: "#1a2035", border: "1px solid rgba(255,255,255,0.18)", color: "#fff", fontFamily: "inherit", fontSize: 16 }}>
-          <option value="">Use the golfer I pick</option>
+        Who's playing? Your scores are saved under this name.
+        <select ref={nameRef} aria-invalid={needName} value={me} onChange={e => { setNeedName(false); setMe(e.target.value); write("nwi_golf_me", e.target.value); }}
+          style={{ display: "block", width: "100%", marginTop: 6, minHeight: 46, padding: "8px 12px", borderRadius: 10, background: "#1a2035", border: `1px solid ${needName ? "#ffd700" : "rgba(255,255,255,0.18)"}`, color: "#fff", fontFamily: "inherit", fontSize: 16 }}>
+          <option value="">Choose your name</option>
           {[...roster].sort((a, b) => a.name.localeCompare(b.name)).map(p => <option key={p.id} value={p.name}>{p.name}</option>)}
+          <option value="Guest">Guest</option>
         </select>
+        {needName && <span role="alert" style={{ display: "block", marginTop: 6, color: "#ffd700" }}>Choose your name first, then tee off.</span>}
       </label>
 
-      <button onClick={() => { setNotice(""); setPlaying({}); }}
+      <button onClick={() => start({})}
         style={{ width: "100%", minHeight: 58, borderRadius: 14, border: "none", background: "linear-gradient(#ff7a3d,#e24a10)", color: "#fff", fontFamily: "inherit", fontSize: 22, fontWeight: 900, textTransform: "uppercase", cursor: "pointer" }}>Tee off</button>
 
       {(unsaved.length > 0 || notice) && (
@@ -124,7 +135,7 @@ export default function GolfTab({ roster, drafts, history, stats, year }) {
             <div style={{ fontSize: 14, color: muted }}>{r.gross} gross, {r.net} net{r.golfer !== r.playedBy ? `, as ${r.golfer}` : ""}</div>
           </div>
           <div style={{ fontSize: 22, fontWeight: 900, color: netToPar(r) < 0 ? "#4ade80" : "#fff" }}>{toPar(netToPar(r))}</div>
-          {Array.isArray(r.nets) && <button className="ghost-btn" style={{ minHeight: 42, fontSize: 14, color: "#fff" }} onClick={() => setPlaying({ challenge: challengeFrom(r) })}>Challenge</button>}
+          {Array.isArray(r.nets) && <button className="ghost-btn" style={{ minHeight: 42, fontSize: 14, color: "#fff" }} onClick={() => start({ challenge: challengeFrom(r) })}>Challenge</button>}
         </div>
       ))}
       <div style={{ fontSize: 14, color: muted, marginTop: 6 }}>Ranked by net score to par. A challenge gives you the same holes and wind.</div>

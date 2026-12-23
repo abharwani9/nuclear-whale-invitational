@@ -1,6 +1,7 @@
 // src/firebase/hooks.js
 import { useState, useEffect } from "react";
 import { db } from "./config";
+import { PRACTICE, onPracticeChange, practiceStore, withPractice } from "./practice";
 import {
   collection, onSnapshot, doc, updateDoc, addDoc,
   deleteDoc, setDoc, getDoc as fsGetDoc, query, orderBy, runTransaction, writeBatch
@@ -16,11 +17,15 @@ export function useCollection(collectionName, orderField = null) {
       ? query(collection(db, collectionName), orderBy(orderField))
       : collection(db, collectionName);
 
+    let real = null;
+    const show = () => { if (real) setData(PRACTICE ? withPractice(collectionName, real, orderField) : real); };
+    const stop = PRACTICE ? onPracticeChange(show) : () => {};
     const unsub = onSnapshot(ref, { includeMetadataChanges: false }, snap => {
-      setData(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      real = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      show();
       setLoading(false);
     }, err => { console.error(`Could not load ${collectionName}:`, err.message); setLoading(false); });
-    return unsub;
+    return () => { stop(); unsub(); };
   }, [collectionName, orderField]);
 
   return { data, loading };
@@ -32,18 +37,27 @@ export function useDocument(collectionName, docId) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let real = null;
+    const show = () => {
+      if (!real) return;
+      setData((PRACTICE ? withPractice(collectionName, real) : real).find(d => d.id === docId) || null);
+    };
+    const stop = PRACTICE ? onPracticeChange(show) : () => {};
     const unsub = onSnapshot(doc(db, collectionName, docId), snap => {
-      setData(snap.exists() ? { id: snap.id, ...snap.data() } : null);
+      real = snap.exists() ? [{ id: snap.id, ...snap.data() }] : [];
+      show();
       setLoading(false);
     }, err => { console.error(`Could not load ${collectionName}/${docId}:`, err.message); setLoading(false); });
-    return unsub;
+    return () => { stop(); unsub(); };
   }, [collectionName, docId]);
 
   return { data, loading };
 }
 
 // CRUD helpers
-export const firestore = {
+const readReal = async (col, id) => { const snap = await fsGetDoc(doc(db, col, id)); return snap.exists() ? { id: snap.id, ...snap.data() } : null; };
+
+const live = {
   add: (col, data) => addDoc(collection(db, col), data),
   update: (col, id, data) => updateDoc(doc(db, col, id), data),
   delete: (col, id) => deleteDoc(doc(db, col, id)),
@@ -65,5 +79,7 @@ export const firestore = {
     });
     await b.commit();
   },
-  getDoc: async (col, id) => { const snap = await fsGetDoc(doc(db, col, id)); return snap.exists() ? { id: snap.id, ...snap.data() } : null; },
+  getDoc: readReal,
 };
+
+export const firestore = PRACTICE ? practiceStore(readReal) : live;
