@@ -4,4 +4,5 @@
 // Keep this list the same as firestore.rules, which is what actually protects the data.
 export const ADMIN_IDS = [
   "hSrJeOrAcURHXCa4gtx2HYtMilV2", // Google
+  "lWPCcmTtIiO7g2qLjFQ8ugClTrt1", // Backup: email and password
 ];

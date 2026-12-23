@@ -8,7 +8,7 @@ service cloud.firestore {
 
     // Keep this list the same as src/firebase/admins.js.
     function isAdmin() {
-      return request.auth != null && request.auth.uid in ['hSrJeOrAcURHXCa4gtx2HYtMilV2'];
+      return request.auth != null && request.auth.uid in ['hSrJeOrAcURHXCa4gtx2HYtMilV2', 'lWPCcmTtIiO7g2qLjFQ8ugClTrt1'];
     }
     function text(value, max) { return value is string && value.size() <= max; }
     function incoming() { return request.resource.data; }
