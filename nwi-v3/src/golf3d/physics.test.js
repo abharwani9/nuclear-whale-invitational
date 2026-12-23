@@ -1,5 +1,5 @@
 import { HOLE, TREES, height, seeded, surfaceAt } from "./hole";
-import { CLUBS, carryOf, pickClub, powerToPin, preview, run, skillsFor, speedFor, swing } from "./physics";
+import { CLUBS, carryOf, mishitChance, pickClub, powerToPin, preview, run, skillsFor, speedFor, swing } from "./physics";
 
 const skills = skillsFor(20), club = id => CLUBS.find(c => c.id === id), calm = { x: 0, y: 0 }, tee = { x: 0, y: 0 };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), aimAt = (from, to) => Math.atan2(to.x - from.x, to.y - from.y);
@@ -58,4 +58,12 @@ test("every shot ends somewhere playable or penalised, never underground or endl
   }
   expect(seen.size).toBeGreaterThan(3);
   expect(run({ from: { x: 0, y: 200 }, vx: 0, vy: 0, vz: 0 }).final.y).toBeCloseTo(200, 1);
+});
+
+test("mishits come from bad timing and handicap, not luck", () => {
+  expect(mishitChance(0, 21, "fairway")).toBeLessThan(0.02);
+  expect(mishitChance(0, 0, "tee")).toBe(0);
+  expect(mishitChance(1, 21, "fairway")).toBeGreaterThan(0.35);
+  expect(mishitChance(-1, 36, "fairway")).toBeGreaterThan(mishitChance(-1, 5, "fairway") * 2);
+  expect(mishitChance(0.7, 21, "bunker")).toBeGreaterThan(mishitChance(0.7, 21, "fairway"));
 });

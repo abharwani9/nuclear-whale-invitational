@@ -173,7 +173,7 @@ function label(text, color) {
   g.fillText(text, 128, 68); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
 // A golfer standing left of the ball. Arms and club hang from one hinge tilted toward the ball.
-function golfer({ color, name }) {
+function golfer({ color, name, face }) {
   const g = new Group(), body = new Group(), chest = new Group(), hinge = new Group(), arms = new Group(), wrist = new Group();
   const m = (c, r = 0.8) => new MeshStandardMaterial({ color: c, roughness: r }), shirt = m(color), skin = m("#c68f68", 0.7), pants = m("#e9e4d6"), dark = m("#20242c"), steel = new MeshStandardMaterial({ color: "#d5dade", metalness: 0.7, roughness: 0.3 });
   const add = (parent, geo, mat, x, y, z) => { const o = new Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
@@ -184,7 +184,20 @@ function golfer({ color, name }) {
   [-1, 1].forEach(s => add(chest, new SphereGeometry(0.098, 12, 10), shirt, 0, 0.46, s * 0.2));
   const back = new Mesh(new PlaneGeometry(0.31, 0.155), new MeshBasicMaterial({ map: label(name, "#ffffff"), transparent: true })); back.position.set(-0.158, 0.38, 0); back.rotation.y = -Math.PI / 2; chest.add(back);
   const head = new Group(); head.position.set(0.03, 0.68, 0); chest.add(head); add(chest, new CylinderGeometry(0.052, 0.06, 0.12, 10), skin, 0.01, 0.56, 0);
-  add(head, new SphereGeometry(0.112, 18, 14), skin, 0, 0.02, 0).scale.set(1, 1.15, 0.92); add(head, new SphereGeometry(0.12, 18, 10, 0, 6.3, 0, 1.55), shirt, -0.005, 0.045, 0); add(head, new CylinderGeometry(0.105, 0.105, 0.014, 18), shirt, 0.085, 0.05, 0).scale.set(1.05, 1, 0.85);
+  const skull = add(head, new SphereGeometry(0.112, 18, 14), skin, 0, 0.02, 0); skull.scale.set(1, 1.15, 0.92); const cap = [add(head, new SphereGeometry(0.12, 18, 10, 0, 6.3, 0, 1.55), shirt, -0.005, 0.045, 0), add(head, new CylinderGeometry(0.105, 0.105, 0.014, 18), shirt, 0.085, 0.05, 0)]; cap[1].scale.set(1.05, 1, 0.85);
+  // The profile photo becomes a bobblehead that always turns to the camera. Without one, the cap stays.
+  if (face) { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => { try {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 304; const p = c.getContext("2d", { willReadFrequently: true });
+    p.drawImage(img, 0, 0, 256, 304);
+    // Match the arms and neck to the cheeks in the photo.
+    const px = [...p.getImageData(92, 158, 16, 16).data, ...p.getImageData(148, 158, 16, 16).data], sum = [0, 0, 0]; for (let i = 0; i < px.length; i++) if (i % 4 < 3) sum[i % 4] += px[i];
+    const rgb = sum.map(v => v / (px.length / 4)); if (rgb[0] - rgb[2] > 18) skin.color.setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, SRGBColorSpace);
+    p.clearRect(0, 0, 256, 304); p.save(); p.beginPath(); p.ellipse(128, 152, 118, 142, 0, 0, 7); p.clip(); p.drawImage(img, 0, 0, 256, 304); p.restore();
+    p.lineWidth = 9; p.strokeStyle = "#ffffff"; p.beginPath(); p.ellipse(128, 152, 119, 143, 0, 0, 7); p.stroke();
+    const map = new CanvasTexture(c); map.colorSpace = SRGBColorSpace;
+    const photo = new Sprite(new SpriteMaterial({ map, toneMapped: false, alphaTest: 0.4 })); photo.scale.set(0.5, 0.594, 1); photo.position.y = 0.13; head.add(photo); cap.forEach(o => { o.visible = false; });
+    skull.material = new MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // unseen, but still casts the shadow
+  } catch (e) { console.warn("Face skipped:", e); } }; img.src = face; }
   // The hinge swings; its down direction points at the hands and ball.
   hinge.position.set(0.14, 1.42, 0); hinge.rotation.z = 0.52; hinge.add(arms);
   [-1, 1].forEach(s => { const from = new Vector3(-0.06, 0.02, s * 0.19), to = new Vector3(0, -0.6, s * 0.03), len = from.distanceTo(to), limb = new Group(); limb.position.copy(from); limb.lookAt(to); arms.add(limb);
@@ -209,7 +222,7 @@ function golfer({ color, name }) {
   };
 }
 
-export function createScene(canvas, { team, name, wind }) {
+export function createScene(canvas, { team, name, face, wind }) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFSoftShadowMap;
   const scene = new Scene(); scene.background = new Color(SKY); scene.fog = new Fog(HAZE, 170, 900);
@@ -217,7 +230,7 @@ export function createScene(canvas, { team, name, wind }) {
   scene.add(new HemisphereLight("#cfe4ff", "#5d6b3a", 1.35));
   const sun = new DirectionalLight("#fff0d2", 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
   Object.assign(sun.shadow.camera, { near: 1, far: 260, left: -48, right: 48, top: 48, bottom: -48 }); scene.add(sun, sun.target);
-  const water = pond(), frog = bullfrog(), flag = flagstick(team), man = golfer({ color: team, name });
+  const water = pond(), frog = bullfrog(), flag = flagstick(team), man = golfer({ color: team, name, face });
   scene.add(ground(), forest(), skyAndHills(), water.group, frog.group, flag.group, man.group);
 
   const ball = new Mesh(new SphereGeometry(0.03, 18, 14), new MeshStandardMaterial({ color: "#ffffff", roughness: 0.35, emissive: "#555555" })); ball.castShadow = true; scene.add(ball);

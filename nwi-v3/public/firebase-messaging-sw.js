@@ -16,6 +16,13 @@ firebase.initializeApp({
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
+// Tapping a notification opens NWI, or brings it forward if it is already open.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then(open => open.length ? open[0].focus() : self.clients.openWindow('/')));
+});
+
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage(payload => {

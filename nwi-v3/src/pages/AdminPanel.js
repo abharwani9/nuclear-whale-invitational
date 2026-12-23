@@ -1,4 +1,5 @@
 // src/pages/AdminPanel.js
+import { savedSignUp, sendToDevices, splitSignUps } from "../lib/push";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useCollection, useDocument, firestore } from "../firebase/hooks";
 import { uploadToCloudinary } from "../cloudinary/config";
@@ -2127,7 +2128,9 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
   const [notifTitle, setNotifTitle] = useState("");
   const [notifBody, setNotifBody]   = useState("");
   const [sending, setSending]       = useState(false);
-  const { data: fcmTokens } = useCollection("fcm_tokens");
+  const { data: signUps } = useCollection("fcm_tokens");
+  const { current: devices, old: oldSignUps } = splitSignUps(signUps);
+  const myDevice = devices.find(t => t.id === savedSignUp());
   const { data: priv } = useDocument("private", "push");
   const [uploadingImg, setUploadingImg] = useState(false);
 
@@ -2183,26 +2186,33 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
     catch(e) { showToast(e.message,true); }
   };
 
-  const sendNotification = async () => {
+  const sendNotification = async (to) => {
     if (PRACTICE) return showToast("Practice copy: no notification was sent.");
-    if (!notifTitle.trim()) return showToast("Title is required", true);
-    const tokens = (fcmTokens||[]).map(t=>t.token).filter(Boolean);
-    if (tokens.length === 0) return showToast("No subscribers yet — no one has allowed notifications", true);
+    const test = to.length === 1 && to[0] === myDevice;
+    const title = notifTitle.trim() || (test ? "Test from NWI" : ""), message = notifBody.trim() || (test && !notifTitle.trim() ? "Notifications work on this device." : "");
+    if (!title) return showToast("Title is required", true);
+    if (to.length === 0) return showToast("Nobody has turned notifications on yet", true);
     const { url: workerUrl, secret: workerSecret } = pushConnection(priv, meta);
     if (!workerUrl) return showToast("Notifications aren't connected yet. Open Connection below.", true);
     setSending(true);
     try {
-      const res = await fetch(workerUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${workerSecret||""}` },
-        body: JSON.stringify({ tokens, title: notifTitle.trim(), message: notifBody.trim() }),
+      const { sent, gone, failed } = await sendToDevices(to, async token => {
+        const res = await fetch(workerUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${workerSecret||""}` },
+          body: JSON.stringify({ tokens: [token], title, message }),
+        });
+        if (res.status === 401 || res.status === 403) throw new Error("the notification key doesn't match the one in Cloudflare.");
+        if (!res.ok) throw new Error(`the notification service answered ${res.status}.`);
+        return res.json();
       });
-      if (res.status === 401 || res.status === 403) throw new Error("the notification key doesn't match the one in Cloudflare.");
-      if (!res.ok) throw new Error(`the notification service answered ${res.status}.`);
-      const data = await res.json();
-      await firestore.add("notifications", { title:notifTitle.trim(), body:notifBody.trim(), sentAt:new Date().toISOString(), sentTo:data.sent||0 });
-      showToast(`📬 Sent to ${data.sent} subscriber${data.sent!==1?"s":""}!`);
-      setNotifTitle(""); setNotifBody("");
+      // Phones that deleted the app, and leftovers from phones that signed up again.
+      const clear = test ? gone : [...gone, ...oldSignUps];
+      for (const t of clear) await firestore.delete("fcm_tokens", t.id);
+      if (!sent.length) throw new Error("no device accepted it. Try again in a minute.");
+      if (!test) await firestore.add("notifications", { title, body:message, sentAt:new Date().toISOString(), sentTo:sent.length });
+      showToast(test ? "Test sent. It should appear in a few seconds." : [`📬 Sent to ${sent.length} device${sent.length!==1?"s":""}`, clear.length && `cleared ${clear.length} old`, failed.length && `${failed.length} didn't answer`].filter(Boolean).join(", "));
+      if (!test) { setNotifTitle(""); setNotifBody(""); }
     } catch(e) { showToast("Failed: " + e.message, true); }
     setSending(false);
   };
@@ -2483,39 +2493,48 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       <div style={s.card}>
         <div style={{ fontSize:14, fontWeight:700, marginBottom:4 }}>🔔 Send Push Notification</div>
         <div style={{ fontSize:12, color:"rgba(255,255,255,0.35)", marginBottom:14 }}>
-          {(fcmTokens||[]).length} subscriber{(fcmTokens||[]).length!==1?"s":""} · Sends to everyone who allowed notifications
+          Goes to {devices.length} device{devices.length!==1?"s":""} with the bell on. One person can have several: a phone, a laptop, an old browser.
         </div>
         <div><div style={s.label}>Title</div><input style={{ ...s.input, marginBottom:10 }} value={notifTitle} onChange={e=>setNotifTitle(e.target.value)} placeholder="e.g. Day 1 Results Are In!"/></div>
         <div><div style={s.label}>Message</div><textarea rows={2} value={notifBody} onChange={e=>setNotifBody(e.target.value)} placeholder="e.g. The leaders are up by 6 after Day 1. Check the leaderboard!"/></div>
-        <button style={{ ...s.btnFire, marginTop:12, width:"100%" }} onClick={sendNotification} disabled={sending||!notifTitle.trim()}>
-          {sending ? "Sending..." : `📬 Send to ${(fcmTokens||[]).length} Subscriber${(fcmTokens||[]).length!==1?"s":""}`}
+        <button style={{ ...s.btnFire, marginTop:12, width:"100%" }} onClick={()=>sendNotification(devices)} disabled={sending||!notifTitle.trim()}>
+          {sending ? "Sending..." : `📬 Send to ${devices.length} device${devices.length!==1?"s":""}`}
         </button>
+        {myDevice
+          ? <button style={{ ...s.btnGhost, marginTop:8, width:"100%", minHeight:44 }} onClick={()=>sendNotification([myDevice])} disabled={sending}>Send a test to this device only</button>
+          : <div style={{ fontSize:14, color:"rgba(255,255,255,0.6)", marginTop:10 }}>To test on this device, turn on the bell on the main page first.</div>}
       </div>
 
       {/* Subscriber management */}
-      {(fcmTokens||[]).length>0&&(
-        <Panel title="Subscribers" note={`${(fcmTokens||[]).length} devices`}>
-          <div style={{ fontSize:12, color:"rgba(255,255,255,0.35)", marginBottom:12 }}>Tokens are anonymous. Remove stale ones if someone stopped using the app.</div>
-          {[...(fcmTokens||[])].sort((a,b)=>b.updatedAt?.localeCompare(a.updatedAt||"")||0).map((t,i)=>(
+      {signUps?.length>0&&(
+        <Panel title="Devices" note={`${devices.length} with the bell on${oldSignUps.length ? `, ${oldSignUps.length} old` : ""}`}>
+          <div style={{ fontSize:14, color:"rgba(255,255,255,0.6)", marginBottom:12 }}>Turning the bell off takes a device off this list. Phones that deleted the app are cleared the next time you send.</div>
+          {oldSignUps.length>0&&<button style={{ ...s.btnGhost, width:"100%", minHeight:44, marginBottom:12 }} onClick={async()=>{
+            if(await confirmAction({ title:`Clear ${oldSignUps.length} old sign-up${oldSignUps.length!==1?"s":""}?`, message:"These devices have signed up again since, so nobody stops getting notifications.", confirm:"Clear" })) {
+              for (const t of oldSignUps) await firestore.delete("fcm_tokens", t.id);
+              showToast("Old sign-ups cleared");
+            }
+          }}>Clear {oldSignUps.length} old sign-up{oldSignUps.length!==1?"s":""}</button>}
+          {devices.map(t=>(
             <div key={t.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 10px", background:"rgba(255,255,255,0.03)", border:"1px solid rgba(255,255,255,0.07)", borderRadius:8, marginBottom:6 }}>
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:12, color:"rgba(255,255,255,0.5)", fontFamily:"monospace" }}>...{(t.token||"").slice(-16)}</div>
-                <div style={{ fontSize:11, color:"rgba(255,255,255,0.25)", marginTop:2 }}>Added {t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : "unknown"}</div>
+                <div style={{ fontSize:14, fontWeight:700 }}>{t===myDevice ? "This device" : `Device …${t.id.slice(-5)}`}</div>
+                <div style={{ fontSize:13, color:"rgba(255,255,255,0.55)", marginTop:2 }}>Last opened NWI {t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : "unknown"}</div>
               </div>
               <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:11 }} onClick={async()=>{
-                if(await confirmAction({ title:"Remove this subscriber?", confirm:"Remove" })) {
+                if(await confirmAction({ title:"Remove this device?", confirm:"Remove" })) {
                   await firestore.delete("fcm_tokens", t.id);
-                  showToast("Subscriber removed");
+                  showToast("Device removed");
                 }
               }}>✕</button>
             </div>
           ))}
           <button style={{ ...s.btnDanger, marginTop:8, width:"100%" }} onClick={async()=>{
-            if(await confirmAction({ title:`Remove all ${(fcmTokens||[]).length} subscribers?`, message:"Everyone will have to turn notifications on again.", confirm:"Remove all" })) {
-              for (const t of (fcmTokens||[])) await firestore.delete("fcm_tokens", t.id);
-              showToast("All subscribers removed");
+            if(await confirmAction({ title:`Remove all ${signUps.length} sign-ups?`, message:"Phones with the bell on sign up again the next time they open NWI. Until then they get nothing.", confirm:"Remove all" })) {
+              for (const t of signUps) await firestore.delete("fcm_tokens", t.id);
+              showToast("All sign-ups removed");
             }
-          }}>Remove All Subscribers</button>
+          }}>Remove all sign-ups</button>
         </Panel>
       )}
 

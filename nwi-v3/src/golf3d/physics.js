@@ -1,6 +1,6 @@
 // src/golf3d/physics.js
 // Ball flight, bounce, roll and putting over the real ground shape. Yards and seconds.
-import { HOLE, TREES, clamp, height, slope, surfaceAt } from "./hole";
+import { HOLE, TREES, clamp, height, slope, smooth, surfaceAt } from "./hole";
 
 const STEP = 1 / 120, G = 10.72, LIFT = 6.4, DRAG = 0.0021;
 export const CLUBS = [
@@ -20,7 +20,7 @@ const PUTT_TOP = Math.sqrt(2 * LIE.green.drag * G * PUTT_MAX);
 
 export function skillsFor(handicap) {
   const h = clamp(Number.isFinite(Number(handicap)) && handicap !== "" && handicap != null ? Number(handicap) : 20, 0, 40);
-  return { drive: 268 - h * 1.7, wild: 0.35 + h * 0.075, touch: 0.012 + h * 0.0014, putt: 0.12 + h * 0.022 };
+  return { handicap: h, drive: 268 - h * 1.7, wild: 0.35 + h * 0.075, touch: 0.012 + h * 0.0014, putt: 0.12 + h * 0.022 };
 }
 export const carryOf = (club, skills) => skills.drive * 0.93 * club.share;
 
@@ -86,6 +86,12 @@ export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin =
 
 const gauss = (random) => (random() + random() + random() + random() - 2) * 0.87;
 
+// Tops, chunks and shanks come from bad timing, and higher handicaps get away with less of it.
+// A clean strike is nearly safe: about 1 in 60 for a 21 handicap from the fairway.
+const TRICKY = { rough: 1.6, bunker: 2.2 };
+export const mishitChance = (miss, handicap, lie) => Math.min(0.8, (smooth(0.35, 1, Math.abs(miss)) * (0.18 + handicap * 0.012) + handicap * 0.0008) * (TRICKY[lie] || 1));
+const mishitKind = (r, lie) => (r < (lie === "bunker" ? 0.2 : 0.45) ? "top" : r < 0.8 ? "chunk" : "shank");
+
 // power 0..1 from the meter; miss is -1..1, where 0 is a perfect strike (right is positive).
 export function swing({ from, lie, club, aim, power, miss, skills, wind, random = Math.random }) {
   const L = LIE[lie] || LIE.rough;
@@ -93,12 +99,13 @@ export function swing({ from, lie, club, aim, power, miss, skills, wind, random 
     const v = PUTT_TOP * Math.sqrt(power) * (1 + gauss(random) * skills.touch * 1.5), a = aim + (gauss(random) * skills.putt) * Math.PI / 180;
     return run({ from, vx: Math.sin(a) * v, vy: Math.cos(a) * v, vz: 0, random });
   }
-  const loft = club.loft * Math.PI / 180, topped = Math.abs(miss) > 0.86 && random() < 0.5;
+  const kind = random() < mishitChance(miss, skills.handicap, lie) ? mishitKind(random(), lie) : null, loft = club.loft * Math.PI / 180;
+  const lost = kind === "top" ? 0.55 : kind === "chunk" ? 0.45 + random() * 0.2 : kind === "shank" ? 0.72 : 1, off = kind === "shank" ? 26 + random() * 18 : 0;
   const carry = carryOf(club, skills) * Math.max(0.05, power) * L.power * (1 - 0.1 * Math.abs(miss)) * (1 + gauss(random) * skills.touch * L.wild);
-  const speed = speedFor(carry, club.loft) * (topped ? 0.55 : 1), up = topped ? 0.04 : loft;
-  const a = aim + (miss * 4.5 + gauss(random) * skills.wild * L.wild) * Math.PI / 180, flat = speed * Math.cos(up);
+  const speed = speedFor(carry, club.loft) * lost, up = kind === "top" ? 0.04 : loft;
+  const a = aim + (off + miss * 4.5 + gauss(random) * skills.wild * L.wild) * Math.PI / 180, flat = speed * Math.cos(up);
   const shot = run({ from, vx: Math.sin(a) * flat, vy: Math.cos(a) * flat, vz: speed * Math.sin(up), wind, curve: miss * 9, spin: club.spin, random });
-  return { ...shot, topped };
+  return { ...shot, kind };
 }
 
 // Where a clean, full-aim shot lands, for the target marker. Ignores wind, as a player would have to judge it.

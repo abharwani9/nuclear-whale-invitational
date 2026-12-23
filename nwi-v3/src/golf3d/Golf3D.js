@@ -7,6 +7,8 @@ import { createScene } from "./scene";
 
 const PIN = HOLE.pin, dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const NAMES = { "-3": "Albatross!", "-2": "Eagle!", "-1": "Birdie!", 0: "Par", 1: "Bogey", 2: "Double bogey", 3: "Triple bogey" };
+// Cloudinary finds the face in a profile photo and crops to the whole head, hat included.
+const faceOf = (photo) => /\/image\/upload\//.test(photo || "") ? photo.replace("/image/upload/", "/image/upload/c_thumb,g_face,z_0.7,w_80,h_96/c_scale,w_240,f_jpg,q_auto/") : "";
 const pickWind = () => { const mph = 2 + Math.floor(Math.random() * 11), a = Math.random() * 6.28; return { mph, x: Math.sin(a) * mph * 0.49, y: Math.cos(a) * mph * 0.49 }; };
 const panel = { background: "rgba(7,10,16,0.72)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 12, color: "#fff" };
 const button = { minHeight: 48, borderRadius: 12, border: "1px solid rgba(255,255,255,0.3)", background: "rgba(7,10,16,0.72)", color: "#fff", fontFamily: "inherit", fontSize: 17, fontWeight: 800, cursor: "pointer", touchAction: "manipulation" };
@@ -32,7 +34,7 @@ function Game({ golfer, team, onAgain, onExit }) {
 
   useEffect(() => {
     let world;
-    try { world = createScene(canvas.current, { team: team.color, name: golfer.name.split(" ").pop().toUpperCase(), wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
+    try { world = createScene(canvas.current, { team: team.color, name: golfer.name.split(" ").pop().toUpperCase(), face: golfer.face, wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
     const skills = skillsFor(golfer.hcp);
     const s = g.current = { world, skills, stage: "tour", from: { x: 0, y: 0 }, lie: "tee", club: 0, aim: 0, strokes: 0, t: 0, tour: 0, power: 0, acc: 1, swing: 0 };
     const show = () => setUi({ stage: s.stage, strokes: s.strokes, club: s.club, lie: s.lie, to: dist(s.from, PIN), rise: height(PIN.x, PIN.y) - height(s.from.x, s.from.y), hint: s.hint, windTo: Math.atan2(wind.x, wind.y) - s.aim, result: s.result });
@@ -69,8 +71,8 @@ function Game({ golfer, team, onAgain, onExit }) {
       else {
         s.from = shot.final; s.lie = shot.surface; const left = dist(s.from, PIN);
         if (s.lie === "green" && left < 0.5) { s.strokes++; say("Tap-in"); return done(); }
-        const past = Math.abs(s.miss) > 0.55 && !s.putting ? (s.miss > 0 ? "Struck late, so it went right." : "Struck early, so it went left.") : "";
-        say(shot.topped ? "Topped it!" : `${LIE[s.lie].label}`, past || (s.lie === "green" ? `${Math.round(left * 3)} feet to the hole` : `${Math.round(dist(old, s.from))} yards. ${Math.round(left)} to go`));
+        const past = shot.kind ? (Math.abs(s.miss) < 0.35 ? "Just bad luck." : s.miss > 0 ? "Struck late." : "Struck early.") : Math.abs(s.miss) > 0.55 && !s.putting ? (s.miss > 0 ? "Struck late, so it went right." : "Struck early, so it went left.") : "";
+        say({ top: "Topped it!", chunk: "Chunked it!", shank: "SHANK!" }[shot.kind] || LIE[s.lie].label, past || (s.lie === "green" ? `${Math.round(left * 3)} feet to the hole` : `${Math.round(dist(old, s.from))} yards. ${Math.round(left)} to go`));
       }
       if (s.strokes >= HOLE.par + 6) { s.picked = true; return done(); }
       s.stage = "rest"; s.clock = 0; show();
@@ -83,7 +85,7 @@ function Game({ golfer, team, onAgain, onExit }) {
     const frame = (now) => {
       id = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; s.t += dt;
       if (s.stage === "tour") { s.tour += dt / 6.5; world.view("tour", { u: Math.min(1, s.tour), dt }, s.tour < 0.01); if (s.tour >= 1) address(true); }
-      if (s.stage === "power") { const speed = s.putting ? 0.42 : 0.78; s.power += (s.up ? speed : -speed) * dt; if (s.power >= 1) { s.power = 1; s.up = false; } if (s.power <= 0) { s.stage = "aim"; s.power = 0; show(); } s.swing = s.putting ? -0.12 - s.power * 0.45 : -s.power * 2.7; }
+      if (s.stage === "power") { const speed = s.putting ? 0.34 : 0.78; s.power += (s.up ? speed : -speed) * dt; if (s.power >= 1) { s.power = 1; s.up = false; } if (s.power <= 0) { s.stage = "aim"; s.power = 0; show(); } s.swing = s.putting ? -0.12 - s.power * 0.45 : -s.power * 2.7; }
       if (s.stage === "acc") { s.wait -= dt; if (s.wait <= 0) s.acc -= dt * 0.95; if (s.acc <= -0.24) strike(); }
       if (s.stage === "strike") { s.clock += dt; const down = s.putting ? 0.28 : 0.17, u = Math.min(1, s.clock / down); s.swing = s.back * (1 - u * u); if (u >= 1) { sound(s.putting ? "putt" : "hit"); try { navigator.vibrate?.(18); } catch (e) { /* not allowed */ } s.stage = "flight"; s.clock = 0; s.heading = s.aim; show(); } }
       if (s.stage === "flight") {
@@ -126,7 +128,7 @@ function Game({ golfer, team, onAgain, onExit }) {
       </div>
       {toast && ui.stage !== "done" && <div role="status" style={{ position: "absolute", left: 20, right: 20, top: "22%", textAlign: "center", pointerEvents: "none" }}><div style={{ ...panel, display: "inline-block", padding: "10px 20px" }}><div style={{ fontSize: 26, fontWeight: 900, color: "#ffd700" }}>{toast.title}</div>{toast.more && <div style={{ fontSize: 16 }}>{toast.more}</div>}</div></div>}
       {ui.stage === "tour" && <div style={{ position: "absolute", left: 16, right: 16, bottom: 24, textAlign: "center", pointerEvents: "none", textShadow: "0 2px 10px #000" }}><div style={{ fontSize: 34, fontWeight: 900 }}>{HOLE.course}, hole {HOLE.number}</div><div style={{ fontSize: 18 }}>{HOLE.yards} yards. Clear the pond, then the bunkers. Tap to start.</div></div>}
-      {ui.stage === "done" && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 20, background: "rgba(3,5,9,0.45)" }}><div style={{ ...panel, background: "#0d1524", padding: 24, width: "100%", maxWidth: 340, textAlign: "center", display: "grid", gap: 12 }}><div style={{ fontSize: 40, fontWeight: 900, color: ui.result.good ? "#4ade80" : "#ffd700" }}>{ui.result.title}</div><div style={{ fontSize: 19 }}>{golfer.name}: {ui.strokes} on a par {HOLE.par}</div><button style={{ ...fire, minHeight: 54, fontSize: 20 }} onClick={onAgain}>Play it again</button><button style={button} onClick={onExit}>Back to NWI</button></div></div>}
+      {ui.stage === "done" && <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", padding: 20, background: "rgba(3,5,9,0.45)" }}><div style={{ ...panel, background: "#0d1524", padding: 24, width: "100%", maxWidth: 340, textAlign: "center", display: "grid", gap: 12 }}>{golfer.face && <img src={golfer.face} alt="" crossOrigin="anonymous" style={{ width: 84, height: 100, borderRadius: "50%", objectFit: "cover", margin: "0 auto", border: `3px solid ${team.color}` }}/>}<div style={{ fontSize: 40, fontWeight: 900, color: ui.result.good ? "#4ade80" : "#ffd700" }}>{ui.result.title}</div><div style={{ fontSize: 19 }}>{golfer.name}: {ui.strokes} on a par {HOLE.par}</div><button style={{ ...fire, minHeight: 54, fontSize: 20 }} onClick={onAgain}>Play it again</button><button style={button} onClick={onExit}>Back to NWI</button></div></div>}
       {(aiming || swinging || ui.stage === "strike") && <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "26px 12px 12px", background: "linear-gradient(transparent,rgba(5,8,14,0.85) 45%)", display: "grid", gap: 8, pointerEvents: "none" }}>
         <div style={{ textAlign: "center", fontSize: 15, textShadow: "0 1px 4px #000" }}>{aiming ? (aimDeg && Math.abs(aimDeg) > 0.4 ? `Aimed ${Math.abs(aimDeg).toFixed(0) === "0" ? "slightly" : `${Math.abs(aimDeg).toFixed(0)}°`} ${aimDeg > 0 ? "right" : "left"}` : "Slide the picture to aim") : ui.stage === "power" ? (putting ? "Tap at the gold line" : "Tap for power") : ui.stage === "acc" ? "Tap when the marker reaches the white line" : ""}</div>
         <div style={{ position: "relative", height: 26, borderRadius: 13, background: "#0b1220", border: "1px solid rgba(255,255,255,0.35)", overflow: "hidden" }}>
@@ -156,7 +158,7 @@ export default function Golf3D({ golfers, me, T, onExit }) {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}><h1 style={{ flex: 1, fontSize: 28, fontWeight: 900 }}>Pick your golfer</h1><button style={{ ...button, padding: "0 16px" }} onClick={onExit}>Close</button></div>
           <p style={{ fontSize: 16, color: "rgba(255,255,255,0.7)", margin: "4px 0 14px" }}>A first look at 3D: one hole, nothing saved. Handicap sets distance and accuracy. Powerups come next.</p>
           <div style={{ display: "grid", gap: 8 }}>{[...golfers].sort((a, b) => (b.name === me) - (a.name === me) || a.name.localeCompare(b.name)).map(p => { const t = teamOf(p); return (
-            <button key={p.name} onClick={() => { sound(); setGolfer({ name: p.name, hcp: p.handicap, team: p.team }); }} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 60, padding: "8px 12px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", borderLeft: `4px solid ${t.color}`, color: "#fff", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
+            <button key={p.name} onClick={() => { sound(); setGolfer({ name: p.name, hcp: p.handicap, team: p.team, face: faceOf(p.photo) }); }} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 60, padding: "8px 12px", borderRadius: 12, background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.12)", borderLeft: `4px solid ${t.color}`, color: "#fff", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
               {p.photo ? <img src={p.photo} alt="" style={{ width: 42, height: 42, borderRadius: "50%", objectFit: "cover" }}/> : <span style={{ width: 42, height: 42, borderRadius: "50%", background: t.color, display: "grid", placeItems: "center", fontWeight: 900 }}>{p.name[0]}</span>}
               <span style={{ flex: 1, fontSize: 18, fontWeight: 800 }}>{p.name}</span><span style={{ fontSize: 15, color: "rgba(255,255,255,0.7)" }}>Handicap {p.handicap ?? "–"}</span></button>); })}</div>
         </div></div>)}

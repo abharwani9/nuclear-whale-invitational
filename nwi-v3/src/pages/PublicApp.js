@@ -1,8 +1,8 @@
 // src/pages/PublicApp.js
-import { useState, useEffect, useMemo, Component } from "react";
+import { useState, useRef, useEffect, useMemo, Component } from "react";
 import { preload, useCollection, useDocument } from "../firebase/hooks";
 import Loading from "../components/Loading";
-import { bellWasOn, rememberBell, signUpDevice } from "../lib/push";
+import { bellWasOn, rememberBell, saveSignUp, savedSignUp, signUpDevice } from "../lib/push";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
@@ -497,6 +497,7 @@ export default function PublicApp({ onGoAdmin }) {
   const [showReview, setShowReview] = useState(null);
   const [notifToken, setNotifToken]     = useState(null);
   const [tokenKey, setTokenKey]         = useState(null);
+  const bellTapped = useRef(false); // a tap always wins over the check that runs when the app opens
 
   useEffect(() => {
     // Still show the bell: tapping it explains how to get notifications on iPhone.
@@ -508,7 +509,13 @@ export default function PublicApp({ onGoAdmin }) {
 
     // Only phones that already said yes are set up here. Everyone else taps the bell.
     const allowed = typeof Notification !== "undefined" && Notification.permission === "granted";
-    if (!allowed) { setNotifEnabled(false); return; }
+    if (!allowed) {
+      setNotifEnabled(false);
+      // Notifications were blocked in the phone's settings, so take this device off the list.
+      const stale = savedSignUp();
+      if (stale) import("../firebase/hooks").then(({ firestore }) => firestore.delete("fcm_tokens", stale)).then(() => saveSignUp(null)).catch(() => {});
+      return;
+    }
 
     const init = async () => {
       try {
@@ -517,10 +524,15 @@ export default function PublicApp({ onGoAdmin }) {
         setNotifToken(token);
         const key = token.slice(-20);
         setTokenKey(key);
-        localStorage.setItem("nwi_token_key", key);
         const { firestore } = await import("../firebase/hooks");
+        // Phones are given a new sign-up now and then. Remove the one it replaces.
+        const before = savedSignUp();
+        if (before && before !== key) { try { await firestore.delete("fcm_tokens", before); } catch(e) {} }
+        if (bellTapped.current) return;
+        saveSignUp(key);
         // Check pref using stable device ID
         const pref = await firestore.getDoc("notif_prefs", deviceId);
+        if (bellTapped.current) return;
         if (pref?.enabled === false) {
           // User turned off — remove token, don't re-add
           try { await firestore.delete("fcm_tokens", key); } catch(e) {}
@@ -536,20 +548,28 @@ export default function PublicApp({ onGoAdmin }) {
       }
     };
     init();
-    if (onMessage) onMessage(messaging, payload => console.log("Foreground:", payload));
+    // With the app open, phones stay silent unless we show the notification ourselves.
+    return onMessage?.(messaging, async payload => {
+      const { nwi_title: title, nwi_body: body = "" } = payload.data || {};
+      if (!title) return;
+      setNotifNote(body ? `${title}: ${body}` : title);
+      try { (await navigator.serviceWorker.ready).showNotification(title, { body, icon: "/logo192v2.png", tag: "nwi", renotify: true }); } catch(e) { /* the note above still shows */ }
+    });
   }, []);
 
   const toggleNotifications = async () => {
     if (notifBusy) return;
     setNotifNote("");
     setNotifBusy(true);
+    bellTapped.current = true;
     const { firestore } = await import("../firebase/hooks");
     let deviceId = localStorage.getItem("nwi_device_id");
     if (!deviceId) { deviceId = Math.random().toString(36).slice(2); localStorage.setItem("nwi_device_id", deviceId); }
     try {
       if (notifEnabled) {
-        if (tokenKey) await firestore.delete("fcm_tokens", tokenKey);
         await firestore.set("notif_prefs", deviceId, { enabled: false });
+        for (const key of new Set([tokenKey, savedSignUp()].filter(Boolean))) await firestore.delete("fcm_tokens", key);
+        saveSignUp(null);
         setNotifEnabled(false);
         setNotifNote("Notifications are off.");
         return;
@@ -568,7 +588,9 @@ export default function PublicApp({ onGoAdmin }) {
       const key = token.slice(-20);
       setNotifToken(token);
       setTokenKey(key);
-      localStorage.setItem("nwi_token_key", key);
+      const before = savedSignUp();
+      if (before && before !== key) { try { await firestore.delete("fcm_tokens", before); } catch(e) {} }
+      saveSignUp(key);
       await firestore.set("fcm_tokens", key, { token, updatedAt: new Date().toISOString(), deviceId });
       await firestore.set("notif_prefs", deviceId, { enabled: true });
       setNotifEnabled(true);

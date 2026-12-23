@@ -357,7 +357,8 @@ function cartGirl(next){
   if(R()<.38){modal('\uD83D\uDE45','Cart girl skipped you','The cart girl has skipped you because Jimmy was hitting on her.',[['Ugh, Jimmy',()=>next()]]);return}
   const lines=['The beverage cart just rolled up.','Cindy is waving a tray of little bottles.','The cart girl is parked on the path. Free transfusions.'];
   const tx=lines[Math.floor(R()*lines.length)]+' '+G.pl.short+', you in?';
-  if(G.pl.id==='john'){modal('\uD83C\uDF79','Cart girl!',tx.replace(', you in?',', what will it be?'),[['Water \uD83D\uDCA7',()=>{toast('\uD83D\uDCA7 Water','Hydrated. John is somehow still furious.');next()}],['Non-alcoholic beer \uD83C\uDF7A',()=>{toast('\uD83C\uDF7A Non-alcoholic beer','Tastes like nothing. John approves, angrily.');next()}]]);return}
+  const dry=G.pl.id==='john'||/^greg\S* domico$/i.test(G.pl.name);
+  if(dry){const j=G.pl.id==='john';modal('\uD83C\uDF79','Cart girl!',tx.replace(', you in?',', what will it be?'),[['Water \uD83D\uDCA7',()=>{toast('\uD83D\uDCA7 Water',j?'Hydrated. John is somehow still furious.':'Hydrated and annoyingly responsible.');next()}],['Non-alcoholic beer \uD83C\uDF7A',()=>{toast('\uD83C\uDF7A Non-alcoholic beer',j?'Tastes like nothing. John approves, angrily.':'Tastes like nothing. '+G.pl.short+' approves.');next()}]]);return}
   if(G.pl.id==='chris'){modal('\uD83C\uDF79','Cart girl!',tx.replace(', you in?',', how many?'),[['Double transfusion \uD83E\uDE78\uD83E\uDE78',()=>{takeShot(2);next()}],['Quadruple transfusion \uD83E\uDE78\uD83E\uDE78\uD83E\uDE78\uD83E\uDE78',()=>{takeShot(4);next()}]]);return}
   const dn2=G.pl.dbl?'Double (x4)':'Double';
   modal('\uD83C\uDF79','Cart girl!',tx,[['Single transfusion \uD83E\uDE78',()=>{takeShot(1);next()}],[dn2+' transfusion \uD83E\uDE78\uD83E\uDE78',()=>{takeShot(2);next()}],['Pass',()=>{toast('No thanks','Wise, or a mistake.');next()},1]]);
@@ -382,7 +383,8 @@ function enterAim(){
   G.state='aim';if(G.pl.vibes){if(!G.vibe)G.vibe=R()<.5?'high':'bad';if(toastQ.length<1)toast(G.vibe==='high'?'\u2728 High vibes':'\uD83D\uDE35 Bad vibes','')}const t=aimTarget();G.aim=Math.atan2(t.x-G.ball.x,t.y-G.ball.y);G.club=suggestClub();
   M.pos=0;M.hint=null;buildClubs();updateHud();setControls();
 }
-function putRange(){return clamp(dist(G.ball,G.hole.pin)*3*2.2,12,60)}
+// The bar stretches to suit each putt, so the gold tick is never right at the start.
+function putRange(){return clamp(dist(G.ball,G.hole.pin)*3*1.7,3,60)}
 function curClub(){return CL.find(c=>c.k===G.club)}
 function buildClubs(){
   const puttable=(G.lie==='green'||G.lie==='fringe')&&surfaceAt(G.hole,G.ball)!=='bunker'&&surfaceAt(G.hole,G.ball)!=='water';if(G.club==='PT'&&!puttable)G.club=suggestClub();
@@ -430,7 +432,7 @@ $('#pickup').onclick=()=>{if(G.state!=='aim')return;G.strokes=G.pl.pick?Math.max
 $('#btnMenu').onclick=()=>{if(!G)return;const paused=G.state;modal('\u26F3','Menu','Hole '+(G.hole.i+1)+' \u00b7 '+G.pl.name,[['Resume',()=>{}],['Scorecard',()=>{renderCard(false);show('#sCard')},1],[muted?'Sound on':'Sound off',()=>{muted=!muted;try{localStorage.setItem('nwi_golf_mute',muted?'1':'0')}catch(e){}},1],['Leave round',()=>{G=null;$('#hud').classList.add('hidden');titleState();show('#sTitle')},1]])};
 
 function startMeter(){
-  G.state='power';const dr=1+G.drinks*.07;M.pos=0;M.P=0;if(G.club==='PT')G.putMax=putRange();const pr=G.club==='PT'?.28+.27*(G.putMax-12)/48:.85;M.spd=pr*(1+(dr-1)*(R()-.3));M.spd2=.6*dr*(G.fx.left>0&&G.club!=='PT'?clamp(G.fx.noise,.7,1.5):1);setControls();
+  G.state='power';const dr=1+G.drinks*.07;M.pos=0;M.P=0;if(G.club==='PT')G.putMax=putRange();const pr=G.club==='PT'?.3+.2*G.putMax/60:.85;M.spd=pr*(1+(dr-1)*(R()-.3));M.spd2=.6*dr*(G.fx.left>0&&G.club!=='PT'?clamp(G.fx.noise,.7,1.5):1);setControls();
 }
 function lockPower(){
   M.P=M.pos;if(G.club==='PT'){strike();return}
@@ -460,8 +462,9 @@ function computeShot(club,P,e){
   if(pl.sweaty&&R()<.07){ang+=rad((R()<.5?-1:1)*(10+R()*8));notes.push(['Sweaty grip!','Lil Sweaty loses the club for a second.'])}
   if(pl.injury&&!G.hurt&&R()<.03){G.hurt=true;G.pm*=.9;G.ev.injury++;notes.push(['Tweaked something','Injury prone, as advertised. -10% power from here on.'])}
   let d=st.drv*club.f*P*lie.p*G.pm*G.pwrMul*dn()*getVibe().p*(1+gauss()*st.pwr);
-  const m=lie.mis||1,rr=R();let kind=null;
-  if(rr<st.top*m)kind='top';else if(rr<(st.top+st.fat)*m)kind='fat';else if(rr<(st.top+st.fat+st.shank)*m)kind='shank';
+  // Mishits come from bad timing, and higher handicaps get away with less. A clean strike is nearly safe.
+  const off=clamp((Math.abs(e)-.1)/.2,0,1),bad=pl.perfect?0:Math.min(.8,(off*off*(3-2*off)*(.18+pl.hcp*.012)+pl.hcp*.0008+(pl.topper||0)*.5)*(lie.mis||1));
+  let kind=null;if(R()<bad){const k=R();kind=k<(pl.topper?.65:.45)?'top':k<.8?'fat':'shank'}
   if(!kind&&Math.abs(e)<.012&&P>.93){d*=1.03;notes.push(['Flushed it!',''])}
   if(kind==='fat'){d*=.5+R()*.25;notes.push(['Chunked it','Hit it fat.'])}
   if(kind==='shank'){ang+=(R()<.5?-1:1)*rad(30+R()*30);d*=.55;notes.push(['SHANK!','Straight off the hosel.'])}
