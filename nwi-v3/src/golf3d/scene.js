@@ -85,7 +85,7 @@ function leafyShape() {
   return mergeGeometries(parts);
 }
 function forest() {
-  const group = new Group(), o = new Object3D(), c = new Color(), stand = []; let hidden = [];
+  const group = new Group(), o = new Object3D(), c = new Color(), stand = [], ghosts = []; let hidden = [];
   [[true, pineShape()], [false, leafyShape()]].forEach(([pine, geo]) => {
     const list = TREES.filter(t => t.pine === pine); if (!list.length) return; const mesh = new InstancedMesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), list.length);
     list.forEach((t, i) => {
@@ -93,13 +93,16 @@ function forest() {
       mesh.setColorAt(i, pine ? c.setHSL(0.33, 0.1 * t.tint, 0.72 + t.tint * 0.28) : t.bush ? (THEME.links ? c.setHSL(0.15, 0.7, 0.6 + t.tint * 0.25) : c.setHSL(t.tint < 0.3 ? 0.93 : t.tint < 0.65 ? 0.9 : 0.97, 0.95, 0.72 + t.tint * 0.25).multiplyScalar(2.6)) : c.setHSL(0.13 + t.tint * 0.14, 0.45, 0.68 + t.tint * 0.2));
     });
     mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+    const ghost = new InstancedMesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, transparent: true, opacity: 0.2, depthWrite: false }), list.length);
+    ghost.count = 0; ghost.frustumCulled = false; ghost.setColorAt(0, c.set("#fff")); mesh.ghost = ghost; ghosts.push(ghost); group.add(ghost);
   });
-  // Takes away any tree between the camera and the golfer, so a ball in the woods can still be seen.
+  // Any tree between the camera and the golfer turns see-through: the ball stays in view, and so does what it could hit.
   const none = new Matrix4().makeScale(0, 0, 0);
   const open = (from, aim) => {
     const sin = Math.sin(aim), cos = Math.cos(aim), next = stand.filter(({ t }) => { const dx = t.x - from.x, dy = t.y - from.y, along = clamp(dx * sin + dy * cos, -8, 3); return Math.hypot(dx - along * sin, dy - along * cos) < t.wide + 1.3; });
     if (next.length === hidden.length && next.every((s, i) => s === hidden[i])) return;
     hidden.forEach(s => s.mesh.setMatrixAt(s.i, s.matrix)); next.forEach(s => s.mesh.setMatrixAt(s.i, none)); [...hidden, ...next].forEach(s => { s.mesh.instanceMatrix.needsUpdate = true; }); hidden = next;
+    ghosts.forEach(g => { g.count = 0; }); next.forEach(s => { const g = s.mesh.ghost; s.mesh.getColorAt(s.i, c); g.setMatrixAt(g.count, s.matrix); g.setColorAt(g.count++, c); }); ghosts.forEach(g => { g.instanceMatrix.needsUpdate = true; g.instanceColor.needsUpdate = true; });
   };
   return { group, open };
 }
