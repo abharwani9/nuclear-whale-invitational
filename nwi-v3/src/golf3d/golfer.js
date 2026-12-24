@@ -188,19 +188,46 @@ export function golfer({ color, name, look, badge }) {
   const head = new Group(); head.position.set(0.03, 0.7, 0); chest.add(head);
   modelHead({ add, head, m, skin, look, shirtColor });
 
-  // The hinge swings; its down direction points at the hands and ball. Sleeves end above the elbow.
-  const limbs = [], spin = new Quaternion(), axis = new Vector3(1, 0, 0), spread = (a) => limbs.forEach(l => l.limb.quaternion.copy(l.rest).premultiply(spin.setFromAxisAngle(axis, -l.s * a))); // moves the hands apart
-  hinge.position.set(0.14, 1.42, 0); hinge.rotation.z = 0.52; hinge.add(arms);
+  // The hinge carries the club; its down direction points at the hands and ball. The arms are fixed at the shoulders and bend at the elbow to reach the grip.
+  hinge.position.set(0.14, 1.42, 0); hinge.rotation.z = 0.52; hinge.add(arms); chest.updateMatrix(); hinge.updateMatrix();
+  const DOWN = new Vector3(0, -1, 0), limbs = [], sleeves = new Group(); body.add(sleeves);
   [-1, 1].forEach(s => {
-    const from = new Vector3(-0.075, 0.015, s * 0.186 * sh), to = new Vector3(0, -0.6, s * 0.022), len = from.distanceTo(to), limb = new Group(), b = big, f = 1 + (big - 1) * 0.6; limb.position.copy(from); limb.quaternion.setFromUnitVectors(new Vector3(0, -1, 0), to.clone().sub(from).normalize()); arms.add(limb); limbs.push({ limb, s, rest: limb.quaternion.clone() });
-    if (look.sleeveless) add(limb, loft([[0.052, -0.008, 0, 0.03 * b, 0.03 * b], [0.03, 0, 0, 0.058 * b, 0.054 * b], [-0.03, 0, 0, 0.07 * b, 0.063 * b], [-0.13 * len, 0, 0, 0.058 * b, 0.053 * b], [-0.25 * len, 0.004, 0, 0.061 * b, 0.05 * b], [-0.38 * len, 0, 0, 0.046 * f, 0.044 * f]], 20), skin, 0, 0, 0);
-    else { add(limb, loft([[0.056, -0.008, 0, 0.034 * b, 0.032 * b, 2.2], [0.034, 0, 0, 0.064 * b, 0.057 * b, 2.3], [-0.03, 0, 0, 0.073 * b, 0.064 * b, 2.4], [-0.16 * len, 0, 0, 0.068 * b, 0.061 * b, 2.4], [-0.36 * len, 0, 0, 0.067 * b, 0.062 * b, 2.3]], 22), shirt, 0, 0, 0); add(limb, loft([[-0.345 * len, 0, 0, 0.069 * b, 0.064 * b, 2.3], [-0.375 * len, 0, 0, 0.069 * b, 0.064 * b, 2.3]], 22), trim, 0, 0, 0); }
-    if (logo && !look.sleeveless) flat(logo, 0.085, 0.085, limb, 0, -0.15 * len, s * (0.0645 * b + 0.003), s > 0 ? 0 : Math.PI);
-    add(limb, loft([[-0.3 * len, 0, 0, 0.047 * f, 0.044 * f], [-0.45 * len, 0, 0, 0.041 * f, 0.04 * f], [-0.51 * len, 0.004, 0, 0.041 * f, 0.039 * f], [-0.6 * len, 0.004, 0, 0.045 * f, 0.04 * f], [-0.76 * len, 0, 0, 0.034 * f, 0.031 * f], [-0.93 * len, 0, 0, 0.024, 0.027], [-0.97 * len, 0, 0, 0.024, 0.028]], 18), skin, 0, 0, 0);
-    if (look.watch && s > 0) { add(limb, loft([[-0.855 * len, 0, 0, 0.0315, 0.0325], [-0.89 * len, 0, 0, 0.031, 0.032]], 18), dark, 0, 0, 0); add(limb, new CylinderGeometry(0.018, 0.018, 0.01, 18).rotateX(Math.PI / 2), gold, 0, -0.872 * len, 0.034); }
+    const from = new Vector3(-0.075, 0.015, s * 0.186 * sh), line = new Vector3(0, -0.6, s * 0.022).sub(from), len = line.length(), upper = new Group(), fore = new Group(), hand = new Group(), b = big, f = 1 + (big - 1) * 0.6;
+    const L1 = 0.515 * len, L2 = 0.465 * len, joint = from.clone().applyMatrix4(hinge.matrix).applyMatrix4(chest.matrix.clone().invert()); // where the shoulder sits on the chest
+    line.multiplyScalar(0.95); const rest = line.clone().normalize().applyQuaternion(hinge.quaternion).applyQuaternion(chest.quaternion.clone().invert());
+    sleeves.add(upper, fore, hand); limbs.push({ s, upper, fore, hand, joint, line, rest, restQ: new Quaternion().setFromUnitVectors(DOWN, rest), L1, L2 });
+    add(upper, new SphereGeometry(1, 18, 14).scale(0.062 * b, 0.062 * b, 0.056 * b), look.sleeveless ? skin : shirt, 0, 0, 0);
+    if (look.sleeveless) add(upper, loft([[0.052, -0.008, 0, 0.03 * b, 0.03 * b], [0.03, 0, 0, 0.058 * b, 0.054 * b], [-0.03, 0, 0, 0.07 * b, 0.063 * b], [-0.13 * len, 0, 0, 0.058 * b, 0.053 * b], [-0.25 * len, 0.004, 0, 0.061 * b, 0.05 * b], [-0.38 * len, 0, 0, 0.046 * f, 0.044 * f]], 20), skin, 0, 0, 0);
+    else { add(upper, loft([[0.056, -0.008, 0, 0.034 * b, 0.032 * b, 2.2], [0.034, 0, 0, 0.064 * b, 0.057 * b, 2.3], [-0.03, 0, 0, 0.073 * b, 0.064 * b, 2.4], [-0.16 * len, 0, 0, 0.068 * b, 0.061 * b, 2.4], [-0.36 * len, 0, 0, 0.067 * b, 0.062 * b, 2.3]], 22), shirt, 0, 0, 0); add(upper, loft([[-0.345 * len, 0, 0, 0.069 * b, 0.064 * b, 2.3], [-0.375 * len, 0, 0, 0.069 * b, 0.064 * b, 2.3]], 22), trim, 0, 0, 0); }
+    if (logo && !look.sleeveless) flat(logo, 0.085, 0.085, upper, 0, -0.15 * len, s * (0.0645 * b + 0.003), s > 0 ? 0 : Math.PI);
+    add(upper, loft([[-0.3 * len, 0, 0, 0.047 * f, 0.044 * f], [-0.45 * len, 0, 0, 0.041 * f, 0.04 * f], [-L1, 0, 0, 0.04 * f, 0.039 * f]], 18), skin, 0, 0, 0);
+    add(fore, new SphereGeometry(0.0405 * f, 16, 12), skin, 0, 0, 0); // the elbow
+    add(fore, loft([[0, 0, 0, 0.04 * f, 0.039 * f], [-0.1 * len, 0.004, 0, 0.044 * f, 0.04 * f], [-0.26 * len, 0, 0, 0.034 * f, 0.031 * f], [-0.43 * len, 0, 0, 0.024, 0.027], [-L2, 0, 0, 0.024, 0.027]], 18), skin, 0, 0, 0);
+    if (look.watch && s > 0) { add(fore, loft([[-0.355 * len, 0, 0, 0.0315, 0.0325], [-0.39 * len, 0, 0, 0.031, 0.032]], 18), dark, 0, 0, 0); add(fore, new CylinderGeometry(0.018, 0.018, 0.01, 18).rotateX(Math.PI / 2), gold, 0, -0.372 * len, 0.034); }
     // Hands wrap the grip, one below the other. The lead hand wears the glove.
-    const hand = add(limb, loft([[-0.95 * len, 0, 0, 0.025, 0.029, 2.3], [-1.0 * len, 0.006, 0, 0.035, 0.041, 2.6], [-1.06 * len, 0.008, 0, 0.034, 0.039, 2.6], [-1.11 * len, 0.006, 0, 0.022, 0.028, 2.3]], 16), s < 0 ? white : skin, 0, s < 0 ? 0.01 : -0.035, 0); hand.rotation.y = 0.2;
+    const palm = s < 0 ? white : skin; add(hand, new SphereGeometry(0.0265, 14, 10), palm, 0, 0, 0); add(hand, loft([[0, 0, 0, 0.025, 0.028, 2.3], [-0.032, 0.006, 0, 0.034, 0.04, 2.6], [-0.07, 0.008, 0, 0.034, 0.039, 2.6], [-0.1, 0.006, 0, 0.022, 0.028, 2.3]], 16), palm, 0, 0, 0).rotation.y = 0.2;
   });
+  // Bends both arms to where the hands are. apart: how far the hands spread when not holding a club. stride: arms swinging in a walk.
+  const v = () => new Vector3(), S = v(), E = v(), D = v(), P = v(), K = v(), W = v(), clubQ = new Quaternion(), hold = new Quaternion(), turned = new Quaternion(), step = new Quaternion(), X = new Vector3(1, 0, 0), Z = new Vector3(0, 0, 1);
+  const bend = (apart = 0, stride = 0) => {
+    [chest, hinge, arms, wrist].forEach(o => o.updateMatrix()); const gripping = wrist.visible; hold.copy(hinge.quaternion).multiply(arms.quaternion); clubQ.copy(hold).multiply(wrist.quaternion);
+    if (gripping) { // the hands can only go as far as both arms reach
+      W.copy(wrist.position).applyQuaternion(hold).add(hinge.position);
+      for (let n = 0; n < 6; n++) limbs.forEach(l => { S.copy(l.joint).applyMatrix4(chest.matrix); D.copy(W).sub(S); const most = (l.L1 + l.L2) * 0.99 + 0.02; if (D.length() > most) W.copy(S).addScaledVector(D.normalize(), most); });
+      wrist.position.copy(W).sub(hinge.position).applyQuaternion(turned.copy(hold).invert());
+    }
+    limbs.forEach(l => {
+      S.copy(l.joint).applyMatrix4(chest.matrix);
+      if (gripping) { l.hand.quaternion.copy(hold).slerp(clubQ, 0.65); E.copy(W).addScaledVector(P.copy(DOWN).applyQuaternion(clubQ), l.s < 0 ? -0.008 : 0.036).addScaledVector(D.copy(DOWN).applyQuaternion(l.hand.quaternion), -0.048); }
+      else { step.setFromAxisAngle(Z, l.s * stride); turned.setFromAxisAngle(X, -l.s * apart); E.copy(l.line).applyQuaternion(turned).applyQuaternion(hold).applyQuaternion(step).add(S); }
+      D.copy(E).sub(S); const far = clamp(D.length(), 0.12, (l.L1 + l.L2) * 0.999); D.normalize(); E.copy(S).addScaledVector(D, far);
+      // Elbows rest back and out, and hang down in front once the hands are high.
+      const high = smooth(-0.3, 0.15, E.y - S.y); P.set(mix(-0.6, 0.55, high), mix(-0.35, -1, high), l.s * mix(0.5, 0.3, high)).applyQuaternion(chest.quaternion); P.addScaledVector(D, -P.dot(D)).normalize();
+      const along = (l.L1 ** 2 - l.L2 ** 2 + far ** 2) / (2 * far); K.copy(S).addScaledVector(D, along).addScaledVector(P, Math.sqrt(Math.max(0, l.L1 ** 2 - along ** 2)));
+      D.copy(K).sub(S).normalize(); P.copy(D).applyQuaternion(turned.copy(chest.quaternion).invert()); l.upper.position.copy(S); l.upper.quaternion.copy(chest.quaternion).multiply(turned.setFromUnitVectors(l.rest, P)).multiply(l.restQ);
+      P.copy(E).sub(K).normalize(); l.fore.position.copy(K); l.fore.quaternion.setFromUnitVectors(D, P).multiply(l.upper.quaternion); l.hand.position.copy(E); if (!gripping) l.hand.quaternion.copy(l.fore.quaternion);
+    });
+  };
   wrist.position.y = -0.62; arms.add(wrist);
   const shaft = add(wrist, new CylinderGeometry(0.009, 0.007, 1, 6).translate(0, -0.5, 0), steel, 0, 0, 0), grip = add(wrist, new CylinderGeometry(0.016, 0.013, 0.26, 8), dark, 0, -0.05, 0);
   const wood = add(wrist, new SphereGeometry(0.065, 14, 10), dark, 0.03, 0, 0), iron = add(wrist, new CylinderGeometry(0.045, 0.045, 0.018, 12).rotateX(Math.PI / 2), steel, 0.03, 0, 0);
@@ -225,25 +252,26 @@ export function golfer({ color, name, look, badge }) {
   const man = {
     group: g, toBall, size, hand: look.lefty ? -1 : 1, // hand: -1 stands on the other side of the ball
     greet(on) { head.rotation.z = on ? 0.42 : 0; },
-    club(id) { held = id; const isWood = id === "DR" || id === "3W"; wrist.visible = !!id; grip.visible = true; wood.visible = isWood; iron.visible = !isWood; },
+    club(id) { held = id; const isWood = id === "DR" || id === "3W"; wrist.visible = !!id; grip.visible = true; wood.visible = isWood; iron.visible = !isWood; bend(); },
     // turn: radians of the arms around the shoulders. Negative is the backswing, positive the follow-through.
     pose(turn, putt) {
-      arms.rotation.x = turn; wrist.rotation.x = putt ? 0 : clamp(turn < 0 ? turn * 0.5 : turn * 0.36, -1.45, 0.95);
-      chest.rotation.y = putt ? 0 : clamp(turn * -0.42, -0.95, 1.25) * -1; body.rotation.y = putt ? 0 : clamp(turn, -0.4, 2.2) * 0.22; head.rotation.y = -chest.rotation.y * (turn > 1.2 ? 0.2 : 0.95);
+      arms.rotation.x = turn; wrist.position.set(0, -0.62 + (putt ? 0 : 0.09 * smooth(1.2, 2.7, Math.abs(turn))), 0); wrist.rotation.x = putt ? 0 : clamp(turn < 0 ? turn * 0.5 : turn * 0.36, -1.45, 0.95);
+      chest.rotation.y = putt ? 0 : clamp(turn * -0.42, -0.95, 1.25) * -1; body.rotation.y = putt ? 0 : clamp(turn, -0.4, 2.2) * 0.22; head.rotation.y = -chest.rotation.y * (turn > 1.2 ? 0.2 : 0.95); bend();
     },
     // Acting between shots. Call with no kind to stand ready again.
     act(kind, t = 0) {
-      spread({ rage: 0.5, walk: 0.42, limp: 0.42, kick: 0.6, nap: 0.7, drive: 0.12 }[kind] || 0);
+      let stride = 0; const apart = { walk: 0.42, limp: 0.42, kick: 0.6, nap: 0.7, drive: 0.12 }[kind] || 0;
       // Start from standing ready, so nothing is left over from the swing or the last scene.
-      arms.rotation.x = wrist.rotation.x = 0; hinge.rotation.z = 0.52; chest.rotation.set(0, 0, -0.36); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); head.rotation.set(0, 0, 0); legs.forEach(l => l.rotation.set(0, 0, 0)); wrist.visible = !!held; arms.visible = kind !== "hug";
-      if (kind === "hug" && !wrap) wrapArms(); if (wrap) wrap.visible = kind === "hug"; if (!kind) return;
+      arms.rotation.x = wrist.rotation.x = 0; wrist.position.set(0, -0.62, 0); hinge.rotation.z = 0.52; chest.rotation.set(0, 0, -0.36); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); head.rotation.set(0, 0, 0); legs.forEach(l => l.rotation.set(0, 0, 0)); wrist.visible = !!held; arms.visible = sleeves.visible = kind !== "hug";
+      if (kind === "hug" && !wrap) wrapArms(); if (wrap) wrap.visible = kind === "hug"; if (!kind) { bend(); return; }
       if (kind === "hug") { chest.rotation.z = -0.06; head.rotation.set(0.16 + Math.sin(t * 2.4) * 0.05, -1.05, 0); body.rotation.x = Math.sin(t * 2.4) * 0.025; } // cheek on the trunk, swaying a little
       if (kind === "rage") { const beat = Math.abs(Math.sin(t * 7)); hinge.rotation.z = 0.5 + beat * 1.5; chest.rotation.z = -0.5 + beat * 0.4; head.rotation.set(Math.sin(t * 34) * 0.12, Math.sin(t * 27) * 0.25, 0.3); body.position.y = Math.max(0, Math.sin(t * 14)) * 0.06; }
-      if (kind === "walk" || kind === "limp") { const k = t * (kind === "limp" ? 5 : 7), bad = kind === "limp" ? 1 : 0; wrist.visible = false; hinge.rotation.z = 0.15; chest.rotation.z = -0.1; legs[0].rotation.z = Math.sin(k) * 0.45; legs[1].rotation.z = -Math.sin(k) * (bad ? 0.12 : 0.45); body.position.y = -Math.abs(Math.sin(k)) * (bad ? 0.07 : 0.02); body.rotation.x = bad ? Math.max(0, Math.sin(k)) * 0.26 : 0; }
+      if (kind === "walk" || kind === "limp") { const k = t * (kind === "limp" ? 5 : 7), bad = kind === "limp" ? 1 : 0; wrist.visible = false; hinge.rotation.z = 0.15; chest.rotation.z = -0.1; legs[0].rotation.z = Math.sin(k) * 0.45; legs[1].rotation.z = -Math.sin(k) * (bad ? 0.12 : 0.45); stride = Math.sin(k) * (bad ? 0.2 : 0.4); body.position.y = -Math.abs(Math.sin(k)) * (bad ? 0.07 : 0.02); body.rotation.x = bad ? Math.max(0, Math.sin(k)) * 0.26 : 0; }
       if (kind === "bang") { wrist.visible = false; hinge.rotation.z = 2.35 + Math.exp(-((t * 9) % 6)) * 0.25; chest.rotation.z = 0.02; head.rotation.z = 0.35; }
       if (kind === "kick") { wrist.visible = false; hinge.rotation.z = 0.3; chest.rotation.z = -0.15; legs[1].rotation.z = Math.sin(clamp(t * 4, 0, 4.7)) * -0.7 * (t < 0.4 ? 1 : -1); }
       if (kind === "nap") { wrist.visible = false; hinge.rotation.z = 0.25; chest.rotation.z = Math.sin(t * 2) * 0.03; head.rotation.set(0.25, 0, 0); g.rotation.z = Math.PI / 2; }
       if (kind === "drive") { wrist.visible = false; hinge.rotation.z = 1.02; chest.rotation.z = -0.02; head.rotation.set(0, Math.sin(t * 1.3) * 0.5, 0.05); }
+      bend(apart, stride);
     },
   };
   return man;
