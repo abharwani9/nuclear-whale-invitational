@@ -44,7 +44,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
 
   useEffect(() => {
     let world; const look = lookOf(golfer.name, golfer.look), el = canvas.current, PIN = HOLE.pin, has = (t) => perks.traits.includes(t), first = golfer.name.split(" ")[0];
-    try { world = createScene(el, { team: team.color, badge: team, name: golfer.name.split(" ").pop().toUpperCase(), look, wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
+    try { world = createScene(el, { team: team.shirt, badge: team, name: golfer.name.split(" ").pop().toUpperCase(), look, wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
     const skills = skillsFor(golfer.hcp), cur = r.cur;
     const s = g.current = { world, skills, r, stage: "tour", from: { x: cur.x, y: cur.y }, lie: cur.lie, club: 0, aim: 0, strokes: cur.n, t: 0, tour: 0, power: 0, acc: 1, swing: 0, queue: [], armed: false, fast: 1 };
     const keep = () => { Object.assign(cur, { x: s.from.x, y: s.from.y, lie: s.lie, n: s.strokes }); calls.current.onSave(); };
@@ -216,7 +216,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     <div ref={box} style={{ position: "relative", flex: 1, overflow: "hidden", userSelect: "none", WebkitUserSelect: "none" }}>
       <canvas ref={canvas} aria-label="3D golf hole" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", display: "block" }}/>
       <div style={{ position: "absolute", left: 10, right: 10, top: 10, display: "flex", gap: 8, pointerEvents: "none" }}>
-        <div style={{ ...panel, padding: "6px 12px", lineHeight: 1.15, minWidth: 0, borderLeft: `4px solid ${team.color}` }}><div style={{ fontSize: 18, fontWeight: 900, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{golfer.name}</div><div style={{ fontSize: 15 }}><b style={{ color: "#ffd700" }}>{total}</b> · {ui.stage === "done" ? `${ui.strokes} ${ui.strokes === 1 ? "shot" : "shots"}` : `Shot ${ui.strokes + 1}`}</div></div>
+        <div style={{ ...panel, padding: "6px 12px", lineHeight: 1.15, minWidth: 0, borderLeft: `4px solid ${team.shirt}` }}><div style={{ fontSize: 18, fontWeight: 900, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{golfer.name}</div><div style={{ fontSize: 15 }}><b style={{ color: "#ffd700" }}>{total}</b> · {ui.stage === "done" ? `${ui.strokes} ${ui.strokes === 1 ? "shot" : "shots"}` : `Shot ${ui.strokes + 1}`}</div></div>
         <div style={{ ...panel, padding: "6px 10px", lineHeight: 1.15, flex: 1, whiteSpace: "nowrap" }}><div style={{ fontSize: 18, fontWeight: 900 }}>{away}{Math.abs(rise) > 1 && <span style={{ fontSize: 14, fontWeight: 600, opacity: 0.85 }} aria-label={`${Math.abs(rise)} feet ${rise > 0 ? "uphill" : "downhill"}`}> {rise > 0 ? "↑" : "↓"}{Math.abs(rise)} ft</span>}</div><div style={{ fontSize: 14, opacity: 0.8 }}>Hole {HOLE.number}, par {HOLE.par}</div></div>
         <div style={{ ...panel, padding: "6px 10px", textAlign: "center", lineHeight: 1.15 }}><div aria-hidden="true" style={{ fontSize: 19, fontWeight: 900, transform: `rotate(${ui.windTo || 0}rad)` }}>↑</div><div style={{ fontSize: 14, whiteSpace: "nowrap" }}>{wind.mph} mph</div></div>
         <button aria-label="Leave and save the round" onClick={onExit} style={{ ...button, width: 48, pointerEvents: "auto" }}>✕</button>
@@ -267,7 +267,7 @@ function Final({ r, golfer, team, onDone }) {
   const card = cardOf(r.place, r.holes), gross = sum(r.strokes), par = sum(card.map(c => c.par)), net = gross - sum(card.map(c => shotsBack(Math.min(36, golfer.hcp), c.index)));
   return (
     <div style={{ flex: 1, overflowY: "auto", display: "grid", placeItems: "center", padding: 14 }}><div style={{ width: "100%", maxWidth: 400, textAlign: "center", display: "grid", gap: 14 }}>
-      {golfer.face && <img src={golfer.face} alt="" crossOrigin="anonymous" style={{ width: 84, height: 100, borderRadius: "50%", objectFit: "cover", margin: "0 auto", border: `3px solid ${team.color}` }}/>}
+      {golfer.face && <img src={golfer.face} alt="" crossOrigin="anonymous" style={{ width: 84, height: 100, borderRadius: "50%", objectFit: "cover", margin: "0 auto", border: `3px solid ${team.shirt}` }}/>}
       <div><div style={{ fontSize: 30, fontWeight: 900 }}>{golfer.name}</div><div style={{ fontSize: 17, opacity: 0.8 }}>{HOLE.course}</div></div>
       <div style={{ fontSize: 52, fontWeight: 900, lineHeight: 1, color: "#ffd700" }}>{toPar(gross - par)}</div>
       <div style={{ fontSize: 18 }}>{gross} gross, {net} net ({toPar(net - par)})</div>

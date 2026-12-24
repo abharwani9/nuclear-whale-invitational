@@ -1,28 +1,42 @@
 // src/components/Panel.js
-// A card that stays closed until you need it. `open` forces it open, for example while editing.
-// It then scrolls to itself; pass scroll={false} if the page does its own scrolling.
+// The one way anything opens and closes in the app: tap anywhere on the row, arrow on the right, a short note under the title.
+// `id` remembers on this device whether it was left open. `open` forces it open, for example while editing; it then scrolls
+// to itself, unless scroll={false}. `tone` colors the box, and `folded` is what shows while it is closed.
 import { useEffect, useRef, useState } from "react";
+import { tint } from "../lib/teams";
 
-export default function Panel({ title, note, open = false, startOpen = false, scroll = true, children }) {
-  const [shown, setShown] = useState(startOpen || open);
+const KEY = "nwi_open";
+const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+const remember = (id, open) => { try { localStorage.setItem(KEY, JSON.stringify({ ...saved(), [id]: open })); } catch (e) { /* storage is blocked */ } };
+
+export function FoldRow({ open, onToggle, title, note, icon, size = 17, style }) {
+  return (
+    <button type="button" aria-expanded={open} onClick={onToggle}
+      style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 52, padding: "9px 14px", background: "none", border: "none", color: "var(--text)", fontFamily: "inherit", textAlign: "left", cursor: "pointer", ...style }}>
+      {icon}
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: size, fontWeight: 800, lineHeight: 1.2 }}>{title}</span>
+        {note && <span style={{ display: "block", fontSize: 15, color: "var(--soft)", marginTop: 1, lineHeight: 1.3 }}>{note}</span>}
+      </span>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, color: "var(--dim)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><path d="M4 6.5l5 5 5-5"/></svg>
+    </button>
+  );
+}
+
+export default function Panel({ id, title, note, icon, tone, folded, open = false, startOpen = false, scroll = true, flush = false, children }) {
+  const [shown, setShown] = useState(() => open || (id && id in saved() ? saved()[id] : startOpen));
   const box = useRef(null);
   useEffect(() => {
     if (!open) return;
     setShown(true);
     if (scroll) box.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
   }, [open, scroll]);
+  const toggle = () => { if (id) remember(id, !shown); setShown(!shown); };
 
   return (
-    <div ref={box} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.09)", borderRadius: 12, marginBottom: 10, scrollMarginTop: 12 }}>
-      <button type="button" aria-expanded={shown} onClick={() => setShown(v => !v)}
-        style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", minHeight: 54, padding: "10px 16px", background: "none", border: "none", color: "#e8edf3", fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
-        <span style={{ flex: 1 }}>
-          <span style={{ display: "block", fontSize: 16, fontWeight: 700 }}>{title}</span>
-          {note && <span style={{ display: "block", fontSize: 13, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>{note}</span>}
-        </span>
-        <span aria-hidden="true" style={{ fontSize: 13, color: "rgba(255,255,255,0.6)", transform: shown ? "rotate(180deg)" : "none" }}>▼</span>
-      </button>
-      {shown && <div style={{ padding: "4px 16px 18px" }}>{children}</div>}
+    <div ref={box} style={{ background: tone ? tint(tone, 0.07) : "var(--card)", border: `1px solid ${tone ? tint(tone, 0.28) : "rgba(var(--ink-rgb),0.11)"}`, borderRadius: 12, marginBottom: 8, scrollMarginTop: 12, overflow: "clip" }}>
+      <FoldRow open={shown} onToggle={toggle} title={title} note={note} icon={icon}/>
+      {shown ? <div style={flush ? undefined : { padding: "2px 14px 14px" }}>{children}</div> : folded}
     </div>
   );
 }

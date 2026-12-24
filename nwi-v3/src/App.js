@@ -7,10 +7,13 @@ import ConfirmHost from "./components/ConfirmDialog";
 import PracticeBar from "./components/PracticeBar";
 import { useAdmin } from "./firebase/useAdmin";
 import { FreshOnly } from "./firebase/hooks";
+import { useTheme } from "./lib/theme";
+import "./theme.css";
 
 export default function App() {
   const [page, setPage] = useState(() => sessionStorage.getItem("nwi_page") || "public");
   const { checking, user, isAdmin } = useAdmin();
+  useTheme(); // redraw when it changes, because team colors are worked out in code
 
   const goAdmin = () => { sessionStorage.setItem("nwi_page","admin"); setPage("admin"); };
   // Switch pages here instead of reloading: a reload does nothing when the address ends in "#".

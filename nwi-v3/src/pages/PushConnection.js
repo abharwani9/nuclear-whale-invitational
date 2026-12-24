@@ -4,7 +4,7 @@ import { useState } from "react";
 import { firestore } from "../firebase/hooks";
 import Panel from "../components/Panel";
 
-const input = { display: "block", width: "100%", minHeight: 46, marginTop: 6, padding: "9px 12px", borderRadius: 8, background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff", fontFamily: "inherit", fontSize: 16 };
+const input = { display: "block", width: "100%", minHeight: 46, marginTop: 6, padding: "9px 12px", borderRadius: 8, background: "rgba(var(--ink-rgb),0.07)", border: "1px solid rgba(var(--ink-rgb),0.18)", color: "var(--text)", fontFamily: "inherit", fontSize: 16 };
 
 // Falls back to the old public spot until the connection has been saved once.
 export function pushConnection(priv, meta) {
@@ -35,10 +35,10 @@ export default function PushConnection({ priv, meta, showToast }) {
 
   return (
     <Panel title="Connection" note={priv?.workerSecret ? "Set up and private" : "Needs a new key"}>
-      <label style={{ display: "block", fontSize: 15, marginBottom: 12 }}>Cloudflare Worker address
+      <label style={{ display: "block", fontSize: 16, marginBottom: 12 }}>Cloudflare Worker address
         <input style={input} type="url" value={url ?? now.url} onChange={e => setUrl(e.target.value)} placeholder="https://…workers.dev"/>
       </label>
-      <label style={{ display: "block", fontSize: 15 }}>New notification key
+      <label style={{ display: "block", fontSize: 16 }}>New notification key
         <input style={input} type="password" autoComplete="off" value={secret} onChange={e => setSecret(e.target.value)} placeholder={now.secret ? "Leave blank to keep the current key" : "The key you set in Cloudflare"}/>
       </label>
       <button disabled={busy} onClick={save} style={{ width: "100%", minHeight: 48, marginTop: 14, borderRadius: 8, border: "none", background: "linear-gradient(135deg,#ff4500,#ff8c00)", color: "#fff", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>{busy ? "Saving…" : "Save connection"}</button>

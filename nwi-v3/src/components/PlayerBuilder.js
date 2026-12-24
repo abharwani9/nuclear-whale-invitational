@@ -17,13 +17,13 @@ const STYLES = {
   glasses: { "": "None", clear: "Glasses", sun: "Sunglasses" },
 };
 const TABS = { face: "Face & hair", clothes: "Clothes", body: "Body", play: "Powerup & traits" };
-const label = { fontSize: 14, fontWeight: 700, margin: "14px 0 6px" };
-const pill = (on) => ({ minHeight: 44, padding: "6px 14px", borderRadius: 10, border: `2px solid ${on ? "#ffd700" : "rgba(255,255,255,0.18)"}`, background: on ? "rgba(255,215,0,0.14)" : "rgba(255,255,255,0.05)", color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 600, cursor: "pointer" });
-const select = { width: "100%", minHeight: 46, borderRadius: 8, padding: "8px 12px", background: "#1a2035", color: "#fff", border: "1px solid rgba(255,255,255,0.2)", fontFamily: "inherit", fontSize: 16 };
+const label = { fontSize: 15, fontWeight: 700, margin: "14px 0 6px" };
+const pill = (on) => ({ minHeight: 44, padding: "6px 14px", borderRadius: 10, border: `2px solid ${on ? "var(--gold)" : "rgba(var(--ink-rgb),0.18)"}`, background: on ? "rgba(var(--gold-rgb),0.14)" : "rgba(var(--ink-rgb),0.05)", color: "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 600, cursor: "pointer" });
+const select = { width: "100%", minHeight: 46, borderRadius: 8, padding: "8px 12px", background: "var(--field)", color: "var(--text)", border: "1px solid rgba(var(--ink-rgb),0.2)", fontFamily: "inherit", fontSize: 16 };
 
 const Pills = ({ name, list, value, onPick }) => <><div style={label}>{name}</div><div role="group" aria-label={name} style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{Object.entries(list).map(([id, text]) => <button key={id} type="button" aria-pressed={(value || "") === id} style={pill((value || "") === id)} onClick={() => onPick(id)}>{text}</button>)}</div></>;
-const Swatches = ({ name, list, value, onPick }) => <><div style={label}>{name}</div><div role="group" aria-label={name} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>{list.map(c => <button key={c} type="button" aria-label={`${name} ${c}`} aria-pressed={value === c} onClick={() => onPick(c)} style={{ width: 40, height: 40, borderRadius: 10, background: c, border: `3px solid ${value === c ? "#ffd700" : "rgba(255,255,255,0.2)"}`, cursor: "pointer" }}/>)}<input type="color" aria-label={`${name}, any color`} value={value || "#888888"} onChange={e => onPick(e.target.value)} style={{ width: 48, height: 40, padding: 2, borderRadius: 10, border: "1px solid rgba(255,255,255,0.3)", background: "none", cursor: "pointer" }}/></div></>;
-const Slide = ({ name, value, min, max, onPick }) => <label style={{ display: "block" }}><span style={{ ...label, display: "block" }}>{name}</span><input type="range" min={min} max={max} step="0.02" value={value} onChange={e => onPick(Number(e.target.value))} style={{ width: "100%", height: 32, accentColor: "#ffd700" }}/></label>;
+const Swatches = ({ name, list, value, onPick }) => <><div style={label}>{name}</div><div role="group" aria-label={name} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>{list.map(c => <button key={c} type="button" aria-label={`${name} ${c}`} aria-pressed={value === c} onClick={() => onPick(c)} style={{ width: 40, height: 40, borderRadius: 10, background: c, border: `3px solid ${value === c ? "var(--gold)" : "rgba(var(--ink-rgb),0.2)"}`, cursor: "pointer" }}/>)}<input type="color" aria-label={`${name}, any color`} value={value || "#888888"} onChange={e => onPick(e.target.value)} style={{ width: 48, height: 40, padding: 2, borderRadius: 10, border: "1px solid rgba(var(--ink-rgb),0.3)", background: "none", cursor: "pointer" }}/></div></>;
+const Slide = ({ name, value, min, max, onPick }) => <label style={{ display: "block" }}><span style={{ ...label, display: "block" }}>{name}</span><input type="range" min={min} max={max} step="0.02" value={value} onChange={e => onPick(Number(e.target.value))} style={{ width: "100%", height: 32, accentColor: "var(--gold)" }}/></label>;
 
 // Reads skin and hair color from a face-cropped copy of the photo. It runs on this device; the photo isn't sent anywhere new.
 export async function colorsFrom(photo) {
@@ -42,7 +42,7 @@ export async function colorsFrom(photo) {
 export default function PlayerBuilder({ name, photo, golf, team, start = "face", onChange }) {
   const canvas = useRef(null), studio = useRef(null), [note, setNote] = useState(""), [tab, setTab] = useState(start), look = lookOf(name, golf?.look), perks = perksOf(name, golf), key = JSON.stringify(look), tag = (name || "").trim().split(" ").pop().toUpperCase();
   const save = (change) => onChange({ ...(golf || {}), ...change }), dress = (change) => save({ look: { ...look, ...change } });
-  const now = useRef(null); now.current = { team: team.color, badge: team, name: tag, look, zoom: { face: -0.5, play: 0 }[tab] ?? 1 };
+  const now = useRef(null); now.current = { team: team.shirt, badge: team, name: tag, look, zoom: { face: -0.5, play: 0 }[tab] ?? 1 };
   useEffect(() => {
     let gone = false;
     import("../golf3d/golfer").then(({ createStudio }) => { if (!gone && canvas.current) studio.current = createStudio(canvas.current, now.current); }).catch(() => setNote("This device can't show the 3D preview. You can still change and save everything."));
@@ -58,7 +58,7 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
         <button type="button" disabled={!photo} style={{ ...pill(false), opacity: photo ? 1 : 0.45 }} onClick={match}>Match colors to photo</button>
         {golf?.look && <button type="button" style={pill(false)} onClick={() => { setNote("Back to the built-in look. Powerup and traits are unchanged."); const { look: gone, ...rest } = golf; onChange(Object.keys(rest).length ? rest : null); }}>Undo look changes</button>}
       </div>
-      {(note || !photo) && <div role="status" style={{ fontSize: 14, marginTop: 8, color: "rgba(255,255,255,0.75)" }}>{note || "Add a profile photo to match colors from it."}</div>}
+      {(note || !photo) && <div role="status" style={{ fontSize: 15, marginTop: 8, color: "var(--text)" }}>{note || "Add a profile photo to match colors from it."}</div>}
 
       <div role="tablist" aria-label="What to change" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 14 }}>{Object.entries(TABS).map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} style={{ ...pill(tab === id), fontWeight: 800 }} onClick={() => setTab(id)}>{text}</button>)}</div>
 
@@ -75,21 +75,21 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
       </>}
       {tab === "clothes" && <>
         <Pills name="Shirt" list={{ team: "Team color and logo", own: "Own color, no logo" }} value={look.shirt ? "own" : "team"} onPick={v => dress({ shirt: v === "own" ? look.shirt || "#ffffff" : "" })}/>
-        <div style={{ fontSize: 14, marginTop: 6, color: "rgba(255,255,255,0.7)" }}>{look.shirt ? "They wear this color every round, unless someone picks a team before teeing off." : `Now: ${team.name}. It follows the team they were last drafted to, using the color and logo in Settings.`}</div>
-        <Swatches name="Own shirt color" list={CLOTH} value={look.shirt || team.color} onPick={shirt => dress({ shirt })}/>
+        <div style={{ fontSize: 15, marginTop: 6, color: "var(--soft)" }}>{look.shirt ? "They wear this color every round, unless someone picks a team before teeing off." : `Now: ${team.name}. It follows the team they were last drafted to, using the color and logo in Settings.`}</div>
+        <Swatches name="Own shirt color" list={CLOTH} value={look.shirt || team.shirt} onPick={shirt => dress({ shirt })}/>
         <Pills name="Sleeves" list={{ "": "Sleeves", off: "No sleeves" }} value={look.sleeveless ? "off" : ""} onPick={v => dress({ sleeveless: !!v })}/>
         <Pills name="Pants" list={{ "": "Long pants", on: "Shorts" }} value={look.shorts ? "on" : ""} onPick={v => dress({ shorts: !!v })}/>
         <Swatches name="Pants color" list={PANTS} value={look.pants || PANTS[0]} onPick={pants => dress({ pants })}/>
         <Swatches name="Shoe color" list={CLOTH} value={look.shoes || "#1d2128"} onPick={shoes => dress({ shoes })}/>
         <Pills name="Hat" list={STYLES.hat} value={look.hat} onPick={hat => dress({ hat })}/>
-        <Swatches name="Hat color" list={CLOTH} value={look.hatColor || team.color} onPick={hatColor => dress({ hatColor })}/>
+        <Swatches name="Hat color" list={CLOTH} value={look.hatColor || team.shirt} onPick={hatColor => dress({ hatColor })}/>
         <Pills name="Glasses" list={STYLES.glasses} value={look.glasses === true ? "clear" : look.glasses} onPick={glasses => dress({ glasses })}/>
         <div style={label}>Extras</div>
         <div role="group" aria-label="Extras" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{Object.entries({ chain: "Gold chain", watch: "Watch", earring: "Earring", cigar: "Cigar" }).map(([id, text]) => <button key={id} type="button" aria-pressed={!!look[id]} style={pill(!!look[id])} onClick={() => dress({ [id]: !look[id] })}>{text}</button>)}</div>
       </>}
       {tab === "body" && <>
         <Pills name="Plays" list={{ "": "Right-handed", left: "Left-handed" }} value={look.lefty ? "left" : ""} onPick={v => dress({ lefty: !!v })}/>
-        <div style={{ fontSize: 14, marginTop: 6, color: "rgba(255,255,255,0.7)" }}>{look.lefty ? "Slices, shanks and late swings go left." : "Slices, shanks and late swings go right."}</div>
+        <div style={{ fontSize: 15, marginTop: 6, color: "var(--soft)" }}>{look.lefty ? "Slices, shanks and late swings go left." : "Slices, shanks and late swings go right."}</div>
         <Slide name="Height" value={look.size || 1} min={0.5} max={1.15} onPick={size => dress({ size })}/>
         <Slide name="Overall build" value={look.build || 1} min={0.8} max={1.4} onPick={build => dress({ build })}/>
         <Slide name="Shoulders" value={look.shoulders || 1} min={0.85} max={1.25} onPick={shoulders => dress({ shoulders })}/>
@@ -99,9 +99,9 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
       </>}
       {tab === "play" && <>
         <label><span style={{ ...label, display: "block" }}>Powerup (players see this)</span><select style={select} value={perks.power} onChange={e => save({ power: e.target.value })}>{!perks.power && <option value="">Choose one</option>}{Object.entries(POWERUPS).map(([id, p]) => <option key={id} value={id}>{p.name}{p.text && `: ${p.text}`}</option>)}</select></label>
-        {POWERUPS[perks.power]?.secret && <div style={{ fontSize: 14, marginTop: 6, color: "rgba(255,255,255,0.7)" }}>{POWERUPS[perks.power].secret}</div>}
+        {POWERUPS[perks.power]?.secret && <div style={{ fontSize: 15, marginTop: 6, color: "var(--soft)" }}>{POWERUPS[perks.power].secret}</div>}
         <div style={label}>Hidden traits (players never see this list)</div>
-        <div role="group" aria-label="Hidden traits" style={{ display: "grid", gap: 6 }}>{Object.entries(TRAITS).map(([id, t]) => { const on = perks.traits.includes(id), gap = on && traitGap(id, perks.power); return <label key={id} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 48, padding: "4px 8px", borderRadius: 10, background: on ? "rgba(255,215,0,0.1)" : "none", cursor: "pointer" }}><input type="checkbox" checked={on} onChange={e => save({ traits: e.target.checked ? [...perks.traits, id] : perks.traits.filter(x => x !== id) })} style={{ width: 22, height: 22, flexShrink: 0, accentColor: "#ffd700" }}/><span style={{ lineHeight: 1.25 }}><b style={{ display: "block", fontSize: 16 }}>{t.name}</b><span style={{ fontSize: 14, color: "rgba(255,255,255,0.7)" }}>{t.text}.</span>{gap && <span style={{ display: "block", fontSize: 14, color: "#ffb84d" }}>{gap}.</span>}</span></label>; })}</div>
+        <div role="group" aria-label="Hidden traits" style={{ display: "grid", gap: 6 }}>{Object.entries(TRAITS).map(([id, t]) => { const on = perks.traits.includes(id), gap = on && traitGap(id, perks.power); return <label key={id} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 48, padding: "4px 8px", borderRadius: 10, background: on ? "rgba(var(--gold-rgb),0.1)" : "none", cursor: "pointer" }}><input type="checkbox" checked={on} onChange={e => save({ traits: e.target.checked ? [...perks.traits, id] : perks.traits.filter(x => x !== id) })} style={{ width: 22, height: 22, flexShrink: 0, accentColor: "var(--gold)" }}/><span style={{ lineHeight: 1.25 }}><b style={{ display: "block", fontSize: 16 }}>{t.name}</b><span style={{ fontSize: 15, color: "var(--soft)" }}>{t.text}.</span>{gap && <span style={{ display: "block", fontSize: 15, color: "#ffb84d" }}>{gap}.</span>}</span></label>; })}</div>
         <label><span style={{ ...label, display: "block" }}>From the cart girl</span><select style={select} value={perks.drinks} onChange={e => save({ drinks: e.target.value })}>{Object.entries(DRINKS).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
       </>}
     </div>

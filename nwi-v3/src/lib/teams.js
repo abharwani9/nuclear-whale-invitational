@@ -6,6 +6,8 @@
 // A match keeps its players under the slot name: { nukes: [..], whales: [..], winner }.
 // The slots it has are the sides that play. A tie between only some sides lists them in `tied`.
 
+import { readable } from "./theme";
+
 export const TEAM_IDS = ["nukes", "whales", "invitationals"];
 
 const DEFAULTS = {
@@ -18,7 +20,9 @@ const OLD_WINNERS = { "THE NUKES": "nukes", "THE WHALES": "whales" };
 export const names = (list) => (list || []).filter(n => n && n.trim());
 export const round1 = (n) => Math.round(n * 10) / 10;
 export const showPts = (n) => { const r = round1(n || 0); return r % 1 === 0 ? String(r) : r.toFixed(1); };
+// hex is a color like #ff4500, or one of the shared page colors like var(--gold).
 export const tint = (hex, alpha) => {
+  if (hex.startsWith("var(")) return `rgba(${hex.slice(0, -1)}-rgb),${alpha})`;
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${alpha})`;
 };
@@ -31,7 +35,7 @@ export function readTeams(config) {
     const t = { ...DEFAULTS[id] };
     ["name", "emoji", "logo"].forEach(k => { if (typeof saved[k] === "string" && (saved[k].trim() || k === "logo")) t[k] = saved[k].trim(); });
     if (/^#[0-9a-f]{6}$/i.test(saved.color || "")) t.color = saved.color;
-    byId[id] = { ...t, id, label: `${t.emoji} ${t.name}`, full: `THE ${t.name.replace(/^the\s+/i, "").toUpperCase()}` };
+    byId[id] = { ...t, color: readable(t.color), shirt: t.color, id, label: `${t.emoji} ${t.name}`, full: `THE ${t.name.replace(/^the\s+/i, "").toUpperCase()}` };
   });
   const count = Number(config?.count) === 3 ? 3 : 2;
   return { count, uneven: !!config?.uneven, byId, list: TEAM_IDS.slice(0, count).map(id => byId[id]), of: (id) => byId[id] || null };
@@ -45,7 +49,7 @@ export function teamsForYear(year, meta, history) {
 // What gets saved with the year and in History.
 export const teamsConfig = (T) => ({
   count: T.count, uneven: T.uneven,
-  list: Object.fromEntries(TEAM_IDS.map(id => { const { name, emoji, color, logo } = T.byId[id]; return [id, { name, emoji, color, logo }]; })),
+  list: Object.fromEntries(TEAM_IDS.map(id => { const { name, emoji, shirt, logo } = T.byId[id]; return [id, { name, emoji, color: shirt, logo }]; })),
 });
 
 // Anyone on a team that isn't playing this year counts as not decided yet.
@@ -91,10 +95,10 @@ export const sameResult = (a, b) => (a?.winner || null) === (b?.winner || null) 
 export function resultOptions(m, T) {
   const sides = matchSides(m).map(T.of);
   const win = (t) => ({ key: t.id, winner: t.id, label: t.name, emoji: t.emoji, color: t.color });
-  const tie = { key: "tie", winner: "tie", label: sides.length > 2 ? "All tie" : "Tie", emoji: "🤝", color: "#ffd700" };
+  const tie = { key: "tie", winner: "tie", label: sides.length > 2 ? "All tie" : "Tie", emoji: "🤝", color: "var(--gold)" };
   if (sides.length === 2) return [win(sides[0]), tie, win(sides[1])];
   const pairs = [[0, 1], [0, 2], [1, 2]].map(([a, b]) => ({
-    key: `tie-${a}${b}`, winner: "tie", tied: [sides[a].id, sides[b].id], color: "#ffd700",
+    key: `tie-${a}${b}`, winner: "tie", tied: [sides[a].id, sides[b].id], color: "var(--gold)",
     label: `${sides[a].name} and ${sides[b].name} tie`, emoji: `${sides[a].emoji}${sides[b].emoji}`,
   }));
   return [...sides.map(win), tie, ...pairs];
@@ -102,10 +106,10 @@ export function resultOptions(m, T) {
 export const isResult = (m, option) => !!m.winner && sameResult(m, withResult(m, option.winner, option.tied));
 
 export function resultLabel(m, T) {
-  if (!m.winner) return { text: "Pending", color: "rgba(255,255,255,0.3)" };
+  if (!m.winner) return { text: "Pending", color: "var(--dim)" };
   if (m.winner !== "tie") { const t = T.of(m.winner); return { text: t.label, color: t.color }; }
   const some = m.tied?.length ? ` ${tiedSides(m).map(id => T.of(id).emoji).join("")}` : "";
-  return { text: `🤝 Tie${some}`, color: "#ffd700" };
+  return { text: `🤝 Tie${some}`, color: "var(--gold)" };
 }
 
 // ── Totals ───────────────────────────────────────────────────────────────────

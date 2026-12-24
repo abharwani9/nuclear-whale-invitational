@@ -31,18 +31,18 @@ export default function ConfirmHost() {
   if (!dialog) return null;
   const answer = (value) => { dialog.resolve(value); setDialog(null); };
   const danger = dialog.danger !== false;
-  const button = { flex: 1, minHeight: 48, borderRadius: 12, fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer", padding: "10px 12px" };
+  const button = { flex: 1, minHeight: 48, borderRadius: 12, fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer", padding: "10px 12px" };
 
   return (
     <div onClick={() => answer(false)}
-      style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(3,5,9,0.78)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "'Barlow Condensed',sans-serif", color: "#e8edf3" }}>
+      style={{ position: "fixed", inset: 0, zIndex: 3000, background: "var(--shade)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "'Barlow Condensed',sans-serif", color: "var(--text)" }}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="nwi-confirm-title" onClick={e => e.stopPropagation()}
-        style={{ width: "100%", maxWidth: 400, background: "#101826", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 16, padding: 20 }}>
+        style={{ width: "100%", maxWidth: 400, background: "var(--panel)", border: "1px solid rgba(var(--ink-rgb),0.14)", borderRadius: 16, padding: 20 }}>
         <div id="nwi-confirm-title" style={{ fontSize: 20, fontWeight: 800, lineHeight: 1.2 }}>{dialog.title}</div>
-        {dialog.message && <div style={{ fontSize: 15, color: "rgba(255,255,255,0.65)", marginTop: 8, lineHeight: 1.45 }}>{dialog.message}</div>}
+        {dialog.message && <div style={{ fontSize: 16, color: "var(--soft)", marginTop: 8, lineHeight: 1.45 }}>{dialog.message}</div>}
         <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
           <button ref={cancelRef} onClick={() => answer(false)}
-            style={{ ...button, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.18)", color: "#e8edf3" }}>{dialog.cancel || "Keep it"}</button>
+            style={{ ...button, background: "rgba(var(--ink-rgb),0.06)", border: "1px solid rgba(var(--ink-rgb),0.18)", color: "var(--text)" }}>{dialog.cancel || "Keep it"}</button>
           <button onClick={() => answer(true)}
             style={{ ...button, border: "none", color: "#fff", background: danger ? "#c62828" : "linear-gradient(135deg,#ff4500,#ff8c00)" }}>{dialog.confirm || "Delete"}</button>
         </div>

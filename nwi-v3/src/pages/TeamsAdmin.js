@@ -8,21 +8,21 @@ import Panel from "../components/Panel";
 import { Avatar, TeamMark } from "../components/Teams";
 import { matchPlayers, names, readTeams, teamsConfig, teamsForYear, tint } from "../lib/teams";
 
-const btn = { minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "1px solid rgba(255,255,255,0.2)", background: "rgba(255,255,255,0.05)", color: "#fff", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" };
-const field = { background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.16)", borderRadius: 8, color: "#fff", fontFamily: "inherit", fontSize: 16, padding: "9px 12px", minHeight: 44, width: "100%" };
-const soft = { fontSize: 14, color: "rgba(255,255,255,0.65)" };
+const btn = { minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "1px solid rgba(var(--ink-rgb),0.2)", background: "rgba(var(--ink-rgb),0.05)", color: "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" };
+const field = { background: "rgba(var(--ink-rgb),0.07)", border: "1px solid rgba(var(--ink-rgb),0.16)", borderRadius: 8, color: "var(--text)", fontFamily: "inherit", fontSize: 16, padding: "9px 12px", minHeight: 44, width: "100%" };
+const soft = { fontSize: 15, color: "var(--soft)" };
 
 function TeamCard({ team, onSave, showToast }) {
   const [name, setName] = useState(team.name);
-  const [color, setColor] = useState(team.color);
+  const [color, setColor] = useState(team.shirt);
   const [busy, setBusy] = useState(false);
   const picker = useRef(null);
   useEffect(() => { setName(team.name); }, [team.name]);
-  useEffect(() => { setColor(team.color); }, [team.color]);
+  useEffect(() => { setColor(team.shirt); }, [team.shirt]);
 
   // The browser's "change" event fires once, when the color picker closes.
   const save = useRef(null);
-  save.current = (value) => { if (value !== team.color) onSave({ color: value }); };
+  save.current = (value) => { if (value !== team.shirt) onSave({ color: value }); };
   useEffect(() => {
     const el = picker.current, done = () => save.current(el.value);
     el.addEventListener("change", done);
@@ -47,7 +47,7 @@ function TeamCard({ team, onSave, showToast }) {
         <input aria-label={`Name of the ${team.name}`} maxLength={24} style={{ ...field, flex: 1, fontWeight: 700 }} value={name}
           onChange={e => setName(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}/>
         <input ref={picker} type="color" aria-label={`Color of the ${team.name}`} value={color} onChange={e => setColor(e.target.value)}
-          style={{ width: 48, height: 44, padding: 3, borderRadius: 8, border: "1px solid rgba(255,255,255,0.2)", background: "none", cursor: "pointer" }}/>
+          style={{ width: 48, height: 44, padding: 3, borderRadius: 8, border: "1px solid rgba(var(--ink-rgb),0.2)", background: "none", cursor: "pointer" }}/>
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
         <label style={{ ...btn, display: "inline-flex", alignItems: "center" }}>
@@ -90,7 +90,7 @@ function YearTeams({ T, year, meta, rounds, sizes, showToast }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
         {[2, 3].map(n => (
           <button key={n} aria-pressed={T.count === n} disabled={!meta} onClick={() => setCount(n)}
-            style={{ ...btn, minHeight: 52, fontSize: 17, background: T.count === n ? "rgba(255,215,0,0.14)" : btn.background, borderColor: T.count === n ? "#ffd700" : "rgba(255,255,255,0.2)" }}>{n === 2 ? "Two teams" : "Three teams"}</button>
+            style={{ ...btn, minHeight: 52, fontSize: 17, background: T.count === n ? "rgba(var(--gold-rgb),0.14)" : btn.background, borderColor: T.count === n ? "var(--gold)" : "rgba(var(--ink-rgb),0.2)" }}>{n === 2 ? "Two teams" : "Three teams"}</button>
         ))}
       </div>
       {T.list.map(t => <TeamCard key={t.id} team={t} onSave={change => saveTeam(t.id, change)} showToast={showToast}/>)}
@@ -108,11 +108,11 @@ function Sizes({ sizes, T }) {
   const uneven = new Set(T.list.map(t => sizes[t.id])).size > 1;
   return (
     <>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 15, fontWeight: 700 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: 16, fontWeight: 700 }}>
         {T.list.map(t => <span key={t.id} style={{ color: t.color }}>{t.name} {sizes[t.id]}</span>)}
-        {sizes.tbd > 0 && <span style={{ color: "#ffd700" }}>Undecided {sizes.tbd}</span>}
+        {sizes.tbd > 0 && <span style={{ color: "var(--gold)" }}>Undecided {sizes.tbd}</span>}
       </div>
-      {uneven && !T.uneven && <div role="status" style={{ marginTop: 8, padding: "9px 12px", borderRadius: 10, background: "rgba(255,200,0,0.12)", color: "#ffd700", fontSize: 15 }}>The teams aren't the same size.</div>}
+      {uneven && !T.uneven && <div role="status" style={{ marginTop: 8, padding: "9px 12px", borderRadius: 10, background: "rgba(var(--gold-rgb),0.12)", color: "var(--gold)", fontSize: 16 }}>The teams aren't the same size.</div>}
     </>
   );
 }
@@ -151,32 +151,32 @@ export default function TeamsAdmin({ roster, drafts, rounds, history, meta, T, s
   const editor = () => {
     const E = teamsOf(form.year), active = E.list.map(t => t.id);
     const options = [...E.list.map(t => ({ id: t.id, name: t.name, color: t.color, mark: <TeamMark team={t} size={18}/> })),
-      { id: "tbd", name: "Undecided", color: "#ffd700", mark: "?" }, { id: "out", name: "Not playing", color: "#cbd5e1", mark: "✕" }];
+      { id: "tbd", name: "Undecided", color: "var(--gold)", mark: "?" }, { id: "out", name: "Not playing", color: "var(--ink)", mark: "✕" }];
     const current = (n) => { const t = assignments[n]; return !t || t === "out" ? "out" : active.includes(t) ? t : "tbd"; };
     const shown = Object.fromEntries(players.map(p => [p.name, current(p.name)]));
     return (
-      <div style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: 14, marginBottom: 12 }}>
+      <div style={{ background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.12)", borderRadius: 12, padding: 14, marginBottom: 12 }}>
         <div style={{ display: "grid", gridTemplateColumns: "100px 1fr", gap: 10, marginBottom: 12 }}>
           <label style={soft}>Year<input style={{ ...field, marginTop: 4 }} inputMode="numeric" value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))}/></label>
           <label style={soft}>Notes<input style={{ ...field, marginTop: 4 }} value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} placeholder="Optional"/></label>
         </div>
-        <div style={{ position: "sticky", top: 0, zIndex: 2, background: "#10151d", padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.1)" }}><Sizes sizes={sizesOf(shown, E)} T={E}/></div>
+        <div style={{ position: "sticky", top: 0, zIndex: 2, background: "var(--panel)", padding: "10px 0", borderBottom: "1px solid rgba(var(--ink-rgb),0.1)" }}><Sizes sizes={sizesOf(shown, E)} T={E}/></div>
         {players.map(p => (
-          <div key={p.id || p.name} role="group" aria-label={p.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+          <div key={p.id || p.name} role="group" aria-label={p.name} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 0", borderBottom: "1px solid rgba(var(--ink-rgb),0.06)" }}>
             <Avatar name={p.name} roster={roster} size={30}/>
-            <div style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 700, lineHeight: 1.15 }}>{p.name}</div>
+            <div style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700, lineHeight: 1.15 }}>{p.name}</div>
             <div style={{ display: "flex", gap: 4 }}>
               {options.map(o => {
                 const on = shown[p.name] === o.id;
                 return <button key={o.id} aria-pressed={on} aria-label={o.name} title={o.name} onClick={() => setAssignments(a => ({ ...a, [p.name]: o.id }))}
-                  style={{ width: 40, height: 44, borderRadius: 8, border: `2px solid ${on ? o.color : "rgba(255,255,255,0.1)"}`, background: on ? tint(o.color, 0.22) : "none", color: on ? o.color : "rgba(255,255,255,0.45)", opacity: on ? 1 : 0.6, fontFamily: "inherit", fontSize: 16, fontWeight: 800, cursor: "pointer", padding: 0 }}>{o.mark}</button>;
+                  style={{ width: 40, height: 44, borderRadius: 8, border: `2px solid ${on ? o.color : "rgba(var(--ink-rgb),0.1)"}`, background: on ? tint(o.color, 0.22) : "none", color: on ? o.color : "var(--dim)", opacity: on ? 1 : 0.6, fontFamily: "inherit", fontSize: 16, fontWeight: 800, cursor: "pointer", padding: 0 }}>{o.mark}</button>;
               })}
             </div>
           </div>
         ))}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button style={{ ...btn, flex: 1 }} onClick={close} disabled={saving}>Cancel</button>
-          <button style={{ ...btn, flex: 1, border: "none", background: "linear-gradient(135deg,#ff4500,#ff8c00)" }} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save players"}</button>
+          <button style={{ ...btn, flex: 1, border: "none", color: "#fff", background: "linear-gradient(135deg,#e63e00,#f07800)" }} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save players"}</button>
         </div>
       </div>
     );
@@ -197,23 +197,23 @@ export default function TeamsAdmin({ roster, drafts, rounds, history, meta, T, s
       <section style={{ marginBottom: 24 }}>
         <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>Players in {year}</h2>
         {editing && (editing === thisYear?.id || (editing === "new" && !thisYear)) ? editor() : thisYear ? (
-          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.1)", borderRadius: 12, padding: 14 }}>
             <div style={{ flex: 1 }}>{summary(thisYear)}</div>
             <button style={btn} onClick={() => startEdit(thisYear)}>Edit players</button>
           </div>
         ) : (
-          <button style={{ ...btn, width: "100%", minHeight: 52, border: "none", background: "linear-gradient(135deg,#ff4500,#ff8c00)" }} onClick={() => startNew(year)}>Choose the {year} players</button>
+          <button style={{ ...btn, width: "100%", minHeight: 52, border: "none", color: "#fff", background: "linear-gradient(135deg,#e63e00,#f07800)" }} onClick={() => startNew(year)}>Choose the {year} players</button>
         )}
       </section>
 
       <Panel title="Other years" note={`${past.length} saved`} open={!!editing && editing !== thisYear?.id && !(editing === "new" && !thisYear)}>
         {editing && editing !== thisYear?.id && !(editing === "new" && !thisYear) && editor()}
         {past.filter(d => d.id !== editing).map(d => (
-          <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 0", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
+          <div key={d.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 0", borderBottom: "1px solid rgba(var(--ink-rgb),0.08)" }}>
             <div style={{ fontSize: 19, fontWeight: 900, minWidth: 48 }}>{d.year}</div>
             <div style={{ flex: 1 }}>{summary(d)}{d.notes && <div style={soft}>{d.notes}</div>}</div>
             <button style={btn} aria-label={`Edit ${d.year} players`} onClick={() => startEdit(d)}>Edit</button>
-            <button style={{ ...btn, color: "#ff7b7b", borderColor: "rgba(255,85,85,0.4)" }} aria-label={`Delete ${d.year} players`} onClick={async () => {
+            <button style={{ ...btn, color: "var(--bad)", borderColor: "rgba(255,85,85,0.4)" }} aria-label={`Delete ${d.year} players`} onClick={async () => {
               if (await confirmAction({ title: `Delete the ${d.year} player list?`, message: "This removes who was on which team that year. This can't be undone.", confirm: "Delete list" })) await firestore.delete("drafts", d.id);
             }}>✕</button>
           </div>

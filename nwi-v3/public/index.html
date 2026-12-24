@@ -18,8 +18,10 @@
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800;900&family=Barlow:wght@300;400;500&display=swap" />
+    <script>try { var t = localStorage.getItem("nwi_theme"); document.documentElement.dataset.theme = t === "light" || (t === "phone" && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark"; } catch (e) {}</script>
     <style>
       body { margin: 0; background: #07090e; }
+      [data-theme="light"] body { background: #f6f4ef; }
       /* Keep clear of the notch and curved edges. */
       #root { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
       /* iPhones zoom the page into smaller boxes, and it stays zoomed. */

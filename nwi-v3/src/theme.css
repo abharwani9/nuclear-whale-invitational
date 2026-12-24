@@ -1,0 +1,22 @@
+/* Every page color. Change one here and it changes everywhere.
+   data-theme="dark" on any element keeps that part dark, such as photos shown full screen. */
+:root, [data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #07090e; --panel: #0d1520; --field: #1a2035; --card: rgba(255,255,255,0.045); --shade: rgba(3,5,9,0.78); --well: rgba(0,0,0,0.2);
+  --ink: #ffffff; --ink-rgb: 255,255,255;
+  --text: #f1f4f8; --soft: #c3cad5; --dim: #a0a9b8; --faint: #687182;
+  --gold: #ffd700; --gold-rgb: 255,208,0; --good: #4ade80; --good-rgb: 74,222,128; --bad: #ff7070; --bad-rgb: 230,50,50;
+  --fire: #ff5a1f; --amber: #ff9a2e; --water: #35b6ff;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f4ef; --panel: #ffffff; --field: #ffffff; --card: #ffffff; --shade: rgba(24,28,36,0.6); --well: rgba(27,34,48,0.04);
+  --ink: #1b2230; --ink-rgb: 27,34,48;
+  --text: #1b2230; --soft: #434d5f; --dim: #5a6474; --faint: #949ba7;
+  --gold: #7d5b00; --gold-rgb: 178,130,0; --good: #14713a; --good-rgb: 20,113,58; --bad: #b52222; --bad-rgb: 181,34,34;
+  --fire: #c23a05; --amber: #a65400; --water: #0a62a6;
+}
+body { background: var(--bg); color: var(--text); }
+/* The phone's clock and battery are always drawn in white, so the strip behind them stays dark. */
+[data-theme="light"] body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: #0d1520; z-index: 95; }
+input::placeholder, textarea::placeholder { color: var(--dim); opacity: 1; }

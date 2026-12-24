@@ -5,13 +5,13 @@ import { useCollection, firestore } from "../firebase/hooks";
 import { confirmAction } from "../components/ConfirmDialog";
 
 const s = {
-  label: { fontSize:11, color:"rgba(255,255,255,0.4)", letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:6 },
-  input: { background:"rgba(255,255,255,0.07)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, color:"#e8edf3", fontFamily:"inherit", fontSize:14, padding:"9px 12px", width:"100%", outline:"none" },
-  select: { background:"#1a2035", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, color:"#e8edf3", fontFamily:"inherit", fontSize:14, padding:"9px 12px", width:"100%", outline:"none" },
-  card: { background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.08)", borderRadius:12, padding:"16px", marginBottom:10 },
-  btnFire: { padding:"9px 18px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer" },
-  btnDanger: { padding:"7px 12px", background:"rgba(220,30,30,0.15)", border:"1px solid rgba(220,30,30,0.35)", borderRadius:8, color:"#ff5555", fontFamily:"inherit", fontSize:12, cursor:"pointer" },
-  btnGhost: { padding:"8px 14px", background:"none", border:"1px solid rgba(255,255,255,0.18)", borderRadius:8, color:"rgba(255,255,255,0.55)", fontFamily:"inherit", fontSize:12, fontWeight:600, cursor:"pointer" },
+  label: { fontSize:13, color:"var(--dim)", marginBottom:6 },
+  input: { background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:15, padding:"9px 12px", width:"100%", outline:"none" },
+  select: { background:"var(--field)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:15, padding:"9px 12px", width:"100%", outline:"none" },
+  card: { background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.08)", borderRadius:12, padding:"16px", marginBottom:10 },
+  btnFire: { padding:"9px 18px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:14, fontWeight:700, cursor:"pointer" },
+  btnDanger: { padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.35)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:14, cursor:"pointer" },
+  btnGhost: { padding:"8px 14px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.18)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:14, fontWeight:600, cursor:"pointer" },
 };
 
 const ACCEPTED = { photo:"image/*", video:"video/*,.mp4,.mov,.m4v,.webm", doc:".pdf,.doc,.docx,.txt" };
@@ -105,22 +105,22 @@ export default function AdminMedia({ showToast }) {
 
   return (
     <div>
-      <div style={{ fontSize:18, fontWeight:800, letterSpacing:"0.06em", textTransform:"uppercase", marginBottom:8 }}>🗄️ Media Vault</div>
-      <div style={{ marginBottom:16, padding:"10px 14px", background:"rgba(0,200,100,0.07)", border:"1px solid rgba(0,200,100,0.2)", borderRadius:10, fontSize:12, color:"rgba(0,220,120,0.9)" }}>
+      <div style={{ fontSize:18, fontWeight:800, marginBottom:8 }}>🗄️ Media Vault</div>
+      <div style={{ marginBottom:16, padding:"10px 14px", background:"rgba(0,200,100,0.07)", border:"1px solid rgba(0,200,100,0.2)", borderRadius:10, fontSize:14, color:"rgba(0,220,120,0.9)" }}>
         ☁️ <strong>Files → Cloudinary</strong> (free, no card) · <strong>Links</strong> → saved directly
       </div>
 
       <div style={{ display:"flex", gap:6, marginBottom:20, flexWrap:"wrap" }}>
         {["photo","video","doc","link"].map(t=>(
           <button key={t} onClick={()=>{setMediaTab(t);setFile(null);setPreview(null);setForm(f=>({...f,name:"",description:"",url:"",icon:"🔗"}));}}
-            style={{ padding:"7px 14px", background:mediaTab===t?"rgba(255,255,255,0.1)":"rgba(255,255,255,0.03)", border:`1px solid ${mediaTab===t?"rgba(255,255,255,0.2)":"rgba(255,255,255,0.07)"}`, borderRadius:8, color:mediaTab===t?"#fff":"rgba(255,255,255,0.4)", fontFamily:"inherit", fontSize:13, fontWeight:600, cursor:"pointer" }}>
+            style={{ padding:"7px 14px", background:mediaTab===t?"rgba(var(--ink-rgb),0.1)":"rgba(var(--ink-rgb),0.03)", border:`1px solid ${mediaTab===t?"rgba(var(--ink-rgb),0.2)":"rgba(var(--ink-rgb),0.07)"}`, borderRadius:8, color:mediaTab===t?"var(--text)":"var(--dim)", fontFamily:"inherit", fontSize:14, fontWeight:600, cursor:"pointer" }}>
             {TYPE_ICONS[t]} {TYPE_LABELS[t]}s
           </button>
         ))}
       </div>
 
       <div style={s.card}>
-        <div style={{ fontSize:14, fontWeight:700, color:"#4ade80", marginBottom:14 }}>⬆ {mediaTab==="link"?"Add External Link":`Upload ${TYPE_LABELS[mediaTab]}`}</div>
+        <div style={{ fontSize:15, fontWeight:700, color:"var(--good)", marginBottom:14 }}>⬆ {mediaTab==="link"?"Add External Link":`Upload ${TYPE_LABELS[mediaTab]}`}</div>
 
         {mediaTab==="link" ? (
           /* Link form */
@@ -146,18 +146,18 @@ export default function AdminMedia({ showToast }) {
             <input ref={fileRef} type="file" accept={ACCEPTED[mediaTab]} multiple={mediaTab==="photo"} style={{ display:"none" }} onChange={handleFile}/>
             {preview&&<img src={preview} alt="preview" style={{ width:"100%", maxHeight:180, objectFit:"cover", borderRadius:8, marginBottom:10 }}/>}
             {file&&!preview&&(
-              <div style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", background:"rgba(255,255,255,0.05)", borderRadius:8, marginBottom:10 }}>
+              <div style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", background:"rgba(var(--ink-rgb),0.05)", borderRadius:8, marginBottom:10 }}>
                 <span style={{ fontSize:22 }}>{TYPE_ICONS[mediaTab]}</span>
-                <div style={{ flex:1 }}><div style={{ fontSize:13, fontWeight:600 }}>{file.name}</div><div style={{ fontSize:11, color:"rgba(255,255,255,0.35)" }}>{formatSize(file.size)}</div></div>
+                <div style={{ flex:1 }}><div style={{ fontSize:14, fontWeight:600 }}>{file.name}</div><div style={{ fontSize:13, color:"var(--dim)" }}>{formatSize(file.size)}</div></div>
                 <button style={s.btnGhost} onClick={()=>{setFile(null);if(fileRef.current)fileRef.current.value="";}}>✕</button>
               </div>
             )}
             {progress!==null&&(
               <div style={{ marginBottom:12 }}>
-                <div style={{ height:6, background:"rgba(255,255,255,0.08)", borderRadius:3, overflow:"hidden" }}>
+                <div style={{ height:6, background:"rgba(var(--ink-rgb),0.08)", borderRadius:3, overflow:"hidden" }}>
                   <div style={{ height:"100%", width:`${progress}%`, background:"linear-gradient(90deg,#ff4500,#ff8c00)", transition:"width 0.3s", borderRadius:3 }}/>
                 </div>
-                <div style={{ fontSize:12, color:"rgba(255,255,255,0.4)", marginTop:4 }}>{progress<100?`${progress}% uploading...`:"Finishing up..."}</div>
+                <div style={{ fontSize:14, color:"var(--dim)", marginTop:4 }}>{progress<100?`${progress}% uploading...`:"Finishing up..."}</div>
               </div>
             )}
             <div style={{ display:"flex", gap:8 }}>
@@ -170,24 +170,24 @@ export default function AdminMedia({ showToast }) {
         )}
       </div>
 
-      <div style={{ fontSize:12, fontWeight:700, color:"rgba(255,255,255,0.3)", letterSpacing:"0.1em", textTransform:"uppercase", marginBottom:12 }}>
+      <div style={{ fontSize:14, fontWeight:700, color:"var(--dim)", marginBottom:12 }}>
         Uploaded ({filtered.length})
       </div>
 
-      {filtered.length===0&&<div style={{ textAlign:"center", padding:"30px 0", color:"rgba(255,255,255,0.2)", fontSize:14 }}>No {TYPE_LABELS[mediaTab].toLowerCase()}s yet</div>}
+      {filtered.length===0&&<div style={{ textAlign:"center", padding:"30px 0", color:"var(--faint)", fontSize:15 }}>No {TYPE_LABELS[mediaTab].toLowerCase()}s yet</div>}
 
       {mediaTab==="photo"&&filtered.length>0&&(
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(110px,1fr))", gap:8 }}>
           {filtered.map(item=>(
-            <div key={item.id} style={{ position:"relative", aspectRatio:"1", borderRadius:10, overflow:"hidden", background:"rgba(255,255,255,0.05)" }}
+            <div key={item.id} style={{ position:"relative", aspectRatio:"1", borderRadius:10, overflow:"hidden", background:"rgba(var(--ink-rgb),0.05)" }}
               onMouseEnter={e=>e.currentTarget.querySelector(".ov").style.opacity=1}
               onMouseLeave={e=>e.currentTarget.querySelector(".ov").style.opacity=0}>
               <img src={item.url} alt={item.name} style={{ width:"100%", height:"100%", objectFit:"cover" }}/>
               <div className="ov" style={{ position:"absolute", inset:0, background:"rgba(0,0,0,0.65)", opacity:0, transition:"opacity 0.2s", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", gap:6, padding:6 }}>
-                <div style={{ fontSize:10, color:"#fff", textAlign:"center" }}>{item.name}</div>
-                <button style={{...s.btnDanger,fontSize:10,padding:"3px 8px"}} onClick={()=>deleteMedia(item)} disabled={deleting===item.id}>{deleting===item.id?"...":"✕ Remove"}</button>
+                <div style={{ fontSize:13, color:"var(--text)", textAlign:"center" }}>{item.name}</div>
+                <button style={{...s.btnDanger,fontSize:13,padding:"3px 8px"}} onClick={()=>deleteMedia(item)} disabled={deleting===item.id}>{deleting===item.id?"...":"✕ Remove"}</button>
               </div>
-              {item.uploader!=="admin"&&<div style={{ position:"absolute", top:4, right:4, fontSize:9, background:"rgba(0,170,255,0.85)", color:"#fff", padding:"2px 5px", borderRadius:10, fontWeight:700 }}>PLAYER</div>}
+              {item.uploader!=="admin"&&<div style={{ position:"absolute", top:4, right:4, fontSize:13, background:"rgba(0,170,255,0.85)", color:"#fff", padding:"2px 5px", borderRadius:10, fontWeight:700 }}>PLAYER</div>}
             </div>
           ))}
         </div>
@@ -197,17 +197,17 @@ export default function AdminMedia({ showToast }) {
         <div key={item.id} style={{...s.card,padding:"13px 16px",display:"flex",alignItems:"center",gap:12}}>
           <span style={{ fontSize:26 }}>{mediaTab==="link"?(item.icon||"🔗"):TYPE_ICONS[mediaTab]}</span>
           <div style={{ flex:1 }}>
-            <div style={{ fontSize:14, fontWeight:700 }}>{item.name}</div>
-            <div style={{ fontSize:11, color:"rgba(255,255,255,0.35)" }}>{item.year}{item.description?` · ${item.description}`:""}{item.fileSize?` · ${formatSize(item.fileSize)}`:""}</div>
-            {mediaTab==="link"&&<div style={{ fontSize:11, color:"rgba(0,170,255,0.6)", marginTop:2 }}>{item.url}</div>}
+            <div style={{ fontSize:15, fontWeight:700 }}>{item.name}</div>
+            <div style={{ fontSize:13, color:"var(--dim)" }}>{item.year}{item.description?` · ${item.description}`:""}{item.fileSize?` · ${formatSize(item.fileSize)}`:""}</div>
+            {mediaTab==="link"&&<div style={{ fontSize:13, color:"rgba(0,170,255,0.6)", marginTop:2 }}>{item.url}</div>}
           </div>
-          <a href={item.url} target="_blank" rel="noreferrer" style={{...s.btnGhost,textDecoration:"none",fontSize:11}}>👁 View</a>
+          <a href={item.url} target="_blank" rel="noreferrer" style={{...s.btnGhost,textDecoration:"none",fontSize:13}}>👁 View</a>
           <button style={s.btnDanger} onClick={()=>deleteMedia(item)} disabled={deleting===item.id}>{deleting===item.id?"...":"✕"}</button>
         </div>
       ))}
 
-      <div style={{ marginTop:24, padding:"12px 16px", background:"rgba(255,255,255,0.02)", border:"1px solid rgba(255,255,255,0.06)", borderRadius:10, fontSize:12, color:"rgba(255,255,255,0.3)", lineHeight:1.6 }}>
-        ☁️ Files on <strong style={{ color:"rgba(255,255,255,0.5)" }}>Cloudinary</strong> — manage at <span style={{ color:"#00aaff" }}>cloudinary.com/console</span>
+      <div style={{ marginTop:24, padding:"12px 16px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.06)", borderRadius:10, fontSize:14, color:"var(--dim)", lineHeight:1.6 }}>
+        ☁️ Files on <strong style={{ color:"var(--dim)" }}>Cloudinary</strong> — manage at <span style={{ color:"var(--water)" }}>cloudinary.com/console</span>
       </div>
     </div>
   );
