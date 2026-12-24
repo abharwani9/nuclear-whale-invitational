@@ -12,14 +12,16 @@ export function tapPlayer(picked, id, name, { size, teams }) {
   const list = names(picked[id]);
   if (list.includes(name)) return { ...picked, [id]: list.filter(n => n !== name) };
   if (!canPick(picked, id, { size, teams })) return picked;
-  return { ...picked, [id]: size === 1 ? [name] : [...list, name] };
+  return { ...picked, [id]: [...list, name] };
 }
 export const canPick = (picked, id, { size, teams }) => {
   const n = count(picked, id);
   if (!n) return pickedTeams(picked).length < teams;
-  return size === 1 || n < size;
+  return n < size;
 };
-export const isFull = (picked, { size, teams }) => { const on = pickedTeams(picked); return on.length === teams && on.every(id => count(picked, id) >= size); };
+// Drops anyone who has since moved team or been put in another match.
+export const stillFree = (picked, isFree) => Object.fromEntries(TEAM_IDS.map(id => [id, names(picked[id]).filter(n => isFree(id, n))]).filter(([, list]) => list.length));
+export const uneven = (picked) => new Set(pickedTeams(picked).map(id => count(picked, id))).size > 1;
 
 // What a match stores for its players: only the teams that play, always two spots.
 export const toSides = (picked) => Object.fromEntries(pickedTeams(picked).map(id => { const l = names(picked[id]); return [id, l.length < 2 ? [...l, ""] : l]; }));

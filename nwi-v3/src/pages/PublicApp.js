@@ -99,7 +99,7 @@ function BottomNav({ menu, tab, onSelect }) {
         {open && (
           <div className="more-sheet" id="nwi-more">
             {menu.more.map(page).map(t => <button key={t.id} className={`more-item${tab === t.id ? " active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => pick(t.id)}><span aria-hidden="true" style={{ fontSize:22 }}>{t.icon}</span>{t.label}</button>)}
-            <div role="group" aria-label="Colors" style={{ gridColumn:"1 / -1", display:"grid", gridTemplateColumns:"1fr 1.1fr 1.3fr", gap:8, paddingTop:4 }}>
+            <div role="group" aria-label="Colors" style={{ gridColumn:"1 / -1", display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, paddingTop:4 }}>
               {THEMES.map(t => <button key={t.id} className={`more-item${look === t.id ? " active" : ""}`} aria-pressed={look === t.id} style={{ flexDirection:"row", gap:5, minHeight:48, padding:"4px 5px" }} onClick={() => { setTheme(t.id); setLook(t.id); }}><span aria-hidden="true">{t.icon}</span>{t.label}</button>)}
             </div>
           </div>
@@ -773,7 +773,8 @@ export default function PublicApp({ onGoAdmin }) {
       <div style={{ maxWidth:680, margin:"0 auto", padding:"20px 16px calc(env(safe-area-inset-bottom) + 100px)", animation:"slideIn 0.2s ease" }} key={tab}>
 
         {waiting && <Loading/>}
-        {!waiting && tab===menu.bar[0] && tab!=="golf" && <div style={{ marginBottom:20 }}><MyDay T={T} roster={roster} players={(activePlayers.length?activePlayers:roster).map(p=>p.name).sort()} teamOf={n=>teamAssign[n]} rounds={rounds} schedule={schedule} meta={meta} ptsOf={ptsOf} fmtTime={fmtTime} onOpen={openTab}/></div>}
+        {/* My Day is only on the preview for now */}
+        {PRACTICE && !waiting && tab===menu.bar[0] && tab!=="golf" && <div style={{ marginBottom:20 }}><MyDay T={T} roster={roster} players={(activePlayers.length?activePlayers:roster).map(p=>p.name).sort()} teamOf={n=>teamAssign[n]} rounds={rounds} schedule={schedule} meta={meta} ptsOf={ptsOf} fmtTime={fmtTime} onOpen={openTab}/></div>}
         {tab==="golf" && <GolfTab T={T} roster={roster} drafts={drafts} history={history} stats={allTimeStats} year={meta?.year}/>}
 
         {/* ── LEADERBOARD ── */}

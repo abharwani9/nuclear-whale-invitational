@@ -1,11 +1,10 @@
-import { readable, shownTheme } from "./theme";
+import { readable, themeChoice } from "./theme";
 import { readTeams, teamsConfig, tint } from "./teams";
 
-test("the choice wins, and 'phone' follows the phone", () => {
-  expect(shownTheme("light", false)).toBe("light");
-  expect(shownTheme("dark", true)).toBe("dark");
-  expect(shownTheme("phone", true)).toBe("light");
-  expect(shownTheme("phone", false)).toBe("dark");
+test("the saved choice is used, and anything else is dark", () => {
+  localStorage.setItem("nwi_theme", "light"); expect(themeChoice()).toBe("light");
+  localStorage.setItem("nwi_theme", "phone"); expect(themeChoice()).toBe("dark");
+  localStorage.removeItem("nwi_theme"); expect(themeChoice()).toBe("dark");
 });
 test("bright team colors are only deepened on the light page", () => {
   expect(readable("#00aaff", "dark")).toBe("#00aaff");

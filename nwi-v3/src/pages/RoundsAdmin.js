@@ -7,7 +7,7 @@ import PickPlayers from "../components/PickPlayers";
 import { confirmAction } from "../components/ConfirmDialog";
 import { newMatchupId, useMatchups } from "../lib/useMatchups";
 import { cleanAssignments, matchPlayers, matchSides, names, resultLabel, showPts } from "../lib/teams";
-import { SCRAMBLE_PARTS, byFormat, isFull, newRows, pickedTeams, sameTeams, usedIn, withPlayers } from "../lib/pairing";
+import { SCRAMBLE_PARTS, byFormat, newRows, pickedTeams, sameTeams, stillFree, uneven, usedIn, withPlayers } from "../lib/pairing";
 
 const btn = { minHeight: 42, padding: "6px 14px", borderRadius: 10, border: "1px solid rgba(var(--ink-rgb),0.2)", background: "rgba(var(--ink-rgb),0.05)", color: "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" };
 const fire = { ...btn, border: "none", background: "linear-gradient(135deg,#e63e00,#f07800)", color: "#fff" };
@@ -17,6 +17,10 @@ const hint = { fontSize: 15, color: "var(--soft)", lineHeight: 1.35 };
 const row = { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" };
 const link = { ...btn, minHeight: 40, padding: "4px 2px", border: "none", background: "none", color: "var(--gold)" };
 const plural = (n) => `${n} match${n === 1 ? "" : "es"}`;
+// A match being put together survives folding the round, leaving the page or a reload, until it is added or cleared.
+const PICKS = "nwi_picks";
+const allPicks = () => { try { return JSON.parse(sessionStorage.getItem(PICKS)) || {}; } catch (e) { return {}; } };
+const keepPicks = (key, picked) => { try { sessionStorage.setItem(PICKS, JSON.stringify({ ...allPicks(), [key]: picked })); } catch (e) { /* storage is blocked */ } };
 const done = (e) => e.rows.every(r => r.m.winner);
 
 function Choices({ label, options, value, onPick }) {
@@ -66,15 +70,13 @@ function EditMatch({ entry, T, namesFor, onSave, onDelete, onClose }) {
 }
 
 function Format({ round, name, comp, entries, others, T, namesFor, meta, api, showToast }) {
-  const lastSize = entries.length ? Math.max(1, ...matchSides(entries[entries.length - 1].rows[0].m).map(id => names(entries[entries.length - 1].rows[0].m[id]).length)) : 2;
-  const [size, setSize] = useState(lastSize > 1 ? 2 : 1);
-  const [teams, setTeams] = useState(2);
-  const [picked, setPicked] = useState({});
+  const key = `${round.id}|${name}`, [tapped, setTapped] = useState(() => allPicks()[key] || {});
   const [twice, setTwice] = useState(false);
   const [editing, setEditing] = useState(null);
   const [points, setPoints] = useState({}); // for a type with no matches yet
   const used = usedIn(entries), everyone = T.list.flatMap(t => namesFor(t.id)), left = everyone.filter(n => !used.has(n));
-  const rule = { size, teams: Math.min(teams, T.count) };
+  const picked = stillFree(tapped, (id, n) => namesFor(id).includes(n) && (twice || !used.has(n))), sides = pickedTeams(picked);
+  const setPicked = (next) => { setTapped(next); keepPicks(key, next); };
 
   const rows = entries.flatMap(e => e.rows), parts = comp?.isScramble ? SCRAMBLE_PARTS : [["", meta?.compPts?.[comp?.id] || 2]];
   const worth = (label) => { const set = [...new Set(rows.filter(r => (r.m.subLabel || "") === label).map(r => String(r.m.pointsWorth ?? "")))]; return set.length > 1 ? null : set.length ? set[0] : points[label] ?? ""; };
@@ -83,9 +85,11 @@ function Format({ round, name, comp, entries, others, T, namesFor, meta, api, sh
   const add = async (groups) => {
     const values = Object.fromEntries(parts.map(([label]) => [label, Number(worth(label)) || ""]));
     const fresh = groups.flatMap(g => newRows({ picked: g, comp: comp || { name }, points: values, newId: newMatchupId })), ids = new Set(fresh.map(m => m.id));
-    if (await api.edit(round, list => [...list, ...fresh])) showToast(groups.length > 1 ? `${plural(groups.length)} added` : "Match added", false, () => api.edit(round, list => list.filter(m => !ids.has(m.id))));
+    const ok = await api.edit(round, list => [...list, ...fresh]);
+    if (ok) showToast(groups.length > 1 ? `${plural(groups.length)} added` : "Match added", false, () => api.edit(round, list => list.filter(m => !ids.has(m.id))));
+    return ok;
   };
-  const pick = (next) => { if (isFull(next, rule)) { setPicked({}); setTwice(false); add([next]); } else setPicked(next); };
+  const addPicked = async () => { setPicked({}); setTwice(false); if (!(await add([picked]))) setPicked(picked); }; // not saved: put them back
   const change = (entry, fn) => entry.group ? api.edit(round, list => list.flatMap(m => m.scrambleGroup === entry.group ? [fn(m)].filter(Boolean) : [m])) : api.editOne(round, entry.rows[0].index, fn);
   const save = async (entry, next) => {
     if (entry.rows.some(r => r.m.winner) && !sameTeams(entry.rows[0].m, next) && !(await confirmAction({ title: "Change which teams play?", message: "This match has a result. It will be cleared.", confirm: "Change", cancel: "Keep it" }))) return;
@@ -96,7 +100,7 @@ function Format({ round, name, comp, entries, others, T, namesFor, meta, api, sh
     setEditing(null); change(entry, () => null);
   };
 
-  const started = pickedTeams(picked).length > 0, finished = entries.filter(done).length;
+  const finished = entries.filter(done).length;
   const waiting = !entries.length ? "Tap players to start" : left.length ? `Not in yet: ${left.length > 3 ? `${left.length} players` : left.join(", ")}` : "Everyone's in";
   return (
     <Panel id={`format-${round.id}-${name}`} startOpen={!entries.length} title={`${comp?.icon || "🏅"} ${name || "No match type"}`} note={[entries.length > 0 && `${plural(entries.length)}${finished ? `, ${finished} finished` : ""}`, waiting].filter(Boolean).join(" · ")}>
@@ -107,15 +111,12 @@ function Format({ round, name, comp, entries, others, T, namesFor, meta, api, sh
       {!entries.length && others.map(o => <button key={o.name} type="button" style={{ ...btn, width: "100%", marginBottom: 8 }} onClick={() => add(o.entries.map(e => e.rows[0].m))}>Use the same matches as {o.name}</button>)}
 
       {!editing && (left.length > 0 || twice) && <>
-        <div style={{ ...row, margin: "10px 0 6px" }}>
-          <Choices label="Players a side" options={[[1, "Singles"], [2, "Pairs"]]} value={size} onPick={v => { setSize(v); setPicked({}); }}/>
-          {T.count === 3 && <Choices label="Teams in a match" options={[[2, "2 teams"], [3, "All 3"]]} value={teams} onPick={v => { setTeams(v); setPicked({}); }}/>}
-        </div>
-        <PickPlayers T={T} namesFor={namesFor} picked={picked} onChange={pick} size={rule.size} teams={rule.teams} used={twice ? undefined : used}/>
-        <div style={{ ...row, minHeight: 44, marginTop: 6 }}>
-          <span style={{ ...hint, flex: 1 }}>{started ? pickedTeams(picked).map(id => names(picked[id]).join(" & ")).join(" v ") : "The match is added as soon as both sides are full."}</span>
-          {pickedTeams(picked).length > 1 && <button type="button" style={fire} onClick={() => { add([picked]); setPicked({}); }}>Add as is</button>}
-          {started && <button type="button" style={btn} onClick={() => setPicked({})}>Clear</button>}
+        <div style={{ ...hint, margin: "10px 0 6px" }}>Tap who's playing, up to two from each team.</div>
+        <PickPlayers T={T} namesFor={namesFor} picked={picked} onChange={setPicked} size={2} teams={T.count} used={twice ? undefined : used}/>
+        <div style={{ ...row, minHeight: 44, marginTop: 8 }}>
+          {sides.length > 0 && <span style={{ flex: "1 0 100%", fontSize: 16, lineHeight: 1.3 }}>{sides.map((id, i) => <Fragment key={id}>{i > 0 && <span style={{ color: "var(--dim)" }}> v </span>}<b style={{ color: T.of(id).color }}>{names(picked[id]).join(" & ")}</b></Fragment>)}{sides.length > 1 && uneven(picked) && <span style={hint}> (uneven sides)</span>}</span>}
+          <button type="button" style={{ ...fire, flex: 1, opacity: sides.length < 2 ? 0.45 : 1 }} disabled={sides.length < 2} onClick={addPicked}>Add match</button>
+          {sides.length > 0 && <button type="button" style={btn} onClick={() => setPicked({})}>Clear</button>}
         </div>
       </>}
       <div style={{ ...row, justifyContent: "space-between" }}>

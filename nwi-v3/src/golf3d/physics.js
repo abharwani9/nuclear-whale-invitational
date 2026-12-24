@@ -121,6 +121,11 @@ export function preview({ from, lie, club, aim, power = 1, skills }) {
   const L = LIE[lie] || LIE.rough, loft = club.loft * Math.PI / 180, speed = speedFor(carryOf(club, skills) * power * L.power, club.loft), flat = speed * Math.cos(loft);
   return run({ from, vx: Math.sin(aim) * flat, vy: Math.cos(aim) * flat, vz: speed * Math.sin(loft), airOnly: true });
 }
+// How far a club goes at full power along the aim: where it comes down, or where a putt stops.
+export function reach({ from, lie, club, aim, skills }) {
+  const spot = club.id === "PT" ? run({ from, vx: Math.sin(aim) * PUTT_TOP, vy: Math.cos(aim) * PUTT_TOP, vz: 0, noCup: true }).final : preview({ from, lie, club, aim, skills }).final;
+  return { x: spot.x, y: spot.y, yards: Math.hypot(spot.x - from.x, spot.y - from.y) };
+}
 // The power that lands a shot (or rolls a putt) level with the flag.
 export function powerToPin({ from, lie, club, skills }) {
   const { pin } = HOLE, d = Math.hypot(pin.x - from.x, pin.y - from.y);

@@ -1,18 +1,15 @@
 // src/lib/theme.js
-// Light, dark, or whatever the phone is set to. The colors themselves are in src/theme.css.
+// Light or dark. The colors themselves are in src/theme.css.
 import { useSyncExternalStore } from "react";
 
 const KEY = "nwi_theme";
-export const THEMES = [{ id: "light", label: "Light Mode", icon: "☀️" }, { id: "dark", label: "Pat Mode", icon: "🌙👨🏿" }, { id: "phone", label: "Match my phone", icon: "📱" }];
-const phone = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
+export const THEMES = [{ id: "light", label: "Light Mode", icon: "☀️" }, { id: "dark", label: "Pat Mode", icon: "🌙👨🏿" }];
 const listeners = new Set();
 
 export const themeChoice = () => { try { const saved = localStorage.getItem(KEY); return THEMES.some(t => t.id === saved) ? saved : "dark"; } catch (e) { return "dark"; } };
-export const shownTheme = (choice = themeChoice(), phoneIsLight = !!phone?.matches) => (choice === "phone" ? (phoneIsLight ? "light" : "dark") : choice);
-
-let shown = shownTheme();
+let shown = themeChoice();
 function apply() {
-  shown = shownTheme();
+  shown = themeChoice();
   if (typeof document !== "undefined") {
     document.documentElement.dataset.theme = shown;
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", shown === "light" ? "#f6f4ef" : "#07090e");
@@ -21,7 +18,6 @@ function apply() {
 }
 export function setTheme(id) { try { localStorage.setItem(KEY, id); } catch (e) { /* storage is blocked, so it lasts until the app closes */ } apply(); }
 apply();
-phone?.addEventListener?.("change", apply);
 
 export const useTheme = () => useSyncExternalStore(tell => { listeners.add(tell); return () => listeners.delete(tell); }, () => shown, () => "dark");
 

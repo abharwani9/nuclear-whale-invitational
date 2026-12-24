@@ -1,13 +1,16 @@
-import { byFormat, canPick, isFull, newRows, tapPlayer, usedIn, withPlayers } from "./pairing";
+import { byFormat, canPick, newRows, stillFree, tapPlayer, uneven, usedIn, withPlayers } from "./pairing";
 
 let n = 0; const newId = () => `m${n++}`;
 const pairs = { size: 2, teams: 2 };
 const tapAll = (taps, rule) => taps.reduce((p, [id, name]) => tapPlayer(p, id, name, rule), {});
 
-test("a pairs match fills after two players from each of two teams", () => {
-  const three = tapAll([["nukes", "A"], ["nukes", "B"], ["whales", "C"]], pairs);
-  expect(isFull(three, pairs)).toBe(false);
-  expect(isFull(tapPlayer(three, "whales", "D", pairs), pairs)).toBe(true);
+test("picks stay as they are while more players are tapped", () => {
+  expect(tapAll([["nukes", "A"], ["whales", "C"], ["nukes", "B"]], pairs)).toEqual({ nukes: ["A", "B"], whales: ["C"] });
+});
+test("one side with more players than the other is pointed out", () => {
+  expect(uneven({ nukes: ["A"], whales: ["C"] })).toBe(false);
+  expect(uneven({ nukes: ["A", "B"], whales: ["C"] })).toBe(true);
+  expect(uneven({ nukes: ["A"], whales: [] })).toBe(false);
 });
 test("a third team or a third player can't join, and a second tap takes a player out", () => {
   const two = tapAll([["nukes", "A"], ["whales", "C"]], pairs);
@@ -17,8 +20,8 @@ test("a third team or a third player can't join, and a second tap takes a player
   expect(full.nukes).toEqual(["A", "B"]);
   expect(tapPlayer(full, "nukes", "A", pairs).nukes).toEqual(["B"]);
 });
-test("in singles, tapping a teammate swaps the player", () => {
-  expect(tapAll([["nukes", "A"], ["nukes", "B"]], { size: 1, teams: 2 }).nukes).toEqual(["B"]);
+test("picks kept from earlier lose anyone who is no longer free", () => {
+  expect(stillFree({ nukes: ["A", "B"], whales: ["C"] }, (id, n) => n !== "B" && n !== "C")).toEqual({ nukes: ["A"] });
 });
 test("an ordinary match is one row, a scramble is three that share players", () => {
   const picked = { nukes: ["A", "B"], whales: ["C", "D"], invitationals: [] };
