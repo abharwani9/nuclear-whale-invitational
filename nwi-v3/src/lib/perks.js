@@ -23,7 +23,7 @@ export const POWERUPS = {
   bottles: { name: "Poppin' Bottles", text: "A random big boost", use: "auto" },
 };
 export const TRAITS = {
-  hungover: { name: "Hungover start", text: "First 3 holes: wilder shots and worse putting, until the cart girl brings a drink" },
+  hungover: { name: "Hungover start", text: "First 3 holes: wilder shots and worse putting, until the cart girl brings a drink. A message tells players about the rough night" },
   slicer: { name: "Slices the ball", text: "About 7 in 10 full shots bend right (left if they're left-handed), some of them a lot" },
   nodriver: { name: "No driver in the bag", text: "Driver can't be picked all round" },
   rough: { name: "Bad from the rough", text: "From the rough: shorter, wilder and more mishits" },
