@@ -1,6 +1,7 @@
 /** @jest-environment node */
 import { HOLE, loadMap, seeded, setHole } from "./hole";
 import { CLUBS, skillsFor, swing } from "./physics";
+import { lookOf } from "./looks";
 import { cartComes, cartVisit, drink, endHole, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, startHole, takeShot } from "./quirks";
 import { perksOf } from "../lib/perks";
 
@@ -53,6 +54,10 @@ test("traits change clubs, slices and hangovers", () => {
 test("the cart girl comes every 2 to 3 holes and never on the last", () => {
   const g = begin("none"); let visits = 0, passed = 0; const random = seeded(4); for (let k = 0; k < 40; k++) { g.r.cart = 1; for (g.r.i = 0; g.r.i < 18; g.r.i++) if (cartComes(g.r)) { visits++; if (cartVisit(g.r, g.perks, random)) passed++; expect(g.r.i).toBeLessThan(17); } }
   expect(visits / 40).toBeGreaterThan(5); expect(passed / visits).toBeGreaterThan(0.25); expect(passed / visits).toBeLessThan(0.5); expect([MENUS.milk.length, MENUS.dry.length, MENUS.big.map(m => m[1])]).toEqual([1, 2, [2, 4]]);
+});
+test("a left-handed slice goes left", () => {
+  setHole("owls", 1); const miss = (lefty) => { let x = 0; for (let k = 1; k <= 30; k++) x += hit(begin("none", ["slicer"]), { lefty, wind: { x: 0, y: 0 } }, k).shot.path.slice(-1)[0].x / 30; return x; };
+  expect(miss(true)).toBeLessThan(-5); expect(miss(false)).toBeGreaterThan(5); expect(lookOf("Patrick McGlew").lefty).toBe(true);
 });
 test("John rages, James hugs trees, Akash limps", () => { expect(perksOf("John Hickey").traits).toContain("rage"); expect(perksOf("James Curtis").traits).toContain("treehug"); expect(perksOf("Akash Bharwani").traits).toContain("limp"); });
 test("picking up costs double par, and only Pat can do it before hitting a shot", () => {

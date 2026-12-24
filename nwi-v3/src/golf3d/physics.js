@@ -99,8 +99,9 @@ const mishitKind = (r, lie) => (r < (lie === "bunker" ? 0.2 : 0.45) ? "top" : r 
 
 // power 0..1 from the meter; miss is -1..1, where 0 is a perfect strike (right is positive).
 // mods come from powerups, traits and drinks: power and wild multiply, slice adds degrees to the right, mishit scales the odds.
+// side is -1 for a left-handed golfer, whose late hits, slices and shanks go left.
 export function swing({ from, lie, club, aim, power, miss, skills, wind, random = Math.random, mods = {} }) {
-  const { power: push = 1, wild = 1, slice = 0, mishit = 1, low = false, putt = 1 } = mods;
+  const { power: push = 1, wild = 1, slice = 0, mishit = 1, low = false, putt = 1, side = 1 } = mods;
   const L = LIE[lie] || LIE.rough;
   if (club.id === "PT") {
     const v = PUTT_TOP * Math.sqrt(power) * (1 + gauss(random) * skills.touch * 1.5 * putt), a = aim + (gauss(random) * skills.putt * putt) * Math.PI / 180;
@@ -110,8 +111,8 @@ export function swing({ from, lie, club, aim, power, miss, skills, wind, random 
   const lost = kind === "top" ? 0.55 : kind === "chunk" ? 0.45 + random() * 0.2 : kind === "shank" ? 0.72 : 1, off = kind === "shank" ? 26 + random() * 18 : 0;
   const carry = push * carryOf(club, skills) * Math.max(0.05, power) * L.power * (1 - 0.1 * Math.abs(miss)) * (1 + gauss(random) * skills.touch * L.wild);
   const speed = speedFor(carry * (low ? 0.94 : 1), low ? Math.min(club.loft, 11) : club.loft) * lost, up = kind === "top" ? 0.04 : loft;
-  const a = aim + (off + miss * 4.5 + slice + gauss(random) * skills.wild * L.wild * wild) * Math.PI / 180, flat = speed * Math.cos(up);
-  const shot = run({ from, vx: Math.sin(a) * flat, vy: Math.cos(a) * flat, vz: speed * Math.sin(up), wind: low ? undefined : wind, curve: miss * 9 + slice * 1.2, spin: club.spin, random, noTrees: low });
+  const a = aim + (side * (off + miss * 4.5 + slice) + gauss(random) * skills.wild * L.wild * wild) * Math.PI / 180, flat = speed * Math.cos(up);
+  const shot = run({ from, vx: Math.sin(a) * flat, vy: Math.cos(a) * flat, vz: speed * Math.sin(up), wind: low ? undefined : wind, curve: side * (miss * 9 + slice * 1.2), spin: club.spin, random, noTrees: low });
   return { ...shot, kind };
 }
 

@@ -15,7 +15,7 @@ const LOOKS = {
   "john hickey": { skin: "#dba98a", hair: "short", hairColor: "#6b4a30", hat: "cap", hatColor: "#3b4354", beard: "stubble" },
   "josh pritchard": { skin: "#e2b090", hair: "short", hairColor: "#6a4a2e", hat: "bucket", hatColor: "#b99f6b", glasses: true, build: 1.1 },
   "matt sirois": { skin: "#ddae90", hair: "swept", hairColor: "#1f1713", beard: "stubble" },
-  "patrick mcglew": { skin: "#8a5638", hair: "short", hairColor: "#17120f", beard: "stubble", build: 1.24 },
+  "patrick mcglew": { skin: "#8a5638", hair: "short", hairColor: "#17120f", beard: "stubble", build: 1.24, lefty: true },
   "spencer ritchie": { skin: "#e0b193", hair: "short", hairColor: "#2b201a", hat: "fedora", hatColor: "#a89a80", beard: "mustache" },
   "will sirois": { skin: "#dcab8c", hair: "swept", hairColor: "#3a2d26", hat: "headband", hatColor: "#f4f4f0", beard: "short" },
 };

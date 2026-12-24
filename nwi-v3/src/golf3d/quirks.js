@@ -26,8 +26,8 @@ export function powerButton(r, perks, { lie, club, from }) {
 }
 export function spend(r) { r.left -= 1; r.used = true; }
 
-function mods(r, perks, { lie, club, power, armed, random }) {
-  const has = (t) => perks.traits.includes(t), putt = club.id === "PT", drive = lie === "tee" && HOLE.par > 3, m = { power: 1, wild: 1, slice: 0, mishit: 1, putt: 1, low: false }, notes = [], times = (k, v) => { m[k] *= v; };
+function mods(r, perks, { lie, club, power, armed, lefty, random }) {
+  const has = (t) => perks.traits.includes(t), putt = club.id === "PT", drive = lie === "tee" && HOLE.par > 3, m = { power: 1, wild: 1, slice: 0, mishit: 1, putt: 1, low: false, side: lefty ? -1 : 1 }, notes = [], times = (k, v) => { m[k] *= v; };
   if (r.fx && !putt) { times("power", r.fx.power); times("wild", r.fx.wild); }
   if (r.hurt) times("power", 0.9);
   if (has("hungover") && r.i < 3 && !r.drinks) { times("wild", 1.45); times("putt", 1.5); times("power", 0.95); }
@@ -43,7 +43,7 @@ function mods(r, perks, { lie, club, power, armed, random }) {
     if (sour) { times("wild", 3.2); times("power", 0.8); times("mishit", 2.5); times("putt", 3); notes.push(["Bad vibes", "That one was never going well."]); }
     else { times("wild", 0.5); times("mishit", 0.25); times("putt", 0.5); notes.push(["Good vibes", ""]); }
   }
-  if (has("slicer") && !putt && (perks.power !== "vibes" || sour) && random() < 0.72) { m.slice = 4 + random() * 9; if (m.slice > 9) notes.push(["Hard slice!", "It bends hard right."]); }
+  if (has("slicer") && !putt && (perks.power !== "vibes" || sour) && random() < 0.72) { m.slice = 4 + random() * 9; if (m.slice > 9) notes.push(["Hard slice!", `It bends hard ${lefty ? "left" : "right"}.`]); }
   if (has("injury") && !r.hurt && !putt && random() < 0.03) { r.hurt = true; times("power", 0.9); notes.push(["Tweaked something", "10% less power from here on."]); }
   if (perks.power === "bigdawg" && drive && club.id === "DR" && random() < 0.35) { m.yards = 300 + random() * 100; notes.push(["BIG DAWG!", "Get out of the way."]); }
   if (perks.power === "bottles" && !putt && power > 0.8 && random() < 0.25) { times("power", 1.15 + random() * 0.25); times("wild", 0.7); notes.push(["Poppin' Bottles!", "A big boost out of nowhere."]); }
@@ -53,7 +53,7 @@ function mods(r, perks, { lie, club, power, armed, random }) {
 }
 
 // Works out one shot, with whatever the golfer brings to it. Changes r for anything used up.
-export function takeShot(r, perks, { from, lie, club, aim, power, full = 1, hint, miss, skills, wind, armed = false, random = Math.random }) {
+export function takeShot(r, perks, { from, lie, club, aim, power, full = 1, hint, miss, skills, wind, armed = false, lefty = false, random = Math.random }) {
   const putt = club.id === "PT", real = power * full, d = far(from), first = r.i === 0 && r.cur.n === 0;
   if (armed) spend(r);
   if (r.distracted > 0 && !putt) r.distracted -= 1;
@@ -65,7 +65,7 @@ export function takeShot(r, perks, { from, lie, club, aim, power, full = 1, hint
   if (perks.power === "consistent" && !putt) return { shot: stopAt({ from, aim, yards: Math.max(3, 100 * Math.min(1, real / 0.97)) }), notes: real > 0.95 ? [["Mr. Consistent", "100 yards. Dead straight."]] : [] };
   if (armed && perks.power === "flop") return { shot: stopAt({ from, aim, yards: clamp(hint ? d * power / hint : 90 * power, 2, 95), high: 0.55 }), notes: [["Flop Shot", "Up, down, dead."]] };
 
-  const { m, notes } = mods(r, perks, { lie, club, power, armed, random });
+  const { m, notes } = mods(r, perks, { lie, club, power, armed, lefty, random });
   if (m.yards) m.power = m.yards / Math.max(1, skills.drive * 0.93 * club.share) / 1.09;
   let shot = swing({ from, lie, club, aim, power: Math.max(0.01, real), miss, skills, wind, random, mods: m });
   if (perks.power === "boatday" && shot.surface === "water") { const skip = skipWater(shot, from); if (skip) { shot = skip; if (perks.traits.includes("sealegs")) r.sway = 2; notes.unshift(["Boat Day!", "Skipped it right across."]); } }

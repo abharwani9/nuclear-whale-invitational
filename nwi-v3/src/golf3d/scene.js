@@ -3,7 +3,7 @@
 import {
   ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
   DataTexture, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RGBAFormat, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
+  MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, RGBAFormat, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
   Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -98,14 +98,27 @@ function forest() {
     ghost.count = 0; ghost.frustumCulled = false; ghost.setColorAt(0, c.set("#fff")); mesh.ghost = ghost; ghosts.push(ghost); group.add(ghost);
   });
   // Any tree between the camera and the golfer turns see-through: the ball stays in view, and so does what it could hit.
-  const none = new Matrix4().makeScale(0, 0, 0);
-  const open = (from, aim) => {
-    const sin = Math.sin(aim), cos = Math.cos(aim), next = stand.filter(({ t }) => { const dx = t.x - from.x, dy = t.y - from.y, along = clamp(dx * sin + dy * cos, -8, 3); return Math.hypot(dx - along * sin, dy - along * cos) < t.wide + 1.3; });
-    if (next.length === hidden.length && next.every((s, i) => s === hidden[i])) return;
-    hidden.forEach(s => s.mesh.setMatrixAt(s.i, s.matrix)); next.forEach(s => s.mesh.setMatrixAt(s.i, none)); [...hidden, ...next].forEach(s => { s.mesh.instanceMatrix.needsUpdate = true; }); hidden = next;
-    ghosts.forEach(g => { g.count = 0; }); next.forEach(s => { const g = s.mesh.ghost; s.mesh.getColorAt(s.i, c); g.setMatrixAt(g.count, s.matrix); g.setColorAt(g.count++, c); }); ghosts.forEach(g => { g.instanceMatrix.needsUpdate = true; g.instanceColor.needsUpdate = true; });
+  const none = new Matrix4().makeScale(0, 0, 0); let bare = false; // bare: hidden completely, not see-through
+  const swap = (next, gone) => {
+    if (gone === bare && next.length === hidden.length && next.every((s, i) => s === hidden[i])) return;
+    hidden.forEach(s => s.mesh.setMatrixAt(s.i, s.matrix)); next.forEach(s => s.mesh.setMatrixAt(s.i, none)); [...hidden, ...next].forEach(s => { s.mesh.instanceMatrix.needsUpdate = true; }); hidden = next; bare = gone;
+    ghosts.forEach(g => { g.count = 0; }); if (!gone) next.forEach(s => { const g = s.mesh.ghost; s.mesh.getColorAt(s.i, c); g.setMatrixAt(g.count, s.matrix); g.setColorAt(g.count++, c); }); ghosts.forEach(g => { g.instanceMatrix.needsUpdate = true; g.instanceColor.needsUpdate = true; });
   };
-  return { group, open };
+  const open = (from, aim) => {
+    const sin = Math.sin(aim), cos = Math.cos(aim); swap(stand.filter(({ t }) => { const dx = t.x - from.x, dy = t.y - from.y, along = clamp(dx * sin + dy * cos, -8, 3); return Math.hypot(dx - along * sin, dy - along * cos) < t.wide + 1.3; }), false);
+  };
+  // For scenes between shots: takes away every tree whose branches reach the space from the camera to the golfer.
+  const clear = (eye, spot, hugged) => { const dx = spot.x - eye.x, dy = spot.y - eye.y, l = dx * dx + dy * dy || 1; swap(stand.filter(({ t }) => { const u = clamp(((t.x - eye.x) * dx + (t.y - eye.y) * dy) / l, 0, 1); return t === hugged || Math.hypot(t.x - eye.x - dx * u, t.y - eye.y - dy * u) < t.wide * 1.15 + 0.5; }), true); };
+  // The hugged tree: a trunk that fits a pair of arms, with only the branches well above head height. A bush becomes a slim shrub.
+  const huggable = (t, size) => {
+    const s = stand.find(s => s.t === t), g = new Group(), y0 = t.base + (t.bush ? t.tall * 0.35 : 0), mat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: DoubleSide }); s.mesh.getColorAt(s.i, mat.color);
+    const top = new Mesh(s.mesh.geometry.clone(), mat); top.receiveShadow = true; g.add(top);
+    if (t.bush) { top.position.set(t.x, y0 - 0.1, -t.y); top.scale.set(size, 2.1 * size, size); top.castShadow = true; return g; }
+    top.matrixAutoUpdate = false; top.matrix.copy(s.matrix); mat.clippingPlanes = [new Plane(new Vector3(0, 1, 0), -(y0 + 3.3))];
+    const bark = rag(new CylinderGeometry(0.17 * size, 0.2 * size, 4.6, 14, 10), 0.022, 5), foot = new CylinderGeometry(0.2 * size, 0.33 * size, 0.4, 14), trunk = new MeshStandardMaterial({ color: t.pine ? "#5b4330" : "#8d8474", roughness: 1, flatShading: true });
+    [[bark, 2.2], [foot, 0.1]].forEach(([geo, up]) => { const o = new Mesh(geo, trunk); o.position.set(t.x, y0 + up, -t.y); o.castShadow = o.receiveShadow = true; g.add(o); }); return g;
+  };
+  return { group, open, clear, huggable };
 }
 
 function skyAndHills() {
@@ -298,10 +311,10 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
       for (let i = 0; i < 9000 && n < 5200; i++) { const a = r() * 6.28, d = 0.35 + Math.sqrt(r()) * 13, x = from.x + Math.cos(a) * d, y = from.y + Math.sin(a) * d; const s = surfaceAt(x, y); if (s !== "rough") continue; o.position.copy(at(x, y, -0.015)); o.rotation.set((r() - 0.5) * 0.5, r() * 6.28, (r() - 0.5) * 0.5); o.scale.setScalar(0.7 + r() * 0.9); o.updateMatrix(); grass.setMatrixAt(n, o.matrix); grass.setColorAt(n, tint.setHSL(0.24 + r() * 0.05, 0.62, 0.2 + r() * 0.12)); n++; }
       grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     },
-    turn(from, aim) { woods.open(from, aim); const p = at(from.x, from.y), g = man.group; g.position.set(p.x - Math.cos(aim) * man.toBall, height(from.x - Math.cos(aim) * man.toBall, from.y + Math.sin(aim) * man.toBall), p.z - Math.sin(aim) * man.toBall); g.rotation.y = -aim; },
+    turn(from, aim) { woods.open(from, aim); const p = at(from.x, from.y), g = man.group, off = man.toBall * man.hand; g.position.set(p.x - Math.cos(aim) * off, height(from.x - Math.cos(aim) * off, from.y + Math.sin(aim) * off), p.z - Math.sin(aim) * off); g.rotation.y = -aim + (man.hand < 0 ? Math.PI : 0); },
     // Stands the golfer on a bobbing surfboard beside a ball in the water.
     surf(from, aim, t) {
-      const g = man.group, board = prop("board").group, bob = Math.sin(t * 2.1) * 0.035, x = from.x - Math.cos(aim) * man.toBall, y = from.y + Math.sin(aim) * man.toBall, up = Math.max(floatAt(from.x, from.y), height(x, y)) + 0.05 + bob;
+      const g = man.group, board = prop("board").group, bob = Math.sin(t * 2.1) * 0.035, x = from.x - Math.cos(aim) * man.toBall * man.hand, y = from.y + Math.sin(aim) * man.toBall * man.hand, up = Math.max(floatAt(from.x, from.y), height(x, y)) + 0.05 + bob;
       board.visible = g.visible; board.position.set(x, up, -y); board.rotation.set(Math.sin(t * 1.7) * 0.03, Math.PI / 2 - aim, 0); g.position.y = up + 0.05;
     },
     aimAt(spot, from, putting) {
@@ -318,6 +331,8 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
     showRead(from) { if (from) read.show(from); else read.hide(); },
     hideMan() { man.group.visible = false; }, pullFlag(out) { flag.pole.visible = flag.flag.visible = !out; },
     prop, putAway() { Object.values(props).forEach(p => { p.group.visible = false; }); },
+    // Swaps a tree for one the golfer can get their arms around.
+    hug(tree) { renderer.localClippingEnabled = true; if (props.tree) scene.remove(props.tree.group); props.tree = { group: woods.huggable(tree, man.size), tree }; scene.add(props.tree.group); },
     // Puts the golfer behind the wheel of a cart.
     seat(cart) { const c = cart.group, a = c.rotation.y, g = man.group; g.visible = true; g.position.set(c.position.x - 0.3 * Math.cos(a) + 0.24 * Math.sin(a), c.position.y - 0.12, c.position.z + 0.3 * Math.sin(a) + 0.24 * Math.cos(a)); g.rotation.set(0, a, 0); },
     // Stands the golfer at a spot, facing a direction (radians clockwise from the green).
@@ -326,12 +341,12 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
     view(kind, d, snap) {
       const { from, aim, p, heading } = d;
       if (kind !== "hello" && kind !== "act") fill.intensity = 0;
-      if (kind === "address") { const putt = d.putting, back = putt ? 3.9 : 6.2, side = putt ? -0.35 : -0.5, x = from.x - Math.sin(aim) * back + Math.cos(aim) * side, y = from.y - Math.cos(aim) * back - Math.sin(aim) * side, base = floatAt(from.x, from.y); wantEye.set(x, Math.max(topAt(x, y) + 0.8, base + (putt ? 1.75 : 2.35)), -y); wantLook.set(from.x + Math.sin(aim) * (putt ? 5 : 40), putt ? base - 0.75 : base - 2.4 + (d.spot ? (height(d.spot.x, d.spot.y) - base) * 0.16 : 0), -(from.y + Math.cos(aim) * (putt ? 5 : 40))); }
+      if (kind === "address") { const putt = d.putting, back = putt ? 3.9 : 6.2, side = (putt ? -0.35 : -0.5) * man.hand, x = from.x - Math.sin(aim) * back + Math.cos(aim) * side, y = from.y - Math.cos(aim) * back - Math.sin(aim) * side, base = floatAt(from.x, from.y); wantEye.set(x, Math.max(topAt(x, y) + 0.8, base + (putt ? 1.75 : 2.35)), -y); wantLook.set(from.x + Math.sin(aim) * (putt ? 5 : 40), putt ? base - 0.75 : base - 2.4 + (d.spot ? (height(d.spot.x, d.spot.y) - base) * 0.16 : 0), -(from.y + Math.cos(aim) * (putt ? 5 : 40))); }
       else if (kind === "flight") { const back = d.back, x = p.x - Math.sin(heading) * back, y = p.y - Math.cos(heading) * back; wantEye.set(x, topAt(x, y) + clamp(back * 0.3, 1.4, 5) + Math.max(0, p.z - height(p.x, p.y)) * 0.75, -y); wantLook.set(p.x, p.z, -p.y); }
-      else if (kind === "hello") { const m = man.group.position, up = man.size, c = Math.cos(aim), s = Math.sin(aim), ahead = 1.15 - d.u * 0.5; wantEye.set(m.x + (c * 1.75 + s * ahead) * up, m.y + 1.62 * up, m.z + (s * 1.75 - c * ahead) * up); wantLook.set(m.x + c * 0.25 * up, m.y + 1.34 * up, m.z + s * 0.25 * up); fill.intensity = 2.2; fill.target.position.copy(m); fill.position.copy(wantEye); }
+      else if (kind === "hello") { const m = man.group.position, up = man.size, c = Math.cos(aim), s = Math.sin(aim), h = man.hand, ahead = 1.15 - d.u * 0.5; wantEye.set(m.x + (c * 1.75 * h + s * ahead) * up, m.y + 1.62 * up, m.z + (s * 1.75 * h - c * ahead) * up); wantLook.set(m.x + c * 0.25 * h * up, m.y + 1.34 * up, m.z + s * 0.25 * h * up); fill.intensity = 2.2; fill.target.position.copy(m); fill.position.copy(wantEye); }
       else if (kind === "tour") { const u = d.u, y = -20 + (GREEN.y - 15) * u, x = centerAt(y) + 26 * Math.sin(u * 3); const ahead = Math.min(y + 75, GREEN.y); wantEye.set(x, Math.max(topAt(x, y), topAt(x, y + 25)) + 31 - 14 * u, -y); wantLook.set(centerAt(ahead), topAt(centerAt(ahead), ahead), -(y + 75)); }
       // Watches something from the front quarter: d.x, d.y, facing d.dir, from d.far yards away.
-      else if (kind === "act") { const a = d.dir + (d.off ?? 0.6), x = d.x + Math.sin(a) * d.far, y = d.y + Math.cos(a) * d.far; wantEye.set(x, topAt(x, y) + (d.up ?? 1.7), -y); wantLook.set(d.x, topAt(d.x, d.y) + (d.mid ?? 1.15), -d.y); fill.intensity = 1.4; fill.target.position.copy(man.group.position); fill.position.copy(wantEye); }
+      else if (kind === "act") { const a = d.dir + (d.off ?? 0.6), x = d.x + Math.sin(a) * d.far, y = d.y + Math.cos(a) * d.far; wantEye.set(x, topAt(x, y) + (d.up ?? 1.7), -y); wantLook.set(d.x, topAt(d.x, d.y) + (d.mid ?? 1.15), -d.y); fill.intensity = 1.4; fill.target.position.copy(man.group.position); fill.position.copy(wantEye); woods.clear({ x, y }, d, props.tree?.group.visible ? props.tree.tree : null); }
       const k = snap ? 1 : 1 - Math.exp(-d.dt * (kind === "flight" ? 3.2 : 4.5)); eye.lerp(wantEye, k); look.lerp(wantLook, snap ? 1 : 1 - Math.exp(-d.dt * 7)); camera.position.copy(eye); camera.lookAt(look);
     },
     draw(t, dt) {

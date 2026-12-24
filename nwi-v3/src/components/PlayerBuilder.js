@@ -87,6 +87,8 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
         <div role="group" aria-label="Extras" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{Object.entries({ chain: "Gold chain", watch: "Watch", earring: "Earring", cigar: "Cigar" }).map(([id, text]) => <button key={id} type="button" aria-pressed={!!look[id]} style={pill(!!look[id])} onClick={() => dress({ [id]: !look[id] })}>{text}</button>)}</div>
       </>}
       {tab === "body" && <>
+        <Pills name="Plays" list={{ "": "Right-handed", left: "Left-handed" }} value={look.lefty ? "left" : ""} onPick={v => dress({ lefty: !!v })}/>
+        <div style={{ fontSize: 14, marginTop: 6, color: "rgba(255,255,255,0.7)" }}>{look.lefty ? "Slices, shanks and late swings go left." : "Slices, shanks and late swings go right."}</div>
         <Slide name="Height" value={look.size || 1} min={0.5} max={1.15} onPick={size => dress({ size })}/>
         <Slide name="Overall build" value={look.build || 1} min={0.8} max={1.4} onPick={build => dress({ build })}/>
         <Slide name="Shoulders" value={look.shoulders || 1} min={0.85} max={1.25} onPick={shoulders => dress({ shoulders })}/>

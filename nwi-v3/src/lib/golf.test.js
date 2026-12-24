@@ -12,7 +12,7 @@ test("leaderboard keeps one best round per person, for one course", () => {
 
 test("team race averages each side and handles an empty one", () => {
   const board = leaderboard([round("A", 71), round("B", 74)], "x", "all");
-  expect(teamRace(board, n => ({ A: "nukes", B: "nukes" }[n]))).toEqual({ nukes: { players: 2, score: 2.5 }, whales: { players: 0, score: null }, invitationals: { players: 0, score: null } });
+  expect(teamRace(board, n => ({ A: "nukes", B: "nukes" }[n]))).toEqual({ nukes: { players: 2, score: 72.5 }, whales: { players: 0, score: null }, invitationals: { players: 0, score: null } });
 });
 
 test("golfers use their latest real team and count titles from the year's draft", () => {

@@ -1,8 +1,8 @@
 // src/golf3d/golfer.js
 // Models a golfer from their look (see looks.js), plus the turning preview used in admin. Yards; the golfer faces +x.
 import {
-  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, SphereGeometry, TorusGeometry, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshBasicMaterial,
+  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Quaternion, SRGBColorSpace, Scene, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -172,7 +172,7 @@ export function golfer({ color, name, look, badge }) {
   add(chest, loft([[0.05, hang * 0.6, 0, front + 0.005 + Math.max(0, hang * 0.6), 0.158 * waist, 2.5], [0.12, hang, 0, front + 0.006 + Math.max(0, hang), 0.158 * waist, 2.5], [0.22, 0.004 + hang * 0.7, 0, 0.12 * mix(1, waist, 0.8) + Math.max(0, hang * 0.7), mix(0.158 * waist, 0.178 * sh, 0.45), 2.6], [0.32, 0.008, 0, 0.128 * mix(1, wide, 0.7), 0.185 * sh, 2.8], [0.4, 0.004, 0, 0.126 * mix(1, wide, 0.6), 0.2 * sh, 2.8], [0.46, -0.006, 0, 0.112, 0.206 * sh, 2.6], [0.505, -0.012, 0, 0.094, 0.182 * sh, 2.4], [0.535, -0.01, 0, 0.078, 0.128, 2.2], [0.562, 0, 0, 0.063, 0.082]], 32), shirt, 0, 0, 0);
   add(chest, loft([[0.55, 0.002, 0, 0.0665, 0.084], [0.576, 0.006, 0, 0.0585, 0.066], [0.579, 0.006, 0, 0.055, 0.062]], 26), trim, 0, 0, 0); add(chest, new CylinderGeometry(0.05, 0.056, 0.17, 20), skin, 0.008, 0.61, 0);
   const placket = add(chest, new BoxGeometry(0.006, 0.13, 0.03), trim, 0.119 * mix(1, wide, 0.65) + 0.004, 0.465, 0); placket.rotation.z = 0.17; [0.505, 0.46, 0.415].forEach((y, i) => add(chest, new SphereGeometry(0.0055, 8, 6), dark, 0.115 * mix(1, wide, 0.65) + 0.004 + i * 0.0075, y, 0));
-  const flat = (map, w, h, parent, x, y, z, turn) => { const o = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: true, toneMapped: false, color: "#e9e9e9" })); o.position.set(x, y, z); o.rotation.y = turn; parent.add(o); return o; };
+  const flat = (map, w, h, parent, x, y, z, turn) => { const o = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: true, toneMapped: false, color: "#e9e9e9" })); o.position.set(x, y, z); o.rotation.y = turn; if (look.lefty) o.scale.x = -1; parent.add(o); return o; };
   const logo = badge && !look.shirt ? patch(badge) : null, rear = -0.121 * mix(1, wide, 0.7) - 0.004;
   if (name) flat(label(name, new Color(shirtColor).getHSL({}).l > 0.72 ? "#20242c" : "#ffffff"), 0.26, 0.13, chest, Math.min(rear, -0.12 * mix(1, waist, 0.8) - 0.003), logo ? 0.255 : 0.34, 0, -Math.PI / 2);
   if (logo) { flat(logo, 0.125, 0.125, chest, rear - 0.002, 0.385, 0, -Math.PI / 2); flat(logo, 0.08, 0.08, chest, 0.133 * mix(1, wide, 0.65) + 0.004, 0.4, -0.085 * sh, Math.PI / 2 + 0.12).rotation.order = "YXZ"; }
@@ -196,13 +196,26 @@ export function golfer({ color, name, look, badge }) {
   wrist.position.y = -0.62; arms.add(wrist);
   const shaft = add(wrist, new CylinderGeometry(0.009, 0.007, 1, 6).translate(0, -0.5, 0), steel, 0, 0, 0), grip = add(wrist, new CylinderGeometry(0.016, 0.013, 0.26, 8), dark, 0, -0.05, 0);
   const wood = add(wrist, new SphereGeometry(0.065, 14, 10), dark, 0.03, 0, 0), iron = add(wrist, new CylinderGeometry(0.045, 0.045, 0.018, 12).rotateX(Math.PI / 2), steel, 0.03, 0, 0);
-  wood.scale.set(1.25, 0.65, 0.9); iron.scale.set(1.1, 0.8, 1); g.add(body);
+  wood.scale.set(1.25, 0.65, 0.9); iron.scale.set(1.1, 0.8, 1); 
+  // A left-handed golfer is the mirror image. Lettering and logos are flipped back so they still read.
+  const mirror = new Group(); if (look.lefty) mirror.scale.z = -1; mirror.add(body); g.add(mirror);
+ 
   const reach = () => { // stretch the club to the ground, whatever the pose
     const y = 1.42 - 0.62 * Math.cos(0.52), len = (y - 0.05) / Math.cos(0.52); shaft.scale.y = len; wood.position.y = iron.position.y = -len; return 0.14 + Math.sin(0.52) * (0.62 + len);
   };
+  // Bent arms that wrap around a tree trunk. Made the first time they are needed.
+  let wrap = null; const wrapArms = () => {
+    wrap = new Group(); body.add(wrap);
+    [-1, 1].forEach(s => {
+      const path = new CatmullRomCurve3([[-0.05, 1.42, 0.175 * sh], [0.1, 1.39, 0.31], [0.3, 1.36, 0.33], [0.48, 1.38, 0.24], [0.57, 1.41, s > 0 ? 0.07 : 0.11]].map(([x, y, z]) => new Vector3(x, y + (s > 0 ? 0.03 : -0.05), z * s))), part = (a, b) => new CatmullRomCurve3([0, 0.25, 0.5, 0.75, 1].map(u => path.getPoint(mix(a, b, u))));
+      add(wrap, new TubeGeometry(part(0.02, 0.97), 24, 0.04 * mix(1, big, 0.5), 12), skin, 0, 0, 0);
+      const top = path.getPoint(0), hand = path.getPoint(1), bare = look.sleeveless; add(wrap, new SphereGeometry(0.066 * big, 16, 12), bare ? skin : shirt, top.x, top.y, top.z); add(wrap, new TubeGeometry(part(0, 0.42), 14, (bare ? 0.054 : 0.066) * big, 14), bare ? skin : shirt, 0, 0, 0);
+      if (!bare) add(wrap, new TubeGeometry(part(0.4, 0.43), 3, 0.068 * big, 14), trim, 0, 0, 0); add(wrap, new SphereGeometry(0.044, 14, 10), s < 0 ? white : skin, hand.x, hand.y, hand.z).scale.set(0.7, 0.9, 1.25);
+    });
+  };
   const toBall = reach() * size + 0.03; g.scale.setScalar(size); let held = "DR";
   const man = {
-    group: g, toBall, size,
+    group: g, toBall, size, hand: look.lefty ? -1 : 1, // hand: -1 stands on the other side of the ball
     greet(on) { head.rotation.z = on ? 0.42 : 0; },
     club(id) { held = id; const isWood = id === "DR" || id === "3W"; wrist.visible = !!id; grip.visible = true; wood.visible = isWood; iron.visible = !isWood; },
     // turn: radians of the arms around the shoulders. Negative is the backswing, positive the follow-through.
@@ -212,9 +225,11 @@ export function golfer({ color, name, look, badge }) {
     },
     // Acting between shots. Call with no kind to stand ready again.
     act(kind, t = 0) {
-      spread({ rage: 0.5, walk: 0.42, limp: 0.42, kick: 0.6, nap: 0.7, hug: 0.3, drive: 0.12 }[kind] || 0);
-      if (!kind) { hinge.rotation.z = 0.52; chest.rotation.set(0, 0, -0.36); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); head.rotation.set(0, 0, 0); legs.forEach(l => l.rotation.set(0, 0, 0)); wrist.visible = !!held; return; }
-      if (kind === "hug") { wrist.visible = false; hinge.rotation.z = 1.5; chest.rotation.z = -0.04 + Math.sin(t * 2.4) * 0.03; head.rotation.set(0.35, 0, -0.1); body.rotation.x = Math.sin(t * 2.4) * 0.05; }
+      spread({ rage: 0.5, walk: 0.42, limp: 0.42, kick: 0.6, nap: 0.7, drive: 0.12 }[kind] || 0);
+      // Start from standing ready, so nothing is left over from the swing or the last scene.
+      arms.rotation.x = wrist.rotation.x = 0; hinge.rotation.z = 0.52; chest.rotation.set(0, 0, -0.36); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); head.rotation.set(0, 0, 0); legs.forEach(l => l.rotation.set(0, 0, 0)); wrist.visible = !!held; arms.visible = kind !== "hug";
+      if (kind === "hug" && !wrap) wrapArms(); if (wrap) wrap.visible = kind === "hug"; if (!kind) return;
+      if (kind === "hug") { chest.rotation.z = -0.06; head.rotation.set(0.16 + Math.sin(t * 2.4) * 0.05, -1.05, 0); body.rotation.x = Math.sin(t * 2.4) * 0.025; } // cheek on the trunk, swaying a little
       if (kind === "rage") { const beat = Math.abs(Math.sin(t * 7)); hinge.rotation.z = 0.5 + beat * 1.5; chest.rotation.z = -0.5 + beat * 0.4; head.rotation.set(Math.sin(t * 34) * 0.12, Math.sin(t * 27) * 0.25, 0.3); body.position.y = Math.max(0, Math.sin(t * 14)) * 0.06; }
       if (kind === "walk" || kind === "limp") { const k = t * (kind === "limp" ? 5 : 7), bad = kind === "limp" ? 1 : 0; wrist.visible = false; hinge.rotation.z = 0.15; chest.rotation.z = -0.1; legs[0].rotation.z = Math.sin(k) * 0.45; legs[1].rotation.z = -Math.sin(k) * (bad ? 0.12 : 0.45); body.position.y = -Math.abs(Math.sin(k)) * (bad ? 0.07 : 0.02); body.rotation.x = bad ? Math.max(0, Math.sin(k)) * 0.26 : 0; }
       if (kind === "bang") { wrist.visible = false; hinge.rotation.z = 2.35 + Math.exp(-((t * 9) % 6)) * 0.25; chest.rotation.z = 0.02; head.rotation.z = 0.35; }
