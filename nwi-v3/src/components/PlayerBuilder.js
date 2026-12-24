@@ -10,7 +10,7 @@ const CLOTH = ["#ffffff", "#f4f4f0", "#cbb27c", "#b99f6b", "#3b4354", "#17191d",
 const PANTS = ["#dcd6c6", "#ffffff", "#8a8d92", "#3b4354", "#17191d", "#6b5236", "#c22b2b", "#1f6fd0"];
 const EYES = ["#4a2f1d", "#7a5230", "#6b7a3a", "#3f7a4d", "#4b86b4", "#7d8b99"];
 const STYLES = {
-  face: { oval: "Oval", square: "Square jaw", round: "Round", long: "Long" }, nose: { small: "Small", "": "Medium", large: "Large" }, brows: { "": "Normal", bushy: "Bushy" },
+  face: { oval: "Oval", slim: "Slim", chiseled: "Chiseled", square: "Square jaw", long: "Long", heart: "Pointed chin", round: "Round" }, nose: { small: "Small", "": "Medium", large: "Large" }, brows: { "": "Normal", bushy: "Bushy" },
   hair: { buzz: "Buzz cut", short: "Short", crew: "Crew cut", parted: "Side part", swept: "Swept up", curly: "Curly", afro: "Afro", long: "Long", mullet: "Mullet", bun: "Man bun", receding: "Receding", balding: "Bald on top", bald: "Bald" },
   beard: { "": "None", stubble: "Stubble", short: "Short", goatee: "Goatee", full: "Full", long: "Long", mustache: "Mustache" },
   hat: { "": "None", cap: "Cap", backwards: "Backwards cap", visor: "Visor", bucket: "Bucket", beanie: "Beanie", fedora: "Fedora", headband: "Headband", turban: "Turban" },
@@ -42,7 +42,7 @@ export async function colorsFrom(photo) {
 export default function PlayerBuilder({ name, photo, golf, team, start = "face", onChange }) {
   const canvas = useRef(null), studio = useRef(null), [note, setNote] = useState(""), [tab, setTab] = useState(start), look = lookOf(name, golf?.look), perks = perksOf(name, golf), key = JSON.stringify(look), tag = (name || "").trim().split(" ").pop().toUpperCase();
   const save = (change) => onChange({ ...(golf || {}), ...change }), dress = (change) => save({ look: { ...look, ...change } });
-  const now = useRef(null); now.current = { team: team.color, badge: team, name: tag, look, full: tab === "clothes" || tab === "body" };
+  const now = useRef(null); now.current = { team: team.color, badge: team, name: tag, look, zoom: { face: -0.5, play: 0 }[tab] ?? 1 };
   useEffect(() => {
     let gone = false;
     import("../golf3d/golfer").then(({ createStudio }) => { if (!gone && canvas.current) studio.current = createStudio(canvas.current, now.current); }).catch(() => setNote("This device can't show the 3D preview. You can still change and save everything."));
@@ -65,6 +65,7 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
       {tab === "face" && <>
         <Swatches name="Skin" list={SKIN} value={look.skin} onPick={skin => dress({ skin })}/>
         <Pills name="Face shape" list={STYLES.face} value={look.face || "oval"} onPick={face => dress({ face })}/>
+        <Slide name="Face fullness (left is leaner)" value={look.cheeks || 1} min={0.8} max={1.3} onPick={cheeks => dress({ cheeks })}/>
         <Pills name="Hair" list={STYLES.hair} value={look.hair} onPick={hair => dress({ hair })}/>
         <Swatches name="Hair color" list={HAIR} value={look.hairColor} onPick={hairColor => dress({ hairColor })}/>
         <Pills name="Beard" list={STYLES.beard} value={look.beard} onPick={beard => dress({ beard })}/>
@@ -75,13 +76,13 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
       {tab === "clothes" && <>
         <Pills name="Shirt" list={{ team: "Team color and logo", own: "Own color, no logo" }} value={look.shirt ? "own" : "team"} onPick={v => dress({ shirt: v === "own" ? look.shirt || "#ffffff" : "" })}/>
         <div style={{ fontSize: 14, marginTop: 6, color: "rgba(255,255,255,0.7)" }}>{look.shirt ? "They wear this color every round, unless someone picks a team before teeing off." : `Now: ${team.name}. It follows the team they were last drafted to, using the color and logo in Settings.`}</div>
-        {look.shirt && <Swatches name="Shirt color" list={CLOTH} value={look.shirt} onPick={shirt => dress({ shirt })}/>}
+        <Swatches name="Own shirt color" list={CLOTH} value={look.shirt || team.color} onPick={shirt => dress({ shirt })}/>
         <Pills name="Sleeves" list={{ "": "Sleeves", off: "No sleeves" }} value={look.sleeveless ? "off" : ""} onPick={v => dress({ sleeveless: !!v })}/>
         <Pills name="Pants" list={{ "": "Long pants", on: "Shorts" }} value={look.shorts ? "on" : ""} onPick={v => dress({ shorts: !!v })}/>
         <Swatches name="Pants color" list={PANTS} value={look.pants || PANTS[0]} onPick={pants => dress({ pants })}/>
         <Swatches name="Shoe color" list={CLOTH} value={look.shoes || "#1d2128"} onPick={shoes => dress({ shoes })}/>
         <Pills name="Hat" list={STYLES.hat} value={look.hat} onPick={hat => dress({ hat })}/>
-        {look.hat && <Swatches name="Hat color" list={CLOTH} value={look.hatColor || team.color} onPick={hatColor => dress({ hatColor })}/>}
+        <Swatches name="Hat color" list={CLOTH} value={look.hatColor || team.color} onPick={hatColor => dress({ hatColor })}/>
         <Pills name="Glasses" list={STYLES.glasses} value={look.glasses === true ? "clear" : look.glasses} onPick={glasses => dress({ glasses })}/>
         <div style={label}>Extras</div>
         <div role="group" aria-label="Extras" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{Object.entries({ chain: "Gold chain", watch: "Watch", earring: "Earring", cigar: "Cigar" }).map(([id, text]) => <button key={id} type="button" aria-pressed={!!look[id]} style={pill(!!look[id])} onClick={() => dress({ [id]: !look[id] })}>{text}</button>)}</div>

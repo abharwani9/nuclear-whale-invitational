@@ -33,7 +33,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const [playing, setPlaying] = useState(() => justLeft(round)); // the phone closed the app mid-round: go straight back in
   const [asking, setAsking] = useState(""), [starting, setStarting] = useState(false);
   const [needGolfer, setNeedGolfer] = useState(false);
-  const [showGolfers, setShowGolfers] = useState(!setup.golfer); // folded, it shows only the golfer you picked
+  const [showGolfers, setShowGolfers] = useState(true); // folded, it shows only the golfer you picked
   const [finished, setFinishedRound] = useState(() => read(FINISHED, null));
   const setFinished = useCallback((round) => { write(FINISHED, round); setFinishedRound(round); }, []);
   const [unsaved, setUnsaved] = useState(() => read(UNSAVED, []));

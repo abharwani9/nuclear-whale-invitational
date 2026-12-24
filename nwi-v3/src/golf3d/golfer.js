@@ -32,17 +32,25 @@ function patch({ logo, emoji }) {
 }
 
 /* ---------- head ---------- */
-const FACES = { oval: { w: 1, h: 1, jaw: 0.3, chin: 0 }, square: { w: 1.02, h: 0.99, jaw: 0.02, chin: 0.004 }, round: { w: 1.1, h: 0.94, jaw: 0.14, chin: -0.006 }, long: { w: 0.94, h: 1.1, jaw: 0.26, chin: 0.006 } };
+const round = (d) => Math.atan2(Math.abs(d.z), d.x); // 0 at the nose, 1.57 at the ears, 3.14 at the back
+// w and h are the head's width and height, jaw is how much it narrows toward the chin, hollow is how far the cheeks go in.
+const FACES = {
+  oval: { w: 0.87, h: 1.04, jaw: 0.15, chin: 0, hollow: 0.002 }, slim: { w: 0.81, h: 1.06, jaw: 0.17, chin: 0.002, hollow: 0.0035 }, chiseled: { w: 0.87, h: 1.04, jaw: 0.05, chin: 0.005, hollow: 0.005 },
+  square: { w: 0.91, h: 1.02, jaw: -0.06, chin: 0.004, hollow: 0.0015 }, long: { w: 0.84, h: 1.13, jaw: 0.12, chin: 0.004, hollow: 0.003 }, heart: { w: 0.9, h: 1.03, jaw: 0.32, chin: 0.002, hollow: 0.002 }, round: { w: 0.98, h: 0.98, jaw: 0.08, chin: -0.004, hollow: -0.001 },
+};
+const faceOf = (look) => FACES[look.face] || FACES.oval;
 // Where the head's surface is in a direction. A ball is pressed flat at the face and temples, and drawn down into a jaw and chin.
-const boneOf = (face) => { const f = FACES[face] || FACES.oval; return (d) => {
-  const low = Math.max(0, -d.y), front = Math.max(0, d.x); let x = d.x * 0.114, y = d.y * 0.134 * f.h, z = d.z * 0.1 * f.w;
-  z *= 1 - f.jaw * low ** 1.6; z = Math.sign(z) * Math.min(Math.abs(z), 0.091 * f.w + (Math.abs(z) - 0.091 * f.w) * 0.35);
+// look.cheeks is how full the face is; 1 is average.
+const boneOf = (look) => { const f = faceOf(look), plump = (look.cheeks || 1) - 1; return (d) => {
+  const low = Math.max(0, -d.y), front = Math.max(0, d.x), turn = round(d); let x = d.x * 0.114, y = d.y * 0.134 * f.h, z = d.z * 0.1 * f.w;
+  z = Math.sign(z) * Math.min(Math.abs(z), 0.091 * f.w + (Math.abs(z) - 0.091 * f.w) * 0.35);
+  z *= 1 - f.jaw * smooth(0.02, 0.85, low) + plump * 0.5 * smooth(-0.1, 0.55, low); // the jaw narrows from the cheekbones down
+  const cheek = Math.exp(-(((d.y + 0.38) / 0.2) ** 2) - ((turn - 0.95) / 0.3) ** 2) * (plump * 0.02 - f.hollow); z += Math.sign(d.z) * cheek; x += cheek * 0.4;
   if (x > 0.092) x = 0.092 + (x - 0.092) * 0.5; // a flat face, not a ball
   x += low * (0.024 + front * 0.016 + f.chin) - low ** 2 * Math.max(0, -d.x) * -0.03; y -= low ** 3 * front * 0.012; if (y < -0.122 * f.h) y = -0.122 * f.h + (y + 0.122 * f.h) * 0.3;
   if (d.x < 0) x -= 0.008 * smooth(-0.2, 0.5, d.y); // back of the skull
   return new Vector3(x, y, z);
 }; };
-const round = (d) => Math.atan2(Math.abs(d.z), d.x); // 0 at the nose, 1.57 at the ears, 3.14 at the back
 const grain = (d, k) => Math.sin(d.x * k + d.y * k * 0.7) * Math.sin(d.z * k * 1.1 + 1.7) * Math.sin(d.y * k * 0.9 + d.x * 3 + 0.6);
 
 // Hair and beards are a second skin over the skull: thick where they grow, tucked just inside it where they don't.
@@ -71,10 +79,10 @@ const STYLES = {
   balding: (d) => 0.0085 + grain(d, 21) * 0.0025,
 };
 const CHEEK = [[0, -0.24], [0.3, -0.24], [0.5, -0.3], [0.8, -0.3], [1.05, -0.12], [1.2, 0.05], [1.36, 0.06]];
-const BEARDS = { stubble: 0.0022, short: 0.0085, goatee: 0.011, full: 0.02, long: 0.026, mustache: 0.0115 };
+const BEARDS = { stubble: 0.0022, short: 0.006, goatee: 0.009, full: 0.015, long: 0.021, mustache: 0.0115 };
 
 function modelHead({ add, head, m, skin, look, shirtColor }) {
-  const { hair = "short", hat, beard } = look, bone = boneOf(look.face), f = FACES[look.face] || FACES.oval, hairColor = new Color(look.hairColor || "#2a1e17"), skinColor = new Color(look.skin || "#d9a583"), hatMat = m(look.hatColor || shirtColor, 0.85), black = m("#15161a", 0.4), covered = ["cap", "backwards", "bucket", "fedora", "beanie", "turban"].includes(hat);
+  const { hair = "short", hat, beard } = look, bone = boneOf(look), f = faceOf(look), hairColor = new Color(look.hairColor || "#2a1e17"), skinColor = new Color(look.skin || "#d9a583"), hatMat = m(look.hatColor || shirtColor, 0.85), black = m("#15161a", 0.4), covered = ["cap", "backwards", "bucket", "fedora", "beanie", "turban"].includes(hat);
   const spot = (y, turn, side = 1, lift = 0) => { const flat = Math.sqrt(1 - y * y), d = new Vector3(Math.cos(turn) * flat, y, side * Math.sin(turn) * flat); return bone(d).addScaledVector(d, lift); };
   const put = (geo, mat, p, parent = head) => add(parent, geo, mat, p.x, p.y, p.z), fuzz = (c) => new MeshStandardMaterial({ color: c, roughness: 0.92, vertexColors: true, side: DoubleSide });
   const ball = new SphereGeometry(1, 56, 42); ball.deleteAttribute("uv"); ball.deleteAttribute("normal"); const skull = mergeVertices(ball, 1e-5), p = skull.attributes.position, d = new Vector3();
@@ -89,7 +97,7 @@ function modelHead({ add, head, m, skin, look, shirtColor }) {
     const lid = put(new SphereGeometry(0.0172, 16, 8, 0, 6.2832, 0, 1.12), shade(0.88), eye.clone().add(new Vector3(0.0003, 0.0002, 0))); lid.scale.set(0.82, 0.7, 1.1);
     const brow = put(new CapsuleGeometry(look.brows === "bushy" ? 0.0062 : 0.0038, 0.026, 4, 8).rotateX(Math.PI / 2), m(hairColor, 0.95), spot(0.31, 0.37, s, 0.0045)); brow.scale.x = 0.7; brow.rotation.set(s * 0.12, -s * 0.34, 0);
   });
-  const lip = m(skinColor.clone().lerp(new Color("#a04a44"), 0.38), 0.6); [[-0.47, 0.0033, 0.03], [-0.535, 0.0042, 0.022]].forEach(([y, r, w]) => { put(new CapsuleGeometry(r, w, 4, 8).rotateX(Math.PI / 2), lip, spot(y, 0, 1, -0.0006)).scale.x = 0.7; });
+  const lip = m(skinColor.clone().lerp(new Color("#a04a44"), 0.38), 0.6); [[-0.47, 0.0033, 0.036], [-0.535, 0.0042, 0.027]].forEach(([y, r, w]) => { put(new CapsuleGeometry(r, w, 4, 8).rotateX(Math.PI / 2), lip, spot(y, 0, 1, -0.0006)).scale.x = 0.7; });
 
   if (hair !== "bald") {
     const grow = STYLES[hair] || STYLES.short, line = hair === "receding" ? BACK : LINE;
@@ -108,7 +116,7 @@ function modelHead({ add, head, m, skin, look, shirtColor }) {
     add(head, geo, fuzz(beard === "stubble" ? hairColor.clone().lerp(skinColor, 0.5) : hairColor), 0, 0, 0);
   }
 
-  const shell = (r, tall) => new SphereGeometry(r, 30, 14, 0, 6.2832, 0, tall), hatBox = new Group(); hatBox.scale.z = Math.max(1, f.w); hatBox.position.y = (f.h - 1) * 0.1; if (hat) head.add(hatBox); const on = (...x) => add(hatBox, ...x);
+  const shell = (r, tall) => new SphereGeometry(r, 30, 14, 0, 6.2832, 0, tall), hatBox = new Group(); hatBox.scale.z = f.w + 0.05; hatBox.position.y = (f.h - 1) * 0.1; if (hat) head.add(hatBox); const on = (...x) => add(hatBox, ...x);
   if (hat === "cap" || hat === "backwards") {
     const h = new Group(), piece = (...x) => add(h, ...x); piece(loft([[0.045, -0.006, 0, 0.122, 0.109, 2.2], [0.09, -0.004, 0, 0.121, 0.108, 2.3], [0.13, -0.002, 0, 0.106, 0.096, 2.3], [0.155, -0.004, 0, 0.076, 0.07, 2.1], [0.167, -0.006, 0, 0.034, 0.032]], 30), hatMat, 0, 0, 0); piece(new SphereGeometry(0.009, 8, 6), hatMat, -0.006, 0.169, 0);
     const brim = new BufferGeometry(), pos = [], idx = []; for (let i = 0; i <= 20; i++) { const a = (i / 20 - 0.5) * 2.3, drop = 0.02 * (Math.sin(a) ** 2); [[0.104, 0.092, 0.058], [0.106 + 0.082 * Math.cos(a) ** 0.6, 0.096, 0.05]].forEach(([rx, rz, y]) => pos.push(rx * Math.max(0.3, Math.cos(a)) + (rx > 0.107 ? 0.004 : 0), y - drop, rz * Math.sin(a))); if (i < 20) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3); } }
@@ -170,7 +178,7 @@ export function golfer({ color, name, look, badge }) {
   chest.position.set(-0.09, 1.0, 0); chest.rotation.z = -0.36; body.add(chest, hinge);
   add(chest, loft([[0.026, 0, 0, front + 0.002, 0.154 * waist, 2.5], [0.06, 0, 0, front + 0.002, 0.154 * waist, 2.5]], 26), dark, 0, 0, 0); add(chest, new CylinderGeometry(0.018, 0.018, 0.012, 4).rotateZ(Math.PI / 2), steel, front + 0.003, 0.043, 0);
   add(chest, loft([[0.05, hang * 0.6, 0, front + 0.005 + Math.max(0, hang * 0.6), 0.158 * waist, 2.5], [0.12, hang, 0, front + 0.006 + Math.max(0, hang), 0.158 * waist, 2.5], [0.22, 0.004 + hang * 0.7, 0, 0.12 * mix(1, waist, 0.8) + Math.max(0, hang * 0.7), mix(0.158 * waist, 0.178 * sh, 0.45), 2.6], [0.32, 0.008, 0, 0.128 * mix(1, wide, 0.7), 0.185 * sh, 2.8], [0.4, 0.004, 0, 0.126 * mix(1, wide, 0.6), 0.2 * sh, 2.8], [0.46, -0.006, 0, 0.112, 0.206 * sh, 2.6], [0.505, -0.012, 0, 0.094, 0.182 * sh, 2.4], [0.535, -0.01, 0, 0.078, 0.128, 2.2], [0.562, 0, 0, 0.063, 0.082]], 32), shirt, 0, 0, 0);
-  add(chest, loft([[0.55, 0.002, 0, 0.0665, 0.084], [0.576, 0.006, 0, 0.0585, 0.066], [0.579, 0.006, 0, 0.055, 0.062]], 26), trim, 0, 0, 0); add(chest, new CylinderGeometry(0.05, 0.056, 0.17, 20), skin, 0.008, 0.61, 0);
+  add(chest, loft([[0.55, 0.002, 0, 0.0665, 0.084], [0.576, 0.006, 0, 0.0585, 0.066], [0.579, 0.006, 0, 0.055, 0.062]], 26), trim, 0, 0, 0); add(chest, new CylinderGeometry(0.047, 0.055, 0.17, 20), skin, 0.008, 0.61, 0);
   const placket = add(chest, new BoxGeometry(0.006, 0.13, 0.03), trim, 0.119 * mix(1, wide, 0.65) + 0.004, 0.465, 0); placket.rotation.z = 0.17; [0.505, 0.46, 0.415].forEach((y, i) => add(chest, new SphereGeometry(0.0055, 8, 6), dark, 0.115 * mix(1, wide, 0.65) + 0.004 + i * 0.0075, y, 0));
   const flat = (map, w, h, parent, x, y, z, turn) => { const o = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map, transparent: true, toneMapped: false, color: "#e9e9e9" })); o.position.set(x, y, z); o.rotation.y = turn; if (look.lefty) o.scale.x = -1; parent.add(o); return o; };
   const logo = badge && !look.shirt ? patch(badge) : null, rear = -0.121 * mix(1, wide, 0.7) - 0.004;
@@ -242,12 +250,12 @@ export function golfer({ color, name, look, badge }) {
 }
 
 // Turns a golfer slowly on a stand, for the player builder in admin.
-export function createStudio(canvas, { team, badge, name, look, full = false }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.1, 50), key = new DirectionalLight("#fff3df", 2.6), rim = new DirectionalLight("#bcd6ff", 1.1); let man = null, id = 0, turn = -0.5, whole = full, out = full ? 1 : 0; // out: 0 is head and chest, 1 is head to toe
+export function createStudio(canvas, { team, badge, name, look, zoom = 0 }) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.1, 50), key = new DirectionalLight("#fff3df", 2.6), rim = new DirectionalLight("#bcd6ff", 1.1); let man = null, id = 0, turn = -0.5, goal = zoom, out = zoom; // -0.5 is the face, 0 is head and chest, 1 is head to toe
   renderer.toneMapping = ACESFilmicToneMapping; scene.add(new HemisphereLight("#dfeaff", "#6b6250", 1.7), key, rim); key.position.set(3, 4, 2); rim.position.set(-3, 3, -2);
   const clear = () => { if (!man) return; scene.remove(man.group); man.group.traverse(x => { x.geometry?.dispose(); if (x.material) { x.material.map?.dispose(); x.material.dispose(); } }); };
-  const set = (next) => { whole = next.full; clear(); man = golfer({ color: next.team, badge: next.badge, name: next.name, look: next.look }); man.club("DR"); man.greet(true); man.group.scale.setScalar(next.full ? next.look.size || 1 : 1); scene.add(man.group); };
-  const frame = () => { id = requestAnimationFrame(frame); turn += 0.006; const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * 2) || canvas.height !== Math.round(h * 2)) { renderer.setPixelRatio(2); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } const a = Math.sin(turn) * 1.1; out += ((whole ? 1 : 0) - out) * 0.12; const far = mix(2.4, 4, out); camera.position.set(Math.cos(a) * far + 0.1, mix(1.7, 1.35, out), Math.sin(a) * far); camera.lookAt(0.08, mix(1.42, 0.88, out), 0); renderer.render(scene, camera); };
-  set({ team, badge, name, look, full }); frame();
+  const set = (next) => { goal = next.zoom; clear(); man = golfer({ color: next.team, badge: next.badge, name: next.name, look: next.look }); man.club("DR"); man.greet(true); man.group.scale.setScalar(next.zoom > 0 ? next.look.size || 1 : 1); scene.add(man.group); };
+  const frame = () => { id = requestAnimationFrame(frame); turn += 0.006; const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * 2) || canvas.height !== Math.round(h * 2)) { renderer.setPixelRatio(2); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } const a = Math.sin(turn) * 1.1; out += (goal - out) * 0.12; const far = mix(2.4, 4, out); camera.position.set(Math.cos(a) * far + 0.1, mix(1.7, 1.35, out), Math.sin(a) * far); camera.lookAt(0.08, mix(1.42, 0.88, out), 0); renderer.render(scene, camera); };
+  set({ team, badge, name, look, zoom }); frame();
   return { set, dispose() { cancelAnimationFrame(id); clear(); renderer.dispose(); renderer.forceContextLoss(); } };
 }
