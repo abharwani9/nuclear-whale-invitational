@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cardOf } from "./courses";
 import { BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt } from "./hole";
 import { lookOf } from "./looks";
-import { CLUBS, LIE, pickClub, powerToPin, preview, readPutt, skillsFor, smartLine } from "./physics";
+import { CLUBS, LIE, pickClub, powerToPin, preview, readPutt, skillsFor, smartLine, downhillRush } from "./physics";
 import { CART_LINES, CHEER, MENUS, RAGE, TRASH, betterLie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, spend, startHole, takeShot } from "./quirks";
 import { createScene } from "./scene";
 import { shotsBack, toPar } from "../lib/golf";
@@ -175,7 +175,8 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       if (s.stage === "acc") { s.wait -= dt; if (s.wait <= 0) s.acc -= dt * 0.95 * quick; if (s.acc <= -0.24) strike(); }
       if (s.stage === "strike") { s.clock += dt; const down = s.putting ? 0.28 : 0.17, u = Math.min(1, s.clock / down); s.swing = s.back * (1 - u * u); if (u >= 1) { if (!s.shot.whiff) sound(s.putting ? "putt" : "hit"); try { navigator.vibrate?.(18); } catch (e) { /* not allowed */ } s.stage = "flight"; s.clock = 0; s.heading = s.aim; if (s.notes.length) say(...s.notes[0], 2000); show(); } }
       if (s.stage === "flight") {
-        s.clock += dt; const k = s.clock * 60, { path, events } = s.shot, i = Math.min(path.length - 1, Math.floor(k)), a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, k - i), p = s.shot.whiff ? { ...s.from, z: height(s.from.x, s.from.y) } : { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
+        if (s.putting && !s.shot.whiff) { const want = downhillRush(s.shot.path, Math.floor(s.clock * 60)); s.rush = s.clock ? s.rush + (want - s.rush) * Math.min(1, dt * 5) : want; } else s.rush = 1;
+        s.clock += dt * s.rush; const k = s.clock * 60, { path, events } = s.shot, i = Math.min(path.length - 1, Math.floor(k)), a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, k - i), p = s.shot.whiff ? { ...s.from, z: height(s.from.x, s.from.y) } : { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
         s.swing = s.putting ? Math.min(0.5, -s.back * 0.9 * Math.min(1, s.clock / 0.35)) : 2.75 * (1 - Math.exp(-s.clock * 6));
         while (s.said < events.length && events[s.said].at <= k) { const e = events[s.said++]; sound(e.type === "bounce" ? (e.hard > 3 ? "bounce" : "") : e.type === "skip" ? "splash" : e.type); if (e.type === "splash" || e.type === "skip") { world.splashAt(p); if (HOLE.frog && dist(p, HOLE.frog) < 18) setTimeout(() => sound("frog"), 350); } if (e.type === "tree") say("Hit a tree"); }
         if (s.shot.whiff) { if (s.clock > 1.2) { s.clock = 0; landed(); } }

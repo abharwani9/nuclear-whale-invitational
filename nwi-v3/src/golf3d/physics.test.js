@@ -1,7 +1,7 @@
 /** @jest-environment node */
 import { BUNKERS, HOLE, PONDS, TREES, height, loadMap, seeded, setHole, surfaceAt } from "./hole";
 import { COURSES } from "./courses";
-import { CLUBS, carryOf, holeInOne, mishitChance, pickClub, powerToPin, preview, readPutt, skillsFor, smartLine, speedFor, swing } from "./physics";
+import { CLUBS, carryOf, downhillRush, holeInOne, mishitChance, pickClub, powerToPin, preview, readPutt, skillsFor, smartLine, speedFor, swing } from "./physics";
 
 const skills = skillsFor(20), club = id => CLUBS.find(c => c.id === id), calm = { x: 0, y: 0 }, tee = { x: 0, y: 0 };
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), aimAt = (from, to) => Math.atan2(to.x - from.x, to.y - from.y);
@@ -85,4 +85,10 @@ test("Sunday Tiger always finds the cup", () => {
     const s = holeInOne({ from, club: club(id) }); expect(s.holed).toBe(true); expect(dist(s.path.at(-1), HOLE.pin)).toBeLessThan(0.01);
     for (const p of s.path) expect(p.z).toBeGreaterThan(height(p.x, p.y) - 0.01);
   }
+});
+
+test("downhill putts play back faster, flat and uphill ones don't", () => {
+  const ramp = grade => Array.from({ length: 40 }, (_, i) => ({ x: 0, y: i * 0.05, z: -i * 0.05 * grade }));
+  expect(downhillRush(ramp(0), 0)).toBe(1); expect(downhillRush(ramp(-0.03), 0)).toBe(1);
+  expect(downhillRush(ramp(0.02), 0)).toBeCloseTo(1.6); expect(downhillRush(ramp(0.2), 0)).toBe(2.5); expect(downhillRush(ramp(0.03), 39)).toBe(1);
 });

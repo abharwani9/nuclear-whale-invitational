@@ -151,6 +151,13 @@ export function smartLine({ from, lie, skills, clubs }) {
   return best;
 }
 
+// How much faster to play a putt back where it runs downhill. A downhill putt is hit softly, so at true speed it looks slow.
+// Only the picture changes: the ball still takes the same path and stops in the same place.
+export function downhillRush(path, i) {
+  const a = path[Math.min(i, path.length - 1)], b = path[Math.min(path.length - 1, i + 8)], run = Math.hypot(b.x - a.x, b.y - a.y);
+  return run < 0.02 ? 1 : 1 + clamp((a.z - b.z) / run * 30, 0, 1.5);
+}
+
 // What the green does to a well-paced putt aimed straight at the hole: yards it misses by (right is positive).
 export function readPutt({ from, skills }) {
   const { pin } = HOLE, dx = pin.x - from.x, dy = pin.y - from.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;

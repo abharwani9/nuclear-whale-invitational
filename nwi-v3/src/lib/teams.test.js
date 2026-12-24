@@ -92,3 +92,9 @@ test("odds add up to one for two or three sides", () => {
   expect(sum(matchOdds({ nukes: ["A"], whales: ["C"] }, 100, "", ctx))).toBeCloseTo(1);
   expect(matchOdds({ nukes: ["A"], whales: [""] }, 100, "", ctx)).toEqual({});
 });
+
+test("the third team can lead, with its own color", () => {
+  const T = readTeams({ count: 3 }), ids = T.list.map(t => t.id), lead = leader({ nukes: 3, whales: 4, invitationals: 5 }, ids);
+  expect(lead).toBe("invitationals"); expect(T.of(lead).color).toMatch(/^#[0-9a-f]{6}$/i);
+  expect(new Set(T.list.map(t => t.color)).size).toBe(3);
+});

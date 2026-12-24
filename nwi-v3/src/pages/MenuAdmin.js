@@ -46,7 +46,7 @@ export default function MenuAdmin({ meta, showToast }) {
 
   return (
     <div>
-      <h1 style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>Player Menu</h1>
+      <h1 style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>Page Menu</h1>
       <p style={{ fontSize: 15, color: "rgba(255,255,255,0.7)", marginBottom: 14 }}>
         {date ? `The menu switches by itself on ${date}.` : "Set a tournament date in Settings and the menu will switch by itself."} Changes save as you make them. The first page is the one that opens with the app.
       </p>

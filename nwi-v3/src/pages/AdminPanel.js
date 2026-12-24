@@ -229,7 +229,7 @@ const GROUPS = [
   ]},
   { name:"App", items:[
     { id:"notifications", label:"Notifications",    icon:"🔔", hint:"Send and manage" },
-    { id:"menu",          label:"Player Menu",      icon:"📱", hint:"Arrange the pages" },
+    { id:"menu",          label:"Page Menu",        icon:"📱", hint:"Arrange the pages" },
     { id:"settings",      label:"Settings",         icon:"⚙️", hint:"Date, course, points" },
     { id:"analytics",     label:"Analytics",        icon:"📊", hint:"Who is visiting" },
   ]},
