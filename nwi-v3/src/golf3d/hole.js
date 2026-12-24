@@ -1,7 +1,10 @@
 // src/golf3d/hole.js
-// The hole being played. setHole() lays it out; everything else reads its shape.
-// Units are yards. x is right, y is toward the green, height is up. Water sits at 0.
+// The hole being played, cut from the real map of the course. loadMap() fetches a course, setHole() lays out
+// one hole, and everything else reads its shape. Units are yards. x is right, y is toward the green, height is up.
 import { COURSES } from "./courses";
+import JSMath from "./math";
+
+const Math = JSMath; // kept close by: looking it up is slow in the test runner, and this code does it millions of times
 
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -11,140 +14,177 @@ export function seeded(seed) {
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-export let HOLE, GREEN, BUNKERS, PONDS, FAIRWAY, TREES, BOX, THEME;
-let ROUTE, PROFILE, HALF, ROLL;
-
-// A little wobble keeps the shapes from looking drawn with a compass. 1 is the edge, less is inside.
-const reach = (o, x, y, wobble = 0) => {
-  const u = (x - o.x) / o.a, v = (y - o.y) / o.b, r = Math.hypot(u, v);
-  return wobble ? r * (1 + wobble * Math.sin(Math.atan2(v, u) * 3 + o.x)) : r;
-};
-// Yards from the nearest water; negative is in it.
-export function pondOut(x, y) { let best = 999; for (const p of PONDS) best = Math.min(best, (reach(p, x, y, 0.05) - 1) * Math.min(p.a, p.b)); return best; }
-export const greenReach = (x, y) => reach(GREEN, x, y, 0.05);
-export function bunkerReach(x, y) { let best = 9; for (const b of BUNKERS) if (Math.abs(x - b.x) < b.a * 2.2 && Math.abs(y - b.y) < b.b * 2.2) best = Math.min(best, reach(b, x, y, 0.12)); return best; }
-
-function toLine(x, y) {
-  let best = Infinity;
-  for (let i = 1; i < FAIRWAY.length; i++) {
-    const [ax, ay] = FAIRWAY[i - 1], [bx, by] = FAIRWAY[i], dx = bx - ax, dy = by - ay;
-    const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
-    best = Math.min(best, Math.hypot(x - ax - dx * t, y - ay - dy * t));
-  }
-  return best;
+/* ---------- the course map ---------- */
+const MAPS = {}, STEP = 18, KINDS = ["fairway", "green", "bunker", "tee", "water", "wood"];
+const digit = (c) => (c < 58 ? c - 48 : c < 91 && c > 64 ? c - 55 : c > 96 ? c - 61 : c === 45 ? 62 : 63);
+// Shapes are stored as steps of half a yard from corner to corner, heights as two letters per spot.
+export function addMap(id, m) {
+  const land = new Float32Array(m.nx * m.ny); for (let i = 0; i < land.length; i++) land[i] = m.min + (digit(m.land.charCodeAt(i * 2)) * 64 + digit(m.land.charCodeAt(i * 2 + 1))) / 20;
+  const map = { x0: m.x0, y0: m.y0, nx: m.nx, ny: m.ny, land, lines: m.lines, sea: m.sea };
+  KINDS.forEach(k => { map[k] = m[k].map(rings => rings.map(r => { const pts = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; pts.push([x / 2, y / 2]); } return pts; })); });
+  MAPS[id] = map;
 }
-const along = (list, y) => { if (y <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (y <= list[i][0]) return mix(list[i - 1][1], list[i][1], (y - list[i - 1][0]) / (list[i][0] - list[i - 1][0])); return list[list.length - 1][1]; };
-export const centerAt = (y) => along(ROUTE, y);
-export const pathAt = (y) => centerAt(y) + HOLE.pathSide * (24 + 9 * smooth(HOLE.green.y - 60, HOLE.green.y - 20, y)); // the cart path
-// Yards inside the edge (negative is outside).
-export const fairwayIn = (x, y) => HALF + 1.6 * Math.sin(y * 0.06) - toLine(x, y);
-export const teeIn = (x, y) => Math.min(6 - Math.abs(x), 6 - y, y + 9);
-export const greenIn = (x, y) => (1 - greenReach(x, y)) * GREEN.a;
-export const bunkerIn = (x, y) => (1 - bunkerReach(x, y)) * 5;
+export async function loadMap(id) { if (!MAPS[id]) { const file = await import(`./maps/${id}.json`); addMap(id, file.default || file); } }
 
-export function height(x, y) {
-  let i = 1; while (i < PROFILE.length - 1 && y > PROFILE[i][0]) i++;
-  let h = mix(PROFILE[i - 1][1], PROFILE[i][1], smooth(PROFILE[i - 1][0], PROFILE[i][0], y));
-  const side = Math.abs(x - centerAt(y)), rough = THEME.links ? 1.5 : 1;
-  h += smooth(26, 105, side) * THEME.hills + (0.45 * Math.sin(x * 0.09 + 1) * Math.sin(y * 0.055) + 0.25 * Math.sin(x * 0.05 - y * 0.08)) * rough * smooth(-5, 4, side) * smooth(12, 40, Math.abs(y));
-  const wet = pondOut(x, y); if (wet < 5) h = mix(h, -2.2, smooth(5, -5, wet));
-  const g = greenReach(x, y);
-  if (g < 1.9) {
-    // A tilt, sometimes a tier behind the hole, and rolls with the hole in a soft hollow.
-    const u = x - GREEN.x, v = y - GREEN.y, a = u - ROLL.u, b = v - ROLL.v;
-    const top = GREEN.h + ROLL.back * v + ROLL.side * u + ROLL.tier * smooth(5, 14, a * ROLL.tx + b * ROLL.ty) - ROLL.wave * Math.cos(a / ROLL.wx) * Math.cos(b / ROLL.wy);
-    h = mix(top, h, smooth(1.12, 1.9, g));
-  }
-  const b = bunkerReach(x, y);
-  if (b < 1) h -= (THEME.links ? 1.5 : 1.1) * smooth(1, 0.35, b);
+// Smooth ground height anywhere on the course, in course coordinates.
+function landAt(map, x, y) {
+  const u = clamp((x - map.x0) / STEP, 1, map.nx - 2.001), v = clamp((y - map.y0) / STEP, 1, map.ny - 2.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j;
+  const w = (t) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t * t + 4) / 6, (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6, t ** 3 / 6], a = w(f), b = w(g); let h = 0;
+  for (let n = 0; n < 4; n++) for (let k = 0; k < 4; k++) h += a[k] * b[n] * map.land[Math.min(map.ny - 1, j - 1 + n) * map.nx + Math.min(map.nx - 1, i - 1 + k)];
   return h;
 }
+const crossings = (ring, y, out) => { for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if ((ay > y) !== (by > y)) out.push(ax + (y - ay) * (bx - ax) / (by - ay)); } return out; };
+const within = (rings, x, y) => { let odd = false; for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])) odd = !odd; } return odd; };
+const boxOf = (rings) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const r of rings) for (const [x, y] of r) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+
+/* ---------- the hole ---------- */
+export let HOLE, GREEN, BUNKERS, PONDS, TREES, BOX, THEME, FAR;
+let ROUTE, PATH, ROLL, TEE, LOW; // LOW is the course height that counts as zero here
+let RX, RY, RW, RH, GX, GY, GW; // the grid of yards this hole is drawn on, and the coarser one for its height
+let fairs, own, others, sand, wets, lake, base; // yards inside each edge (negative is outside), one value per yard
+const EDGE = 14; // edges are measured this far out
+
+const read = (layer, x, y) => {
+  const u = clamp(x - RX, 0, RW - 1.001), v = clamp(y - RY, 0, RH - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * RW + i;
+  return (layer[k] * (1 - f) + layer[k + 1] * f) * (1 - g) + (layer[k + RW] * (1 - f) + layer[k + RW + 1] * f) * g;
+};
+const ground = (x, y) => {
+  const u = clamp((x - GX) / 2, 0, GW - 1.001), v = clamp((y - GY) / 2, 0, base.length / GW - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * GW + i;
+  return (base[k] * (1 - f) + base[k + 1] * f) * (1 - g) + (base[k + GW] * (1 - f) + base[k + GW + 1] * f) * g;
+};
+// Adds one shape to a layer. mark is called for each spot where this shape is now the closest.
+function draw(layer, rings, mark) {
+  const b = boxOf(rings), x0 = Math.max(0, Math.floor(b[0] - EDGE - RX)), x1 = Math.min(RW - 1, Math.ceil(b[2] + EDGE - RX)), y0 = Math.max(0, Math.floor(b[1] - EDGE - RY)), y1 = Math.min(RH - 1, Math.ceil(b[3] + EDGE - RY)); if (x0 >= x1 || y0 >= y1) return false;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, d = new Float32Array(w * h).fill(EDGE);
+  for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const ax = r[j][0] - RX - x0, ay = r[j][1] - RY - y0, dx = r[i][0] - r[j][0], dy = r[i][1] - r[j][1], l2 = dx * dx + dy * dy || 1;
+    const p0 = Math.max(0, Math.floor(Math.min(ax, ax + dx) - EDGE)), p1 = Math.min(w - 1, Math.ceil(Math.max(ax, ax + dx) + EDGE)), q0 = Math.max(0, Math.floor(Math.min(ay, ay + dy) - EDGE)), q1 = Math.min(h - 1, Math.ceil(Math.max(ay, ay + dy) + EDGE));
+    for (let q = q0; q <= q1; q++) for (let p = p0; p <= p1; p++) { const t = clamp(((p - ax) * dx + (q - ay) * dy) / l2, 0, 1), ex = p - ax - dx * t, ey = q - ay - dy * t, e = ex * ex + ey * ey, k = q * w + p; if (e < d[k] * d[k]) d[k] = Math.sqrt(e); }
+  }
+  let any = false;
+  for (let q = 0; q < h; q++) {
+    const cuts = []; for (const r of rings) crossings(r, q + y0 + RY + 1e-4, cuts); cuts.sort((a, c) => a - c); let n = 0;
+    for (let p = 0; p < w; p++) { while (n < cuts.length && cuts[n] <= p + x0 + RX) n++; const v = n % 2 ? d[q * w + p] : -d[q * w + p], k = (q + y0) * RW + p + x0; if (v > 0) any = true; if (v > layer[k]) { layer[k] = v; mark?.(k); } }
+  }
+  return any;
+}
+
+// Yards from the nearest water; negative is in it.
+export const pondOut = (x, y) => -read(wets, x, y);
+export const levelAt = (x, y) => PONDS[lake[clamp(Math.round(y) - RY, 0, RH - 1) * RW + clamp(Math.round(x) - RX, 0, RW - 1)] - 1]?.level ?? -99;
+export const greenIn = (x, y) => read(own, x, y);
+export const greensIn = (x, y) => Math.max(read(own, x, y), read(others, x, y)); // every green in view, for drawing
+export const bunkerIn = (x, y) => read(sand, x, y);
+export const fairwayIn = (x, y) => read(fairs, x, y);
+export const teeIn = (x, y) => Math.min(4 - Math.abs(x), 4 - y, y + 7);
+
+const along = (list, y) => { if (y <= list[0][0]) return list[0][1]; for (let i = 1; i < list.length; i++) if (y <= list[i][0]) return mix(list[i - 1][1], list[i][1], (y - list[i - 1][0]) / (list[i][0] - list[i - 1][0])); return list[list.length - 1][1]; };
+export const centerAt = (y) => (along(ROUTE, y - 14) + along(ROUTE, y) * 2 + along(ROUTE, y + 14)) / 4; // the line of play
+export const pathAt = (y) => along(PATH, y); // the cart path
+
+export function height(x, y) {
+  let h = ground(x, y); const out = -read(own, x, y), dry = -read(fairs, x, y), wet = pondOut(x, y), d = Math.hypot(x, y);
+  if (dry > 0) h += (0.32 * Math.sin(x * 0.09 + 1) * Math.sin(y * 0.055) + 0.18 * Math.sin(x * 0.05 - y * 0.08)) * (THEME.links ? 1.8 : 1) * smooth(0, 8, dry);
+  if (d < 15) h = mix(TEE, h, smooth(8, 15, d));
+  if (out < 12) {
+    // The green keeps the lie of the real land, with a soft hollow around the hole and sometimes a tier behind it.
+    const a = x - HOLE.pin.x, b = y - HOLE.pin.y, tilt = GREEN.h + ROLL.back * b + ROLL.side * a, top = mix(tilt, h, smooth(24, 46, Math.hypot(a, b))) + ROLL.tier * smooth(5, 14, a * ROLL.tx + b * ROLL.ty) - ROLL.wave * Math.cos(a / ROLL.wx) * Math.cos(b / ROLL.wy);
+    h = mix(top, h, smooth(1.5, 12, out));
+  }
+  if (wet < 8) { const level = levelAt(x, y); h = Math.max(h, level + 0.5); h = mix(h, Math.min(h, level + 2.5), smooth(8, 1, wet) * smooth(0, 3, out)); h = mix(h, level - 2.2, smooth(5, -5, wet) * smooth(0, 2, out)); }
+  const deep = read(sand, x, y); if (deep > 0) h -= THEME.links ? 1.4 * smooth(0, 1.8, deep) : 0.95 * smooth(0, 3, deep);
+  return h;
+}
+export const topAt = (x, y) => Math.max(height(x, y), pondOut(x, y) < 5 ? levelAt(x, y) : -99); // the ground, or the water over it
 export function slope(x, y) {
   const e = 0.25;
   return { x: (height(x + e, y) - height(x - e, y)) / (2 * e), y: (height(x, y + e) - height(x, y - e)) / (2 * e) };
 }
 export function surfaceAt(x, y) {
-  if (x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1) return pondOut(x, y) < 0 ? "water" : "out";
-  if (pondOut(x, y) < 5 && height(x, y) < 0) return "water";
-  if (greenReach(x, y) <= 1) return "green";
-  if (bunkerReach(x, y) <= 1) return "bunker";
-  if (greenReach(x, y) <= 1.16) return "fringe";
+  const green = greenIn(x, y); if (green >= 0) return "green";
+  if (pondOut(x, y) < 5 && height(x, y) < levelAt(x, y)) return "water";
+  if (x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1) return "out";
+  if (bunkerIn(x, y) >= 0) return "bunker";
+  if (green >= -2.2) return "fringe";
   if (teeIn(x, y) >= 0) return "tee";
-  if (fairwayIn(x, y) >= 0) return "fairway";
-  return "rough";
-}
-
-// Bends the line of play so its length matches the scorecard.
-function route(yards, bend) {
-  const kink = bend ? 0 : 5, curve = (end) => Array.from({ length: 25 }, (_, i) => { const t = i / 24; return [2 * t * (1 - t) * kink + t * t * bend, 2 * t * (1 - t) * end * 0.6 + t * t * end]; });
-  const long = (list) => list.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - list[i - 1][0], p[1] - list[i - 1][1]) : 0, 0);
-  let lo = yards * 0.7, hi = yards; for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (long(curve(mid)) < yards) lo = mid; else hi = mid; }
-  return curve((lo + hi) / 2);
+  return Math.max(fairwayIn(x, y), read(others, x, y)) >= 0 ? "fairway" : "rough";
 }
 
 export function setHole(courseId, number) {
-  const course = COURSES[courseId], [par, yards, index, bend, water, sand, climb, name] = course.holes[number - 1];
-  const rnd = seeded(number * 977 + [...courseId].reduce((s, c) => s * 31 + c.charCodeAt(0), 7)), between = (a, b) => a + (b - a) * rnd(), flip = rnd() < 0.5 ? -1 : 1;
-  THEME = course; const line = route(yards, bend), [gx, gy] = line[24];
-  ROUTE = line.map(([x, y]) => [y, x]); HALF = course.links ? 22 : between(15.5, 18.5);
-  GREEN = { x: gx, y: gy, a: between(12, 15.5) * (course.links ? 1.15 : 1), b: between(13.5, 17.5) * (course.links ? 1.15 : 1), h: 3 };
-  const has = (c) => water.includes(c), side = (c, d) => has(c) ? -1 : has(d) ? 1 : 0;
+  const map = MAPS[courseId], course = COURSES[courseId], [par, yards, index, name] = course.holes[number - 1], line = map.lines[number - 1], last = line.length - 2;
+  const rnd = seeded(number * 977 + [...courseId].reduce((s, c) => s * 31 + c.charCodeAt(0), 7)), between = (a, b) => a + (b - a) * rnd();
+  // Turn the map so the tee is at zero and the green is straight ahead.
+  const [tx, ty] = line, far = Math.hypot(line[last] - tx, line[last + 1] - ty), ux = (line[last] - tx) / far, uy = (line[last + 1] - ty) / far;
+  const local = ([x, y]) => [(x - tx) * uy - (y - ty) * ux, (x - tx) * ux + (y - ty) * uy], world = (x, y) => [tx + x * uy + y * ux, ty - x * ux + y * uy];
+  const route = []; for (let i = 0; i <= last; i += 2) route.push(local([line[i], line[i + 1]]));
+  THEME = course; const xs = route.map(p => p[0]), gy = far;
+  BOX = { x0: Math.min(...xs) - 95, x1: Math.max(...xs) + 95, y0: Math.min(-40, ...route.map(p => p[1] - 40)), y1: Math.max(gy, ...route.map(p => p[1])) + 70 };
+  RX = Math.floor(BOX.x0 - 42); RY = Math.floor(BOX.y0 - 42); RW = Math.ceil(BOX.x1 + 42) - RX + 1; RH = Math.ceil(BOX.y1 + 45) - RY + 1;
+  ROUTE = []; route.forEach(([x, y]) => { if (!ROUTE.length || y > ROUTE[ROUTE.length - 1][0] + 4) ROUTE.push([y, x]); });
 
-  PONDS = [];
-  if (has("F")) PONDS.push(par === 3 ? { x: gx / 2, y: gy / 2 - 4, a: 48, b: Math.max(18, gy / 2 - 38) } : { x: -2, y: 64, a: 56, b: 30 });
-  if (has("X")) { const y = yards * 0.63; PONDS.push({ x: centerAt(y) + flip * 14, y, a: 52, b: 13 }); }
-  if (has("C")) PONDS.push({ x: gx, y: gy - GREEN.b - 21, a: 75, b: 7.5 });
-  if (side("L", "R")) { const s = side("L", "R"), y = par === 3 ? gy * 0.6 : 215; PONDS.push({ x: centerAt(y) + s * (HALF + 32), y, a: 25, b: 62 }); }
-  if (side("l", "r")) { const s = side("l", "r"); PONDS.push({ x: gx + s * (GREEN.a + 29), y: gy - 5, a: 18, b: 27 }); }
-  if (side("<", ">")) { const s = side("<", ">"), y = gy * 0.5; PONDS.push({ x: (s > 0 ? Math.max(0, gx, centerAt(y)) : Math.min(0, gx, centerAt(y))) + s * (HALF + 11 + 170), y, a: 170, b: gy * 0.95 }); }
+  const blank = () => new Float32Array(RW * RH).fill(-EDGE), turned = {}, reach = Math.hypot(RW, RH) / 2 + 400, mid = world((BOX.x0 + BOX.x1) / 2, (BOX.y0 + BOX.y1) / 2);
+  KINDS.forEach(k => { turned[k] = map[k].map((rings, i) => ({ rings, i })).filter(({ rings }) => { const b = boxOf(rings); return b[0] < mid[0] + reach && b[2] > mid[0] - reach && b[1] < mid[1] + reach && b[3] > mid[1] - reach; }).map(({ rings, i }) => { const r = rings.map(ring => ring.map(local)); return { rings: r, box: boxOf(r), sea: k === "water" && i === map.sea }; }); });
+  const center = ({ box: b }) => ({ x: clamp((b[0] + b[2]) / 2, BOX.x0, BOX.x1), y: clamp((b[1] + b[3]) / 2, BOX.y0, BOX.y1) });
 
-  // Ground heights along the hole. It dips to the water, and stays above it everywhere else.
-  const rise = clamp(climb / 3, -12, 12), low = has("l") || has("r") ? 2.4 : has(">") || has("<") ? 4 : 3;
-  let teeH = low + Math.max(0, -rise), greenH = teeH + rise; if ((has("l") || has("r")) && greenH > 2.4) { greenH = 2.4; }
-  const waves = course.links ? 1.1 : 1.7, mids = [0.2, 0.34, 0.48, 0.62, 0.76].map(u => { const y = gy * u, wet = PONDS.some(p => p.a < 100 && Math.abs(y - p.y) < p.b + 10); return [y, wet ? Math.min(2.2, mix(teeH, greenH, u)) : Math.max(1.8, mix(teeH, greenH, u) + (rnd() - 0.5) * 2 * waves)]; });
-  PROFILE = [[-60, teeH + 0.6], [7, teeH], ...mids.filter(([y]) => y > 22 && y < gy - GREEN.b - 26), [gy - GREEN.b - 6, greenH - 0.6], [gy + GREEN.b, greenH + 0.4], [gy + 120, greenH + 0.4 + course.hills * 0.55]];
-  GREEN.h = greenH;
+  // Heights: the sea is zero on seaside courses. Elsewhere zero is the lowest ground nearby.
+  GX = RX - 2; GY = RY - 2; GW = Math.ceil(RW / 2) + 4; base = new Float32Array(GW * (Math.ceil(RH / 2) + 4)); LOW = 0; let low = 1e9;
+  for (let k = 0; k < base.length; k++) { const [x, y] = world(GX + (k % GW) * 2, GY + Math.floor(k / GW) * 2); base[k] = landAt(map, x, y); low = Math.min(low, base[k]); }
+  if (!course.sea) LOW = low - 1; for (let k = 0; k < base.length; k++) base[k] = course.sea ? Math.max(1.3, base[k]) : base[k] - LOW;
 
-  const pu = between(-0.42, 0.42) * GREEN.a, pv = between(-0.42, 0.35) * GREEN.b, turn = between(-1.1, 1.1);
-  ROLL = { u: pu, v: pv, back: between(0.007, 0.015), side: between(-0.009, 0.009), tier: rnd() < 0.6 ? between(0.12, 0.27) : 0, tx: Math.sin(turn), ty: Math.cos(turn), wave: between(0.045, 0.08), wx: between(3.4, 4.6), wy: between(3.8, 5) };
+  fairs = blank(); own = blank(); others = blank(); sand = blank(); wets = blank(); lake = new Uint8Array(RW * RH); PONDS = []; BUNKERS = [];
+  [...turned.fairway, ...turned.tee].forEach(s => draw(fairs, s.rings));
+  // This hole's green is the one its line ends on.
+  const end = { x: 0, y: gy }, off = (s) => within(s.rings, end.x, end.y) ? -1 : Math.min(...s.rings[0].map(p => Math.hypot(p[0] - end.x, p[1] - end.y))), mine = turned.green.reduce((a, b) => (off(b) < off(a) ? b : a));
+  turned.green.forEach(s => draw(s === mine ? own : others, s.rings));
+  turned.bunker.forEach(s => { if (draw(sand, s.rings)) BUNKERS.push(center(s)); });
+  turned.water.forEach(s => {
+    const id = PONDS.length + 1, spots = []; if (!draw(wets, s.rings, k => { lake[k] = id; })) return;
+    let n = 0, sx = 0, sy = 0; for (let k = 0; k < lake.length; k++) if (lake[k] === id && wets[k] > 0) { const x = RX + k % RW, y = RY + Math.floor(k / RW); n++; sx += x; sy += y; if (n % 7 === 0 || n < 40) spots.push(ground(x, y)); }
+    spots.sort((a, b) => a - b); PONDS.push({ x: n ? sx / n : 0, y: n ? sy / n : 0, size: n, sea: s.sea, level: s.sea ? 0 : (spots[Math.floor(spots.length * 0.3)] ?? 0) - 0.4 });
+  });
 
-  const from = par === 3 ? gy - 52 : has("F") ? 112 : 78, to = gy - GREEN.b - 10, steps = Math.max(2, Math.ceil((to - from) / 28));
-  FAIRWAY = Array.from({ length: steps + 1 }, (_, i) => { const y = from + (to - from) * i / steps; return [centerAt(y), y]; });
+  const across = (dx, dy) => { let k = 0; while (k < 25 && greenIn(end.x + dx * k, end.y + dy * k) > 0) k++; return k; }, [l, r, f, b] = [across(-1, 0), across(1, 0), across(0, -1), across(0, 1)];
+  GREEN = { x: end.x + (r - l) / 2, y: end.y + (b - f) / 2, a: clamp((l + r) / 2, 6, 22), b: clamp((f + b) / 2, 6, 22), h: 0 };
+  let pin = { x: GREEN.x, y: GREEN.y }, best = -99; for (let i = 0; i < 24; i++) { const x = GREEN.x + between(-0.6, 0.6) * GREEN.a, y = GREEN.y + between(-0.6, 0.6) * GREEN.b, v = Math.min(greenIn(x, y), 4.5) - i * 0.01; if (v > best) { best = v; pin = { x, y }; } }
+  // The green tilts the way the land does, within what a putt can hold.
+  let back = (ground(pin.x, pin.y + 14) - ground(pin.x, pin.y - 14)) / 28, side = (ground(pin.x + 14, pin.y) - ground(pin.x - 14, pin.y)) / 28; const steep = Math.hypot(back, side) || 0.001, keep = clamp(steep, 0.007, 0.018) / steep, turn = between(-1.1, 1.1); back *= keep; side *= keep;
+  GREEN.h = ground(pin.x, pin.y) + 0.35; TEE = ground(0, 0) + 0.4;
+  ROLL = { back, side, tier: rnd() < 0.6 ? between(0.12, 0.27) : 0, tx: Math.sin(turn), ty: Math.cos(turn), wave: between(0.045, 0.08), wx: between(3.4, 4.6), wy: between(3.8, 5) };
+  HOLE = { id: `${courseId}-${number}`, name: name || "", number, index, course: course.name, courseId, par, yards, pin, green: GREEN, pathSide: 1 };
 
-  // Bunkers guard the green first, then the landing areas.
-  BUNKERS = []; const spots = [], pot = course.links;
-  [[-1, 0.15], [1, -0.35], [1, 0.65], [-1, -0.75]].forEach(([s, v]) => spots.push(() => ({ x: gx + s * flip * (GREEN.a + between(5, 7)), y: gy + v * GREEN.b, a: pot ? 3 : between(4, 5.5), b: pot ? 3 : between(5, 7.5) })));
-  const drives = par === 3 ? [gy - 34] : par === 4 ? [205, 228] : [212, 235, gy - 95]; drives.forEach((y, i) => [-1, 1].forEach(s => spots.push(() => ({ x: centerAt(y) + s * flip * (HALF - (i % 2 ? 3 : -2)), y: y + between(-7, 7), a: pot ? 3 : between(4.5, 6.5), b: pot ? 3 : between(4.5, 7) }))));
-  const order = sand > 2 && par > 3 ? [0, 4, 1, 7, 2, 5, 3, 6, 8, 9] : [0, 1, 2, 3, 4, 5];
-  order.forEach(i => { if (BUNKERS.length >= sand || !spots[i]) return; const b = spots[i](); if (b.y < 60 || b.y > gy + 40 || pondOut(b.x, b.y) < Math.max(b.a, b.b) + 6 || greenReach(b.x, b.y) < 1 + Math.max(b.a, b.b) / GREEN.a * 0.9 || BUNKERS.some(o => Math.hypot(o.x - b.x, o.y - b.y) < o.a + b.a + 2)) return; BUNKERS.push(b); });
+  // The cart path runs down whichever side has more room, clear of the short grass, sand and water.
+  const clear = (x, y) => Math.max(fairwayIn(x, y), greenIn(x, y), read(others, x, y), bunkerIn(x, y), -pondOut(x, y)) < -4, sides = [-1, 1].map(s => { const list = []; for (let y = -48; y <= gy + 24; y += 8) { let o = y < 24 ? 9 : 15; while (o < 62 && !clear(centerAt(y) + s * o, y)) o += 2; list.push(o); } return { s, list, cost: list.reduce((a, c) => a + c, 0) }; });
+  const way = sides[0].cost < sides[1].cost ? sides[0] : sides[1]; let wide = way.list.map((v, i, a) => Math.max(v, a[i - 1] || 0, a[i + 1] || 0)); for (let n = 0; n < 2; n++) wide = wide.map((v, i, a) => ((a[i - 1] ?? v) + v * 2 + (a[i + 1] ?? v)) / 4);
+  HOLE.pathSide = way.s; PATH = wide.map((o, i) => { const y = -48 + i * 8; return [y, centerAt(y) + way.s * o]; });
+  if (HOLE.id === "owls-6") { let near = 1e9; for (let y = 8; y < 200; y += 2) for (let x = -60; x < 60; x += 2) { const o = pondOut(x, y); if (o < -0.5 && o > -3 && Math.hypot(x, y) < near) { near = Math.hypot(x, y); HOLE.frog = { x, y }; } } }
 
-  BOX = { x0: Math.min(0, gx) - 100, x1: Math.max(0, gx) + 104, y0: -45, y1: gy + 85 };
-  HOLE = { id: `${courseId}-${number}`, name: name || "", number, index, course: course.name, courseId, par, yards, pin: { x: gx + pu, y: gy + pv }, green: GREEN, pathSide: -(side("L", "R") || side("<", ">") || side("l", "r") || flip) };
-  if (courseId === "owls" && number === 6) bullfrog();
-  TREES = plant(rnd);
+  plant(rnd, turned.wood); FAR = { map, turned, world };
   return HOLE;
 }
 
-// Owl's Nest hole 6 was drawn by hand first, and keeps its own shape.
-function bullfrog() {
-  FAIRWAY = [[-2, 118], [-8, 165], [-2, 215], [10, 262], [18, 292]]; HALF = 17; ROUTE = [[0, 0], ...FAIRWAY.map(([x, y]) => [y, x]), [320, 22]];
-  PROFILE = [[-60, 9.6], [6, 9], [30, 2], [100, 1.3], [170, 2.6], [250, 4], [300, 6.3], [350, 8.5], [440, 17]];
-  PONDS = [{ x: -2, y: 64, a: 56, b: 32 }]; GREEN = { x: 24, y: 320, a: 14, b: 17, h: 7 };
-  BUNKERS = [{ x: 9, y: 212, a: 7, b: 5 }, { x: -22, y: 226, a: 6, b: 8 }, { x: 15, y: 229, a: 5, b: 4.5 }, { x: 5, y: 311, a: 4.5, b: 8 }, { x: 40, y: 305, a: 7, b: 4.5 }, { x: 42, y: 330, a: 4, b: 6.5 }];
-  ROLL = { u: -2, v: -4, back: 0.013, side: 0.007, tier: 0.24, tx: 0, ty: 1, wave: 0.075, wx: 3.6, wy: 4.4 };
-  BOX = { x0: -100, x1: 105, y0: -45, y1: 405 }; HOLE.pin = { x: 22, y: 316 }; HOLE.green = GREEN; HOLE.pathSide = -1;
-}
-
-function plant(rnd) {
-  const list = [], long = (BOX.y1 - BOX.y0) / 450, gorse = !!THEME.links, want = gorse ? 150 * long : 430 * long * THEME.trees;
-  for (let n = 0; n < want * 12 && list.length < want; n++) {
-    const x = BOX.x0 - 8 + rnd() * (BOX.x1 - BOX.x0 + 16), y = BOX.y0 - 1 + rnd() * (BOX.y1 - BOX.y0 + 10), side = Math.abs(x - centerAt(y));
-    if (side < (gorse ? 32 : 28) + rnd() * 9 || pondOut(x, y) < 7 || greenReach(x, y) < 2.1 || bunkerReach(x, y) < 1.5 || (y < 14 && side < 16) || Math.abs(x - pathAt(y)) < 3.5) continue;
-    const pine = !gorse && rnd() < THEME.pines, bush = gorse || (!pine && !!THEME.flowers), tall = bush ? 1.6 + rnd() * 1.3 : pine ? 11 + rnd() * 9 : 8 + rnd() * 5;
-    if (list.some(t => Math.abs(t.x - x) < 3.4 && Math.hypot(t.x - x, t.y - y) < 3.4)) continue;
-    list.push({ x, y, base: height(x, y) - (bush ? tall * 0.35 : 0), tall, bush, wide: tall * (bush ? 0.75 : pine ? 0.2 : 0.3), pine, tint: rnd(), turn: rnd() * 6.3 });
+// Trees stand where the map shows woods, with a few more scattered wherever nobody mows.
+function plant(rnd, woods) {
+  TREES = []; const area = (BOX.x1 - BOX.x0 + 16) * (BOX.y1 - BOX.y0 + 10), tries = Math.min(9000, area / 14), gap = THEME.links ? 2.6 : 5.4 / THEME.trees, cells = {};
+  for (let n = 0; n < tries && TREES.length < 1000; n++) {
+    const x = BOX.x0 - 8 + rnd() * (BOX.x1 - BOX.x0 + 16), y = BOX.y0 - 1 + rnd() * (BOX.y1 - BOX.y0 + 10), wooded = woods.some(w => x > w.box[0] && x < w.box[2] && y > w.box[1] && y < w.box[3] && within(w.rings, x, y)), pick = rnd(), side = Math.abs(x - centerAt(y));
+    if (!wooded && pick > THEME.stray * 0.5) continue;
+    if (Math.max(fairwayIn(x, y), greensIn(x, y), bunkerIn(x, y)) > (wooded ? -4 : -9) || pondOut(x, y) < 4 || side < (wooded ? 15 : 24) || Math.abs(x - pathAt(y)) < 3.5 || (y < 16 && side < 16)) continue;
+    const bush = !!THEME.links || (!!THEME.flowers && rnd() < 0.22), pine = !bush && rnd() < THEME.pines, tall = bush ? 1.6 + rnd() * 1.3 : pine ? (THEME.sea ? 8 : 12) + rnd() * 9 : 9 + rnd() * 6;
+    const i = Math.floor(x / gap), j = Math.floor(y / gap); if (cells[`${i},${j}`]) continue; cells[`${i},${j}`] = true;
+    TREES.push({ x, y, base: height(x, y) - (bush ? tall * 0.35 : 0), tall, bush, wide: tall * (bush ? 0.75 : pine ? 0.2 : 0.3), pine, tint: rnd(), turn: rnd() * 6.3 });
   }
-  return list;
 }
 
-setHole("owls", 6);
+// The rest of the course, seen in the distance: rougher ground, neighboring holes, water and woods.
+export function beyond(step = 15, more = 420) {
+  const { map, turned, world } = FAR, x0 = RX - more, y0 = RY - more, nx = Math.ceil((RW + more * 2) / step) + 1, ny = Math.ceil((RH + more * 2) / step) + 1, spots = [], trees = [], rnd = seeded(77);
+  const hit = (list, x, y) => list.find(s => x > s.box[0] && x < s.box[2] && y > s.box[1] && y < s.box[3] && within(s.rings, x, y));
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i * step, y = y0 + j * step, inner = x > RX + step + 14 && x < RX + RW - step - 14 && y > RY + step + 14 && y < RY + RH - step - 14, [wx, wy] = world(x, y), water = hit(turned.water, x, y); let h = landAt(map, wx, wy) - LOW; if (THEME.sea) h = water?.sea ? -4 : Math.max(1.3, h);
+    const wood = !inner && !water && hit(turned.wood, x, y), kind = water ? "water" : wood ? "wood" : hit(turned.fairway, x, y) ? "fairway" : hit(turned.green, x, y) ? "green" : "rough";
+    spots.push([x, y, inner ? h - 9 : h - 0.35, kind]);
+    if (inner || x > RX + 20 && x < RX + RW - 20 && y > RY + 20 && y < RY + RH - 20 || kind !== "wood" && !(kind === "rough" && rnd() < THEME.stray * 0.45)) continue;
+    for (let k = 0; k < (kind === "wood" ? 2 : 1); k++) trees.push({ x: x + (rnd() - 0.5) * step, y: y + (rnd() - 0.5) * step, h: h - 0.6, tall: THEME.links ? 2 : 11 + rnd() * 9, pine: rnd() < THEME.pines, tint: rnd() });
+  }
+  return { spots, nx, ny, trees };
+}

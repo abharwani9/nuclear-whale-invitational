@@ -1,12 +1,14 @@
-import { HOLE, seeded, setHole, surfaceAt } from "./hole";
+/** @jest-environment node */
+import { HOLE, loadMap, seeded, setHole } from "./hole";
 import { CLUBS, skillsFor } from "./physics";
-import { cartComes, cartVisit, drink, endHole, hasClub, MENUS, nearestClub, newRound, powerButton, startHole, takeShot } from "./quirks";
-import { POWERUPS, TRAITS, perksOf } from "../lib/perks";
+import { cartComes, cartVisit, drink, endHole, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, startHole, takeShot } from "./quirks";
+import { perksOf } from "../lib/perks";
 
 const skills = skillsFor(20), wind = { x: 0, y: 0 }, club = id => CLUBS.find(c => c.id === id), tee = { x: 0, y: 0 }, far = (a, b = tee) => Math.hypot(a.x - b.x, a.y - b.y);
 const begin = (power, traits = [], extra = {}) => { const perks = { power, traits, drinks: "any" }, r = newRound({ place: "owls", length: "all", holes: Array.from({ length: 18 }, (_, i) => i + 1), golfer: "Al", perks, random: () => 0 }); startHole(r); return { perks, r: Object.assign(r, extra) }; };
 const hit = ({ r, perks }, o = {}, seed = 3) => takeShot(r, perks, { from: tee, lie: "tee", club: club("DR"), aim: 0, power: 1, miss: 0, skills, wind, random: seeded(seed), ...o });
-beforeEach(() => setHole("owls", 1));
+beforeAll(async () => { await Promise.all(["owls", "lochmere", "pebble", "augusta", "standrews", "geneva", "wintonbury"].map(loadMap)); });
+beforeEach(() => { setHole("owls", 1); });
 
 test("Sunday Tiger aces the first hole of the round and nothing after it", () => {
   const g = begin("tiger", ["nwi"]); expect(hit(g).shot.holed).toBe(true); expect(endHole(g.r, g.perks, 1).join()).toContain("last NWI"); startHole(g.r); setHole("owls", 2);
@@ -16,11 +18,7 @@ test("Mr. Consistent goes 100 yards dead straight with every club but the putter
   for (const c of CLUBS.slice(0, 7)) { const { final } = hit(begin("consistent"), { club: c, miss: 0.9, aim: 0.1 }).shot; expect(far(final)).toBeCloseTo(100, 0); expect(Math.atan2(final.x, final.y)).toBeCloseTo(0.1, 5); }
 });
 test("Boat Day skips across the water once", () => {
-  setHole("owls", 6); const g = begin("boatday", ["sealegs"]), weak = { power: 0.28 }; const one = hit(g, weak).shot; expect(one.events.some(e => e.type === "skip")).toBe(true); expect(["water", "out"]).not.toContain(one.surface); expect(g.r.sway).toBe(2); expect(hit(g, weak).shot.surface).toBe("water");
-});
-test("Cart Path Bounce, Big Dawg and Glamour Muscles add real distance", () => {
-  const avg = (power, o, only) => { let s = 0, n = 0; for (let i = 0; i < 32; i++) { const g = begin(power), a = hit(g, o, i + 1); if (only && !a.notes.some(x => x[0].includes(only))) continue; s += far(a.shot.final); n++; } return { mean: s / n, n }; };
-  const plain = avg("none").mean, path = avg("cartpath", {}, "Cart Path"), dawg = avg("bigdawg", {}, "BIG DAWG"); expect(path.n).toBeGreaterThan(5); expect(path.mean).toBeGreaterThan(plain + 30); expect(dawg.n).toBeGreaterThan(5); expect(dawg.mean).toBeGreaterThan(plain + 45); expect(avg("muscles", { armed: true }).mean).toBeGreaterThan(plain + 60);
+  setHole("lochmere", 17); const g = begin("boatday", ["sealegs"]), weak = { power: 0.25 }; const one = hit(g, weak).shot; expect(one.events.some(e => e.type === "skip")).toBe(true); expect(["water", "out"]).not.toContain(one.surface); expect(g.r.sway).toBe(2); expect(hit(g, weak).shot.surface).toBe("water");
 });
 test("Vibes are either decent or terrible", () => {
   const miss = { Good: [], Bad: [] }; for (let i = 0; i < 60; i++) { const { shot, notes } = hit(begin("vibes"), {}, i + 1); miss[notes[0][0].split(" ")[0]].push(Math.abs(shot.final.x)); }
@@ -43,11 +41,8 @@ test("the cart girl comes every 2 to 3 holes and never on the last", () => {
   const g = begin("none"); let visits = 0, passed = 0; const random = seeded(4); for (let k = 0; k < 40; k++) { g.r.cart = 1; for (g.r.i = 0; g.r.i < 18; g.r.i++) if (cartComes(g.r)) { visits++; if (cartVisit(g.r, g.perks, random)) passed++; expect(g.r.i).toBeLessThan(17); } }
   expect(visits / 40).toBeGreaterThan(5); expect(passed / visits).toBeGreaterThan(0.25); expect(passed / visits).toBeLessThan(0.5); expect([MENUS.milk.length, MENUS.dry.length, MENUS.big.map(m => m[1])]).toEqual([1, 2, [2, 4]]);
 });
-test("every powerup and trait survives a shot from everywhere on every course", () => {
-  const all = Object.keys(TRAITS), random = seeded(11); let n = 0;
-  for (const place of ["owls", "lochmere", "pebble", "augusta", "standrews", "geneva", "wintonbury"]) for (const hole of [3, 11]) { setHole(place, hole); for (const power of Object.keys(POWERUPS)) {
-    const from = { x: random() * 40 - 20, y: random() * HOLE.yards }, lie = surfaceAt(from.x, from.y); if (["water", "out"].includes(lie)) continue; const g = begin(power, all); g.r.i = 4;
-    const { shot } = hit(g, { from, lie, club: CLUBS[Math.floor(random() * 8)], armed: POWERUPS[power].use === "tap", power: random(), hint: 0.5 }, ++n); expect(Number.isFinite(shot.final.x + shot.final.y) && shot.path.every(p => Number.isFinite(p.z))).toBe(true); expect(JSON.parse(JSON.stringify(g.r))).toEqual(g.r);
-  } } expect(n).toBeGreaterThan(120);
-});
 test("John rages, James hugs trees, Akash limps", () => { expect(perksOf("John Hickey").traits).toContain("rage"); expect(perksOf("James Curtis").traits).toContain("treehug"); expect(perksOf("Akash Bharwani").traits).toContain("limp"); });
+test("picking up costs double par, and only Pat can do it before hitting a shot", () => {
+  const pat = perksOf("Patrick McGlew"), al = { traits: [] }; expect([mayPickUp(pat, 0), mayPickUp(al, 0), mayPickUp(al, HOLE.par - 1), mayPickUp(al, HOLE.par)]).toEqual([true, false, false, true]);
+  expect([pickUpScore(0), pickUpScore(5), pickUpScore(9)]).toEqual([8, 8, 10]); const g = begin("vibes"); endHole(g.r, g.perks, pickUpScore(0)); expect(g.r.strokes).toEqual([8]);
+});

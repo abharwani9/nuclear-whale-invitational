@@ -1,6 +1,9 @@
 // src/golf3d/physics.js
 // Ball flight, bounce, roll and putting over the real ground shape. Yards and seconds.
-import { BOX, HOLE, TREES, centerAt, clamp, height, pathAt, slope, smooth, surfaceAt } from "./hole";
+import { BOX, HOLE, TREES, bunkerIn, centerAt, clamp, fairwayIn, height, levelAt, pathAt, pondOut, slope, smooth, surfaceAt, topAt } from "./hole";
+import JSMath from "./math";
+
+const Math = JSMath; // kept close by: looking it up is slow in the test runner, and this code does it millions of times
 
 const STEP = 1 / 120, G = 10.72, LIFT = 6.4, DRAG = 0.0021;
 export const CLUBS = [
@@ -39,7 +42,7 @@ export function speedFor(carry, loftDeg) {
 export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin = 0.6, random = Math.random, airOnly = false, noCup = false, noTrees = false }) {
   let { x, y } = from, z = height(x, y) + 0.02, rolling = vz <= 0, t = 0, n = 0, landed = null;
   const path = [{ x, y, z }], events = [], hit = new Set();
-  const { pin } = HOLE;
+  const { pin } = HOLE, trees = TREES;
   const end = (surface, holed = false) => { path.push({ x, y, z }); return { path, events, final: { x, y }, surface, holed, landed: landed || { x, y }, time: t }; };
   while (t < 32) {
     const px = x, py = y;
@@ -48,15 +51,15 @@ export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin =
       const flat = Math.hypot(vx, vy) || 1;
       vx += (-DRAG * v * ax + side * vy / flat) * STEP; vy += (-DRAG * v * ay - side * vx / flat) * STEP; vz += (-LIFT - DRAG * v * vz) * STEP;
       x += vx * STEP; y += vy * STEP; z += vz * STEP;
-      if (!airOnly && !noTrees) for (let i = 0; i < TREES.length; i++) {
-        const tree = TREES[i]; if (hit.has(i) || Math.abs(tree.x - x) > tree.wide || Math.abs(tree.y - y) > tree.wide) continue;
+      if (!airOnly && !noTrees) for (let i = 0; i < trees.length; i++) {
+        const tree = trees[i]; if (hit.has(i) || Math.abs(tree.x - x) > tree.wide || Math.abs(tree.y - y) > tree.wide) continue;
         const up = (z - tree.base) / tree.tall; if (up > 1 || up < 0.08) continue;
         const wide = tree.pine ? tree.wide * (1.05 - up) : up < 0.3 ? 0.35 : tree.wide * Math.sqrt(Math.max(0, 1 - ((up - 0.65) / 0.37) ** 2));
         if (Math.hypot(tree.x - x, tree.y - y) < wide) { hit.add(i); vx = vx * 0.22 + (random() - 0.5) * 9; vy = vy * 0.22 + (random() - 0.5) * 9; vz = Math.min(vz * 0.3, 2); curve = 0; events.push({ at: n, type: "tree", tree: i }); }
       }
-      const ground = height(x, y), wet = surfaceAt(x, y);
-      if (wet === "water" && z <= 0) { z = 0; landed = landed || { x, y }; events.push({ at: n, type: "splash" }); return end("water"); }
-      if (z <= ground) {
+      const ground = height(x, y), wet = z > ground + 4 ? "air" : surfaceAt(x, y);
+      if (wet === "water" && z <= levelAt(x, y)) { z = levelAt(x, y); landed = landed || { x, y }; events.push({ at: n, type: "splash" }); return end("water"); }
+      if (wet !== "water" && wet !== "air" && z <= ground) {
         if (wet === "out") { z = ground; return end("out"); }
         landed = landed || { x, y }; z = ground; if (airOnly) return end(wet);
         const s = slope(x, y), l = Math.hypot(s.x, s.y, 1), nx = -s.x / l, ny = -s.y / l, nz = 1 / l, into = vx * nx + vy * ny + vz * nz, lie = LIE[wet];
@@ -67,7 +70,7 @@ export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin =
         if (-into * lie.up < 1.5) { rolling = true; vz = 0; }
       }
     } else {
-      const on = surfaceAt(x, y); if (on === "water") { z = 0; events.push({ at: n, type: "splash" }); return end("water"); } if (on === "out") return end("out");
+      const on = surfaceAt(x, y); if (on === "water") { z = levelAt(x, y); events.push({ at: n, type: "splash" }); return end("water"); } if (on === "out") return end("out");
       const s = slope(x, y), v = Math.hypot(vx, vy), drag = LIE[on].drag;
       if (v < 0.06 && Math.hypot(s.x, s.y) <= drag * 1.15) return end(on);
       const slow = Math.min(v, drag * G * STEP);
@@ -133,6 +136,21 @@ export function pickClub({ from, lie, skills }) {
   return lie === "fairway" ? 1 : 2;
 }
 
+// A sensible line for a long shot: down the fairway, clear of trees, water and sand, with less club if that is safer.
+export function smartLine({ from, lie, skills, clubs }) {
+  const { pin } = HOLE, toPin = Math.atan2(pin.x - from.x, pin.y - from.y); let best = null;
+  for (const i of clubs) {
+    if (best?.score > -30) break; // the longer club is fine
+    const carry = carryOf(CLUBS[i], skills) * LIE[lie].power, y = Math.min(from.y + carry * 1.06, HOLE.green.y - 12), base = Math.atan2(centerAt(y) - from.x, y - from.y);
+    for (let k = 0; k <= 10; k++) {
+      const aim = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.045, shot = swing({ from, lie, club: CLUBS[i], aim, power: 1, miss: 0, skills, wind: { x: 0, y: 0 }, random: () => 0.5 }), { x, y: at } = shot.final, land = shot.landed;
+      const left = Math.hypot(pin.x - x, pin.y - at), safe = Math.min(...[shot.final, land].map(p => Math.min(12, pondOut(p.x, p.y)) - 12)), score = Math.min(7, fairwayIn(x, at)) * 3 + safe * 2 - Math.max(0, bunkerIn(x, at) + 3) * 4 - left * 0.16 - Math.abs(aim - base) * 25 - (shot.events.some(e => e.type === "tree") ? 45 : 0) - (["water", "out"].includes(shot.surface) ? 90 : 0) - Math.abs(aim - toPin) * 4;
+      if (!best || score > best.score) best = { score, aim, club: i };
+    }
+  }
+  return best;
+}
+
 // What the green does to a well-paced putt aimed straight at the hole: yards it misses by (right is positive).
 export function readPutt({ from, skills }) {
   const { pin } = HOLE, dx = pin.x - from.x, dy = pin.y - from.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
@@ -157,8 +175,8 @@ export function holeInOne({ from, club }) {
 
 // A shot that flies straight to a spot and stops there: Mr. Consistent and the Flop Shot.
 export function stopAt({ from, aim, yards, high = 0.16 }) {
-  const to = { x: from.x + Math.sin(aim) * yards, y: from.y + Math.cos(aim) * yards }, n = Math.round((0.9 + yards / 60) * 60), z0 = height(from.x, from.y), on = surfaceAt(to.x, to.y), z1 = on === "water" ? 0 : height(to.x, to.y), path = [];
-  for (let i = 0; i <= n; i++) { const u = i / n, x = from.x + (to.x - from.x) * u, y = from.y + (to.y - from.y) * u; path.push({ x, y, z: Math.max(z0 + (z1 - z0) * u + 4 * yards * high * u * (1 - u), surfaceAt(x, y) === "water" ? 0 : height(x, y)) }); }
+  const to = { x: from.x + Math.sin(aim) * yards, y: from.y + Math.cos(aim) * yards }, n = Math.round((0.9 + yards / 60) * 60), z0 = height(from.x, from.y), on = surfaceAt(to.x, to.y), z1 = topAt(to.x, to.y), path = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, x = from.x + (to.x - from.x) * u, y = from.y + (to.y - from.y) * u; path.push({ x, y, z: Math.max(z0 + (z1 - z0) * u + 4 * yards * high * u * (1 - u), topAt(x, y)) }); }
   for (let i = 0; i < 20; i++) path.push({ ...to, z: z1 });
   return { path, events: [{ at: n, type: on === "water" ? "splash" : "bounce", surface: on, hard: 5 }], final: to, surface: on, holed: false, landed: to, time: path.length / 60 };
 }
@@ -167,7 +185,7 @@ export function stopAt({ from, aim, yards, high = 0.16 }) {
 function hopTo(shot, to, hops, high) {
   const path = shot.path.slice(), a = path[path.length - 1], events = shot.events.slice(), far = Math.hypot(to.x - a.x, to.y - a.y), each = Math.max(12, Math.round(far / hops * 1.5)), on = surfaceAt(to.x, to.y);
   for (let k = 0; k < hops; k++) for (let i = 1; i <= each; i++) {
-    const u = (k + i / each) / hops, v = i / each, x = a.x + (to.x - a.x) * u, y = a.y + (to.y - a.y) * u; path.push({ x, y, z: Math.max(0, height(x, y)) + 4 * high * (1 - k / hops) * v * (1 - v) });
+    const u = (k + i / each) / hops, v = i / each, x = a.x + (to.x - a.x) * u, y = a.y + (to.y - a.y) * u; path.push({ x, y, z: topAt(x, y) + 4 * high * (1 - k / hops) * v * (1 - v) });
     if (i === each) events.push({ at: path.length - 1, type: surfaceAt(x, y) === "water" ? "skip" : "bounce", surface: "path", hard: 6 });
   }
   return { ...shot, path, events, final: { ...to }, surface: on, holed: false };
@@ -175,7 +193,7 @@ function hopTo(shot, to, hops, high) {
 // Boat Day: carries on across the water and up the far bank. Null when there is no far bank.
 export function skipWater(shot, from) {
   const p = shot.final, d = Math.hypot(p.x - from.x, p.y - from.y) || 1, ux = (p.x - from.x) / d, uy = (p.y - from.y) / d;
-  for (let k = 4; k < 130; k += 2) { const x = p.x + ux * k, y = p.y + uy * k, on = surfaceAt(x, y); if (on === "out") return null; if (on !== "water" && height(x, y) > 0.4) return hopTo({ ...shot, events: shot.events.filter(e => e.type !== "splash") }, { x: x + ux * 5, y: y + uy * 5 }, Math.max(2, Math.round(k / 14)), 1.6); }
+  for (let k = 4; k < 130; k += 2) { const x = p.x + ux * k, y = p.y + uy * k, on = surfaceAt(x, y); if (on === "out") return null; if (on !== "water") return hopTo({ ...shot, events: shot.events.filter(e => e.type !== "splash") }, { x: x + ux * 5, y: y + uy * 5 }, Math.max(2, Math.round(k / 14)), 1.6); }
   return null;
 }
 // Cart Path Bounce: the drive kicks onto the cart path and runs 50 yards further.

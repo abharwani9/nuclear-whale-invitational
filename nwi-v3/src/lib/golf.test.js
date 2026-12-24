@@ -62,5 +62,5 @@ test("admin choices replace the built-in perks, and pasted traits are added", ()
 });
 
 test("a round in progress is kept, and only reopens by itself if the app was closed mid-game", () => {
-  const r = { v: 1, holes: [1], strokes: [], golfer: "Al" }; keepRound(r, true); expect(justLeft(savedRound())).toBe(true); keepRound(r, false); expect(savedRound().golfer).toBe("Al"); expect(justLeft(savedRound())).toBe(false); dropRound(); expect(savedRound()).toBe(null);
+  const r = { v: 2, holes: [1], strokes: [], golfer: "Al" }; keepRound(r, true); expect(justLeft(savedRound())).toBe(true); keepRound(r, false); expect(savedRound().golfer).toBe("Al"); expect(justLeft(savedRound())).toBe(false); dropRound(); expect(savedRound()).toBe(null);
 });

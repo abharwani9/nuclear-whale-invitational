@@ -2,12 +2,12 @@
 // Draws the hole, golfer and ball with Three.js. Ground position (x, y, up) becomes (x, up, -y).
 import {
   ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
-  DataTexture, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
+  DataTexture, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, RGBAFormat, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
   SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { BOX, GREEN, HOLE, PONDS, THEME, TREES, bunkerIn, centerAt, clamp, fairwayIn, greenIn, height, pathAt, pondOut, seeded, slope, smooth, surfaceAt, teeIn } from "./hole";
+import { BOX, GREEN, HOLE, PONDS, THEME, TREES, beyond, bunkerIn, centerAt, clamp, fairwayIn, greenIn, greensIn, height, levelAt, pathAt, pondOut, seeded, slope, surfaceAt, teeIn, topAt } from "./hole";
 
 let X0, X1, Y0, Y1; // the ground drawn: the hole and a margin around it
 const SKY = "#8fc1ea", HAZE = "#c3d8e4";
@@ -23,7 +23,7 @@ function edgeMap() {
   TREES.forEach(t => { const r = t.wide * 1.25; for (let y = Math.floor(t.y - r); y <= t.y + r; y++) for (let x = Math.floor(t.x - r); x <= t.x + r; x++) { const i = (y - Y0) * w + x - X0; if (i >= 0 && i < shade.length) shade[i] = Math.max(shade[i], 1 - Math.hypot(x - t.x, y - t.y) / r); } });
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const x = X0 + i + 0.5, y = Y0 + j + 0.5, k = (j * w + i) * 4;
-    data[k] = pack(Math.max(fairwayIn(x, y), teeIn(x, y))); data[k + 1] = pack(greenIn(x, y)); data[k + 2] = pack(bunkerIn(x, y)); data[k + 3] = 255 - shade[j * w + i] * 130;
+    data[k] = pack(Math.max(fairwayIn(x, y), teeIn(x, y))); data[k + 1] = pack(greensIn(x, y)); data[k + 2] = pack(bunkerIn(x, y)); data[k + 3] = 255 - shade[j * w + i] * 130;
   }
   const map = new DataTexture(data, w, h, RGBAFormat);
   map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true;
@@ -31,14 +31,14 @@ function edgeMap() {
 }
 
 function ground() {
-  const nx = Math.round((X1 - X0) / 1.35), ny = Math.round((Y1 - Y0) / 1.35), geo = new PlaneGeometry(1, 1, nx, ny), pos = geo.attributes.position;
-  for (let j = 0, i = 0; j <= ny; j++) for (let k = 0; k <= nx; k++, i++) { const x = X0 + (X1 - X0) * k / nx, y = Y1 - (Y1 - Y0) * j / ny; pos.setXYZ(i, x, height(x, y), -y); }
-  geo.computeVertexNormals();
+  const nx = Math.round((X1 - X0) / 1.35), ny = Math.round((Y1 - Y0) / 1.35), geo = new PlaneGeometry(1, 1, nx, ny), pos = geo.attributes.position, bank = new Float32Array(pos.count);
+  for (let j = 0, i = 0; j <= ny; j++) for (let k = 0; k <= nx; k++, i++) { const x = X0 + (X1 - X0) * k / nx, y = Y1 - (Y1 - Y0) * j / ny; const h = height(x, y); pos.setXYZ(i, x, h, -y); bank[i] = pondOut(x, y) < 9 ? h - levelAt(x, y) : 9; }
+  geo.setAttribute("bank", new BufferAttribute(bank, 1)); geo.computeVertexNormals();
   const mat = new MeshStandardMaterial({ roughness: 0.95 });
   mat.onBeforeCompile = (s) => {
     s.uniforms.edges = { value: edgeMap() };
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt=position;");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vAt;uniform sampler2D edges;${NOISE}`)
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float bank;varying float vBank;varying float vUp;varying vec3 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt=position;vBank=bank;vUp=normal.y;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying float vBank;varying float vUp;varying vec3 vAt;uniform sampler2D edges;${NOISE}`)
       .replace("#include <color_fragment>", `
         vec2 g=vec2(vAt.x,-vAt.z);
         vec4 e=texture2D(edges,(g-vec2(${X0.toFixed(1)},${Y0.toFixed(1)}))/vec2(${(X1 - X0).toFixed(1)},${(Y1 - Y0).toFixed(1)}));
@@ -56,7 +56,8 @@ function ground() {
         col=mix(col,green,smoothstep(-.08,.08,d.g));
         col=mix(col,vec3(.07,.15,.03),smoothstep(-.5,-.2,d.b));
         col=mix(col,sand,smoothstep(-.06,.1,d.b));
-        col=mix(col,vec3(.10,.085,.05),1.-smoothstep(.05,.7,vAt.y+(noise(g*1.5)-.5)*.4));
+        col=mix(col,vec3(.27,.21,.14)*(.6+.8*noise(vec2(g.x+g.y,vAt.y*2.5)*.7)),smoothstep(.84,.66,vUp+(noise(g*.6)-.5)*.12)*step(d.r,-.5)*step(d.g,-1.)*step(d.b,-1.)*${THEME.sea && !THEME.links ? "1." : "0."});
+        col=mix(col,vec3(.10,.085,.05),1.-smoothstep(.05,.7,vBank+(noise(g*1.5)-.5)*.4));
         diffuseColor.rgb=col*(.35+.65*smoothstep(.45,1.,e.a));`);
   };
   const mesh = new Mesh(geo, mat); mesh.receiveShadow = true; return mesh;
@@ -84,16 +85,23 @@ function leafyShape() {
   return mergeGeometries(parts);
 }
 function forest() {
-  const group = new Group(), o = new Object3D(), c = new Color();
+  const group = new Group(), o = new Object3D(), c = new Color(), stand = []; let hidden = [];
   [[true, pineShape()], [false, leafyShape()]].forEach(([pine, geo]) => {
     const list = TREES.filter(t => t.pine === pine); if (!list.length) return; const mesh = new InstancedMesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), list.length);
     list.forEach((t, i) => {
-      o.position.set(t.x, t.base - 0.2, -t.y); o.rotation.set(0, t.turn, 0); const w = t.wide / (pine ? 0.2 : 0.3); o.scale.set(w, t.tall, w); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix);
+      o.position.set(t.x, t.base - 0.2, -t.y); o.rotation.set(0, t.turn, 0); const w = t.wide / (pine ? 0.2 : 0.3); o.scale.set(w, t.tall, w); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); stand.push({ t, i, mesh, matrix: o.matrix.clone() });
       mesh.setColorAt(i, pine ? c.setHSL(0.33, 0.1 * t.tint, 0.72 + t.tint * 0.28) : t.bush ? (THEME.links ? c.setHSL(0.15, 0.7, 0.6 + t.tint * 0.25) : c.setHSL(t.tint < 0.3 ? 0.93 : t.tint < 0.65 ? 0.9 : 0.97, 0.95, 0.72 + t.tint * 0.25).multiplyScalar(2.6)) : c.setHSL(0.13 + t.tint * 0.14, 0.45, 0.68 + t.tint * 0.2));
     });
     mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
   });
-  return group;
+  // Takes away any tree between the camera and the golfer, so a ball in the woods can still be seen.
+  const none = new Matrix4().makeScale(0, 0, 0);
+  const open = (from, aim) => {
+    const sin = Math.sin(aim), cos = Math.cos(aim), next = stand.filter(({ t }) => { const dx = t.x - from.x, dy = t.y - from.y, along = clamp(dx * sin + dy * cos, -8, 3); return Math.hypot(dx - along * sin, dy - along * cos) < t.wide + 1.3; });
+    if (next.length === hidden.length && next.every((s, i) => s === hidden[i])) return;
+    hidden.forEach(s => s.mesh.setMatrixAt(s.i, s.matrix)); next.forEach(s => s.mesh.setMatrixAt(s.i, none)); [...hidden, ...next].forEach(s => { s.mesh.instanceMatrix.needsUpdate = true; }); hidden = next;
+  };
+  return { group, open };
 }
 
 function skyAndHills() {
@@ -109,10 +117,7 @@ function skyAndHills() {
       float k=smoothstep(.52,.78,cloud(n.xz/(u+.16)*1.3+7.))*smoothstep(.03,.2,u);
       gl_FragColor=vec4(mix(c,vec3(.98),k*.8),1.);}`,
   })));
-  if (THEME.sea) { // open water all around, under the land
-    const sea = new Mesh(new CircleGeometry(1400, 40).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: "#2f6d8f", roughness: 0.35, metalness: 0.1 })); sea.position.y = -0.4; group.add(sea);
-    return group;
-  }
+  if (THEME.sea) return group;
   // Ridges behind the green, hazier with distance: mountains or low hills.
   [[620, 95, "#5d8168", 3], [860, 175, "#7f9fae", 8], [1120, 255, "#a3bccb", 15]].forEach(([r, tall, color, seed]) => {
     const n = 180, p = []; const ridge = a => (THEME.ridges ? 1 : 0.3) * tall * (0.42 + 0.26 * Math.sin(a * 3 + seed) + 0.17 * Math.sin(a * 7 + seed * 2) + 0.07 * Math.sin(a * 17 + seed) + 0.03 * Math.sin(a * 41));
@@ -139,17 +144,29 @@ function ponds() {
       }`,
   });
   const extras = new Group(), o = new Object3D(), rnd = seeded(9), reeds = [], pads = [];
-  PONDS.forEach(p => {
-    const mesh = new Mesh(new PlaneGeometry(p.a * 2.7, p.b * 2.8).rotateX(-Math.PI / 2), mat); mesh.position.set(p.x, 0, -p.y); extras.add(mesh); if (p.a > 100) return;
-    const stop = reeds.length + 170;
-    for (let i = 0; i < 900 && reeds.length < stop; i++) { const a = rnd() * 6.28, k = 1.02 + rnd() * 0.12, x = p.x + Math.cos(a) * p.a * k, y = p.y + Math.sin(a) * p.b * k, h = height(x, y); if (h < -0.4 || h > 0.5 || pondOut(x, y) > 7 || Math.abs(x - centerAt(y)) < 12 || noiseGap(a)) continue; reeds.push([x, y, h, 0.7 + rnd() * 0.9, rnd() * 6]); }
-    if (!THEME.links) for (let i = 0; i < 34; i++) { const a = rnd() * 6.28, k = 0.68 + rnd() * 0.2; pads.push([p.x + Math.cos(a) * p.a * k, p.y + Math.sin(a) * p.b * k, 0.25 + rnd() * 0.4, rnd() * 6]); }
-  });
+  const pos = [], cell = 3; for (let y = Y0 + 2; y < Y1 - cell; y += cell) for (let x = X0 + 2; x < X1 - cell; x += cell) {
+    const cx = x + cell / 2, cy = y + cell / 2, o = pondOut(cx, cy); if (o > 6) continue; const h = levelAt(cx, cy), p = PONDS.find(q => q.level === h); if (p?.sea) continue; // the sea is drawn on its own
+    pos.push(x, h, -y, x + cell, h, -y, x + cell, h, -y - cell, x, h, -y, x + cell, h, -y - cell, x, h, -y - cell);
+    const a = noiseGap(x * 0.11 + y * 0.07); if (o > 0 && o < 3 && !a && reeds.length < 420 && Math.abs(cx - centerAt(cy)) > 13) for (let k = 0; k < 2; k++) { const rx = cx + (rnd() - 0.5) * 3, ry = cy + (rnd() - 0.5) * 3, up = height(rx, ry); if (up - h > -0.4 && up - h < 0.6 && fairwayIn(rx, ry) < -1 && greensIn(rx, ry) < -3) reeds.push([rx, ry, up, 0.7 + rnd() * 0.9, rnd() * 6]); }
+    if (!THEME.links && o < -3 && o > -8 && p?.size < 9000 && rnd() < 0.12) pads.push([cx, cy, 0.25 + rnd() * 0.4, rnd() * 6, h]);
+  }
+  if (pos.length) { const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); extras.add(new Mesh(geo, mat)); }
+  if (THEME.sea) { const sea = new Mesh(new CircleGeometry(1450, 48).rotateX(-Math.PI / 2), mat); sea.position.set((X0 + X1) / 2, 0, -(Y0 + Y1) / 2); extras.add(sea); }
   const reed = mergeGeometries([paint(plain(new ConeGeometry(0.025, 1, 4)).translate(0, 0.5, 0), "#6d7f35", 0.3), paint(plain(new ConeGeometry(0.02, 0.8, 4)).rotateZ(0.2).translate(-0.08, 0.4, 0.05), "#7f8a3c", 0.3), paint(plain(new CapsuleGeometry(0.035, 0.16, 2, 6)).translate(0, 0.98, 0), "#5a3a20")]);
   const many = (geo, material, list, set) => { if (!list.length) return; const mesh = new InstancedMesh(geo, material, list.length); list.forEach((d, i) => { set(d); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); extras.add(mesh); };
   many(reed, new MeshStandardMaterial({ vertexColors: true, roughness: 1 }), reeds, ([x, y, h, s, turn]) => { o.position.set(x, h - 0.1, -y); o.rotation.set(0, turn, 0); o.scale.setScalar(s); });
-  many(new CircleGeometry(1, 14, 0.3, 5.7).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: "#3f7a35", roughness: 0.6 }), pads, ([x, y, s, turn]) => { o.position.set(x, 0.03, -y); o.rotation.set(0, turn, 0); o.scale.setScalar(s); });
+  many(new CircleGeometry(1, 14, 0.3, 5.7).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: "#3f7a35", roughness: 0.6 }), pads, ([x, y, s, turn, h]) => { o.position.set(x, h + 0.03, -y); o.rotation.set(0, turn, 0); o.scale.setScalar(s); });
   return { group: extras, tick: t => { mat.uniforms.time.value = t; } };
+}
+// The rest of the course around this hole, kept light: no shadows, and trees made of one cone each.
+function distance() {
+  const group = new Group(), { spots, nx, ny, trees } = beyond(), pos = new Float32Array(spots.length * 3), col = new Float32Array(spots.length * 3), index = [], c = new Color(), o = new Object3D();
+  const paints = { rough: THEME.links ? "#6f7a3c" : "#3f6b2c", wood: "#2c4f25", fairway: "#6a9a3f", green: "#86b552", water: "#3d6f8c" };
+  spots.forEach(([x, y, h, kind], i) => { pos.set([x, h, -y], i * 3); c.set(paints[kind]); col.set([c.r, c.g, c.b], i * 3); });
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; index.push(a, a + 1, a + nx + 1, a, a + nx + 1, a + nx); }
+  const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("color", new BufferAttribute(col, 3)); geo.setIndex(index); geo.computeVertexNormals(); group.add(new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+  if (trees.length) { const mesh = new InstancedMesh(new ConeGeometry(0.24, 1, 6).translate(0, 0.5, 0), new MeshStandardMaterial({ roughness: 1, flatShading: true }), trees.length); trees.forEach((t, i) => { const w = t.tall * (THEME.links ? 3 : t.pine ? 1 : 1.7); o.position.set(t.x, t.h, -t.y); o.scale.set(w, t.tall, w); o.rotation.y = t.tint * 6; o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.setHSL(t.pine ? 0.34 : 0.25 + t.tint * 0.05, 0.32, 0.13 + t.tint * 0.07)); }); group.add(mesh); }
+  return group;
 }
 // The cart path: a ribbon beside the hole from the tee to the green.
 function cartPath() {
@@ -167,7 +184,7 @@ function bullfrog() {
   ball(0.34, 0, 0.46, 0, skin, [1.1, 0.8, 1.25]); ball(0.26, 0, 0.62, 0.26, skin, [1.15, 0.75, 0.9]);
   const throat = ball(0.18, 0, 0.5, 0.4, new MeshStandardMaterial({ color: "#d9d17a" }));
   [-1, 1].forEach(s => { ball(0.085, s * 0.16, 0.83, 0.3); ball(0.05, s * 0.18, 0.86, 0.37, new MeshStandardMaterial({ color: "#111" })); ball(0.17, s * 0.36, 0.34, -0.1, skin, [0.7, 0.8, 1.5]); });
-  g.position.copy(at(-7, 33.5)); g.position.y = 0.12; g.rotation.y = 0.25; g.scale.setScalar(1.15);
+  g.position.set(HOLE.frog.x, levelAt(HOLE.frog.x, HOLE.frog.y) + 0.12, -HOLE.frog.y); g.rotation.y = 0.25; g.scale.setScalar(1.15);
   return { group: g, tick: t => { throat.scale.setScalar(1 + 0.35 * Math.max(0, Math.sin(t * 2.2)) ** 3); } };
 }
 
@@ -378,8 +395,8 @@ export function createScene(canvas, { team, name, look: style, wind }) {
   const sun = new DirectionalLight("#fff0d2", 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
   const fill = new DirectionalLight("#ffe9cf", 0); scene.add(fill, fill.target); // lights the golfer's face when they are introduced
   Object.assign(sun.shadow.camera, { near: 1, far: 260, left: -48, right: 48, top: 48, bottom: -48 }); scene.add(sun, sun.target);
-  const water = ponds(), frog = HOLE.id === "owls-6" ? bullfrog() : null, flag = flagstick(team), man = golfer({ color: team, name, look: style });
-  scene.add(ground(), forest(), skyAndHills(), cartPath(), water.group, flag.group, man.group); if (frog) scene.add(frog.group);
+  const woods = forest(), water = ponds(), frog = HOLE.frog ? bullfrog() : null, flag = flagstick(team), man = golfer({ color: team, name, look: style });
+  scene.add(ground(), distance(), woods.group, skyAndHills(), cartPath(), water.group, flag.group, man.group); if (frog) scene.add(frog.group);
   // Made the first time they are needed: the drinks cart, the player's own cart, a goose and a surfboard.
   const props = {}, prop = (kind) => { if (!props[kind]) { props[kind] = kind === "girl" ? golfCart({ drinks: true, paintColor: "#f4a7c3", driver: golfer({ color: "#ff5c9e", name: "", look: { hair: "long", hairColor: "#e8c46a", skin: "#e8b797", shirt: "#ff5c9e", hat: "cap", hatColor: "#ffffff", build: 0.86, size: 0.94 } }) }) : kind === "cart" ? golfCart({ paintColor: "#f4f4ef" }) : kind === "goose" ? goose() : { group: new Mesh(new SphereGeometry(1, 20, 8).scale(1.15, 0.05, 0.3), new MeshStandardMaterial({ color: "#ffd23d", roughness: 0.3 })) }; scene.add(props[kind].group); } return props[kind]; };
 
@@ -409,11 +426,11 @@ export function createScene(canvas, { team, name, look: style, wind }) {
       for (let i = 0; i < 9000 && n < 5200; i++) { const a = r() * 6.28, d = 0.35 + Math.sqrt(r()) * 13, x = from.x + Math.cos(a) * d, y = from.y + Math.sin(a) * d; const s = surfaceAt(x, y); if (s !== "rough") continue; o.position.copy(at(x, y, -0.015)); o.rotation.set((r() - 0.5) * 0.5, r() * 6.28, (r() - 0.5) * 0.5); o.scale.setScalar(0.7 + r() * 0.9); o.updateMatrix(); grass.setMatrixAt(n, o.matrix); grass.setColorAt(n, tint.setHSL(0.24 + r() * 0.05, 0.62, 0.2 + r() * 0.12)); n++; }
       grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     },
-    turn(from, aim) { const p = at(from.x, from.y), g = man.group; g.position.set(p.x - Math.cos(aim) * man.toBall, height(from.x - Math.cos(aim) * man.toBall, from.y + Math.sin(aim) * man.toBall), p.z - Math.sin(aim) * man.toBall); g.rotation.y = -aim; },
+    turn(from, aim) { woods.open(from, aim); const p = at(from.x, from.y), g = man.group; g.position.set(p.x - Math.cos(aim) * man.toBall, height(from.x - Math.cos(aim) * man.toBall, from.y + Math.sin(aim) * man.toBall), p.z - Math.sin(aim) * man.toBall); g.rotation.y = -aim; },
     aimAt(spot, from, putting) {
       target.visible = !!spot && !putting; line.count = 0;
       if (!spot) return;
-      target.position.copy(surfaceAt(spot.x, spot.y) === "water" ? new Vector3(spot.x, 0.1, -spot.y) : at(spot.x, spot.y, 0.12)); target.scale.setScalar(clamp(Math.hypot(spot.x - from.x, spot.y - from.y) * 0.016, 0.5, 4.2));
+      target.position.copy(new Vector3(spot.x, topAt(spot.x, spot.y) + 0.12, -spot.y)); target.scale.setScalar(clamp(Math.hypot(spot.x - from.x, spot.y - from.y) * 0.016, 0.5, 4.2));
       if (putting) { const d = Math.hypot(spot.x - from.x, spot.y - from.y), n = Math.min(40, Math.floor(d / 0.22)); for (let i = 0; i < n; i++) { const u = (i + 1) / n; o.position.copy(at(from.x + (spot.x - from.x) * u, from.y + (spot.y - from.y) * u, 0.045)); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); line.setMatrixAt(i, o.matrix); } line.count = n; line.instanceMatrix.needsUpdate = true; }
     },
     // The ball grows a little with distance so it can still be seen.
@@ -427,22 +444,22 @@ export function createScene(canvas, { team, name, look: style, wind }) {
     // Puts the golfer behind the wheel of a cart.
     seat(cart) { const c = cart.group, a = c.rotation.y, g = man.group; g.visible = true; g.position.set(c.position.x - 0.3 * Math.cos(a) + 0.24 * Math.sin(a), c.position.y - 0.12, c.position.z + 0.3 * Math.sin(a) + 0.24 * Math.cos(a)); g.rotation.set(0, a, 0); },
     // Stands the golfer at a spot, facing a direction (radians clockwise from the green).
-    stand(x, y, facing, up = 0) { const g = man.group; g.visible = true; g.position.set(x, Math.max(height(x, y), up ? 0 : -9) + up, -y); g.rotation.set(0, Math.PI / 2 - facing, 0); light(g.position); },
-    splashAt(p) { splashAt = { t: 0, x: p.x, y: p.y }; splash.visible = true; },
+    stand(x, y, facing, up = 0) { const g = man.group; g.visible = true; g.position.set(x, (up ? topAt(x, y) : height(x, y)) + up, -y); g.rotation.set(0, Math.PI / 2 - facing, 0); light(g.position); },
+    splashAt(p) { splashAt = { t: 0, x: p.x, y: p.y, h: topAt(p.x, p.y) }; splash.visible = true; },
     view(kind, d, snap) {
       const { from, aim, p, heading } = d;
       if (kind !== "hello" && kind !== "act") fill.intensity = 0;
       if (kind === "address") { const putt = d.putting, back = putt ? 3.9 : 6.2, side = putt ? -0.35 : -0.5, x = from.x - Math.sin(aim) * back + Math.cos(aim) * side, y = from.y - Math.cos(aim) * back - Math.sin(aim) * side, base = height(from.x, from.y); wantEye.set(x, Math.max(height(x, y) + 0.8, base + (putt ? 1.75 : 2.35)), -y); wantLook.set(from.x + Math.sin(aim) * (putt ? 5 : 40), putt ? base - 0.75 : base - 2.4 + (d.spot ? (height(d.spot.x, d.spot.y) - base) * 0.16 : 0), -(from.y + Math.cos(aim) * (putt ? 5 : 40))); }
-      else if (kind === "flight") { const back = d.back, x = p.x - Math.sin(heading) * back, y = p.y - Math.cos(heading) * back; wantEye.set(x, Math.max(height(x, y), 0) + clamp(back * 0.3, 1.4, 5) + Math.max(0, p.z - height(p.x, p.y)) * 0.75, -y); wantLook.set(p.x, p.z, -p.y); }
+      else if (kind === "flight") { const back = d.back, x = p.x - Math.sin(heading) * back, y = p.y - Math.cos(heading) * back; wantEye.set(x, topAt(x, y) + clamp(back * 0.3, 1.4, 5) + Math.max(0, p.z - height(p.x, p.y)) * 0.75, -y); wantLook.set(p.x, p.z, -p.y); }
       else if (kind === "hello") { const m = man.group.position, up = man.size, c = Math.cos(aim), s = Math.sin(aim), ahead = 1.15 - d.u * 0.5; wantEye.set(m.x + (c * 1.75 + s * ahead) * up, m.y + 1.62 * up, m.z + (s * 1.75 - c * ahead) * up); wantLook.set(m.x + c * 0.25 * up, m.y + 1.34 * up, m.z + s * 0.25 * up); fill.intensity = 2.2; fill.target.position.copy(m); fill.position.copy(wantEye); }
-      else if (kind === "tour") { const u = d.u, y = -20 + (GREEN.y - 15) * u, x = centerAt(y) + 26 * Math.sin(u * 3); wantEye.set(x, Math.max(0, height(x, y)) * 0.5 + 33 - 15 * u, -y); wantLook.set(centerAt(y + 75), GREEN.h * smooth(0.4, 1, u), -(y + 75)); }
+      else if (kind === "tour") { const u = d.u, y = -20 + (GREEN.y - 15) * u, x = centerAt(y) + 26 * Math.sin(u * 3); const ahead = Math.min(y + 75, GREEN.y); wantEye.set(x, Math.max(topAt(x, y), topAt(x, y + 25)) + 31 - 14 * u, -y); wantLook.set(centerAt(ahead), topAt(centerAt(ahead), ahead), -(y + 75)); }
       // Watches something from the front quarter: d.x, d.y, facing d.dir, from d.far yards away.
-      else if (kind === "act") { const a = d.dir + (d.off ?? 0.6), x = d.x + Math.sin(a) * d.far, y = d.y + Math.cos(a) * d.far; wantEye.set(x, Math.max(height(x, y), 0) + (d.up ?? 1.7), -y); wantLook.set(d.x, Math.max(height(d.x, d.y), 0) + (d.mid ?? 1.15), -d.y); fill.intensity = 1.4; fill.target.position.copy(man.group.position); fill.position.copy(wantEye); }
+      else if (kind === "act") { const a = d.dir + (d.off ?? 0.6), x = d.x + Math.sin(a) * d.far, y = d.y + Math.cos(a) * d.far; wantEye.set(x, topAt(x, y) + (d.up ?? 1.7), -y); wantLook.set(d.x, topAt(d.x, d.y) + (d.mid ?? 1.15), -d.y); fill.intensity = 1.4; fill.target.position.copy(man.group.position); fill.position.copy(wantEye); }
       const k = snap ? 1 : 1 - Math.exp(-d.dt * (kind === "flight" ? 3.2 : 4.5)); eye.lerp(wantEye, k); look.lerp(wantLook, snap ? 1 : 1 - Math.exp(-d.dt * 7)); camera.position.copy(eye); camera.lookAt(look);
     },
     draw(t, dt) {
       water.tick(t); frog?.tick(t); read.tick(t); flag.tick(t, wind);
-      if (splashAt) { splashAt.t += dt; for (let i = 0; i < 36; i++) { const a = i * 2.4, v = 1 + (i % 5) * 0.55, s = splashAt.t; o.position.set(splashAt.x + Math.cos(a) * v * s, Math.max(-1, (3 + i % 7) * s - 5.4 * s * s), -splashAt.y + Math.sin(a) * v * s); o.scale.setScalar(1.6); o.updateMatrix(); splash.setMatrixAt(i, o.matrix); } splash.instanceMatrix.needsUpdate = true; if (splashAt.t > 1.6) { splashAt = null; splash.visible = false; } }
+      if (splashAt) { splashAt.t += dt; for (let i = 0; i < 36; i++) { const a = i * 2.4, v = 1 + (i % 5) * 0.55, s = splashAt.t; o.position.set(splashAt.x + Math.cos(a) * v * s, splashAt.h + Math.max(-1, (3 + i % 7) * s - 5.4 * s * s), -splashAt.y + Math.sin(a) * v * s); o.scale.setScalar(1.6); o.updateMatrix(); splash.setMatrixAt(i, o.matrix); } splash.instanceMatrix.needsUpdate = true; if (splashAt.t > 1.6) { splashAt = null; splash.visible = false; } }
       ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position) * 0.12, 1, 30));
       pointer.visible = camera.position.distanceTo(pointer.position) > 45;
       renderer.render(scene, camera);

@@ -27,7 +27,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   useEffect(() => write(SETUP, setup), [setup]);
   const [round, setRound] = useState(savedRound); // the round in progress
   const [playing, setPlaying] = useState(() => justLeft(round)); // the phone closed the app mid-round: go straight back in
-  const [asking, setAsking] = useState(false), [starting, setStarting] = useState(false);
+  const [asking, setAsking] = useState(""), [starting, setStarting] = useState(false);
   const [needGolfer, setNeedGolfer] = useState(false);
   const [finished, setFinishedRound] = useState(() => read(FINISHED, null));
   const setFinished = useCallback((round) => { write(FINISHED, round); setFinishedRound(round); }, []);
@@ -70,8 +70,9 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   };
   const teeOff = async () => {
     if (!chosen) return setNeedGolfer(true);
-    if (round && !asking) return setAsking(true);
-    setAsking(false); setNotice(""); setStarting(true);
+    const doubt = [chosen.name === "Patrick McGlew" && "Are you sure you want to do this to yourself?", round && "This ends your round in progress."].filter(Boolean).join(" ");
+    if (doubt && !asking) return setAsking(doubt);
+    setAsking(""); setNotice(""); setStarting(true);
     try {
       const [{ newRound }, { holesFor }] = await rules();
       const fresh = newRound({ place: place.id, length: setup.length, holes: holesFor(setup.length), golfer: chosen.name, perks: chosen.perks });
@@ -107,6 +108,8 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
           </button>); })}
       </div>
 
+      <div style={{ fontSize: 13, color: muted, marginTop: 6 }}>Course maps © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" style={{ color: "inherit" }}>OpenStreetMap contributors</a></div>
+
       <div role="group" aria-label="How many holes" style={{ display: "flex", gap: 8, marginTop: 10 }}>
         {ROUNDS.map(c => <button key={c.id} aria-pressed={setup.length === c.id} className={`lb-tab${setup.length === c.id ? " active" : ""}`} style={{ flex: 1, minHeight: 44, fontSize: 14 }} onClick={() => setSetup({ length: c.id })}>{c.label}</button>)}
       </div>
@@ -114,7 +117,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
       <h2 style={h2}>Golfer</h2>
       <div style={{ display: "grid", gap: 6 }}>
         {golfers.map(p => { const on = setup.golfer === p.name, color = T.of(p.team)?.color || "#888", power = POWERUPS[p.perks.power]; return (
-          <button key={p.name} aria-pressed={on} aria-label={p.name} onClick={() => { setNeedGolfer(false); setSetup({ golfer: p.name }); }} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 64, padding: "7px 12px", borderRadius: 12, textAlign: "left", fontFamily: "inherit", color: "#fff", cursor: "pointer", background: on ? "rgba(255,215,0,0.12)" : "rgba(255,255,255,0.04)", border: `2px solid ${on ? "#ffd700" : "transparent"}` }}>
+          <button key={p.name} aria-pressed={on} aria-label={p.name} onClick={() => { setNeedGolfer(false); setAsking(""); setSetup({ golfer: p.name }); }} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 64, padding: "7px 12px", borderRadius: 12, textAlign: "left", fontFamily: "inherit", color: "#fff", cursor: "pointer", background: on ? "rgba(255,215,0,0.12)" : "rgba(255,255,255,0.04)", border: `2px solid ${on ? "#ffd700" : "transparent"}` }}>
             {p.photo ? <img src={p.photo} alt="" loading="lazy" style={{ width: 48, height: 48, flexShrink: 0, borderRadius: "50%", objectFit: "cover", border: `2px solid ${color}` }}/> : <span style={{ width: 48, height: 48, flexShrink: 0, borderRadius: "50%", background: color, display: "grid", placeItems: "center", fontSize: 20, fontWeight: 900 }}>{p.name[0]}</span>}
             <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
               <span style={{ display: "block", fontSize: 18, fontWeight: 800 }}>{p.name}</span>
@@ -126,8 +129,9 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
 
       <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 76px)", zIndex: 5, padding: "12px 0 8px", background: "linear-gradient(transparent,#07090e 30%)" }}>
         {needGolfer && !chosen && <div role="alert" style={{ color: "#ffd700", fontSize: 16, marginBottom: 8, textAlign: "center" }}>Pick a golfer first.</div>}
-        {asking && <div role="alert" style={{ color: "#ffd700", fontSize: 16, marginBottom: 8, textAlign: "center" }}>This ends your round in progress. Tap again to start over.</div>}
-        <button onClick={teeOff} disabled={starting} style={{ width: "100%", minHeight: 58, borderRadius: 14, border: "none", background: "linear-gradient(#ff7a3d,#e24a10)", color: "#fff", fontFamily: "inherit", fontSize: 22, fontWeight: 900, textTransform: "uppercase", cursor: "pointer" }}>Tee off{chosen ? ` as ${chosen.name.split(" ")[0]}` : ""}</button>
+        {asking && <div role="alert" style={{ color: "#ffd700", fontSize: 16, marginBottom: 8, textAlign: "center" }}>{asking}</div>}
+        <button onClick={teeOff} disabled={starting} style={{ width: "100%", minHeight: 58, borderRadius: 14, border: "none", background: "linear-gradient(#ff7a3d,#e24a10)", color: "#fff", fontFamily: "inherit", fontSize: 22, fontWeight: 900, textTransform: "uppercase", cursor: "pointer" }}>{asking ? "Yes, tee off anyway" : `Tee off${chosen ? ` as ${chosen.name.split(" ")[0]}` : ""}`}</button>
+        {asking && <button onClick={() => setAsking("")} style={{ width: "100%", minHeight: 48, marginTop: 8, borderRadius: 14, border: "1px solid rgba(255,255,255,0.3)", background: "#0d1524", color: "#fff", fontFamily: "inherit", fontSize: 18, fontWeight: 800, cursor: "pointer" }}>No, go back</button>}
       </div>
 
       {(unsaved.length > 0 || notice) && (

@@ -1,49 +1,44 @@
 // src/golf3d/courses.js
-// Every course you can play. Pars, lengths and handicap ratings come from published scorecards;
-// the shape of each hole is our own version of it, built from the short codes below.
+// Every course you can play. Pars, lengths and handicap ratings come from published scorecards.
+// The ground itself (greens, bunkers, water, woods, hills) is the real one, from the files in maps/.
+// Map shapes are © OpenStreetMap contributors (openstreetmap.org/copyright, ODbL). Heights are from the public Terrain Tiles set (USGS and others).
 //
-// Each hole: [par, yards, handicap rating, bend, water, bunkers, climb, name]
-//   bend: yards the green sits left (-) or right (+) of a straight line. climb: feet up (+) or down (-) to the green.
-//   water: F pond off the tee, X pond across the fairway, C creek short of the green, L/R lake beside the fairway,
-//          l/r pond beside the green, < or > sea all along the left or right.
+// Each hole: [par, yards, handicap rating, name]. stray is how wooded the land is where the map shows no trees.
 export const COURSES = {
   owls: {
-    name: "Owl's Nest", trees: 1, pines: 0.68, hills: 15, ridges: true, holes: [
-      [4, 385, 13, -12, "", 3, -20], [4, 392, 7, 34, "", 4, 10], [4, 436, 1, -30, "C", 3, 15], [5, 512, 3, 45, "R", 5, -25], [3, 180, 17, 4, "l", 3, -30],
-      [4, 321, 11, 24, "F", 6, -8, "Bullfrog"], [3, 198, 9, -4, "", 4, 8], [4, 353, 15, -40, "", 3, 0], [5, 505, 5, 26, "X", 5, 12],
-      [3, 144, 18, 0, "F", 2, -15], [4, 337, 12, 38, "", 4, 6], [4, 405, 4, -26, "L", 3, 10], [5, 493, 2, -48, "C", 5, 20], [3, 208, 16, 6, "", 3, -35],
-      [4, 267, 10, 20, "r", 5, 0], [4, 447, 6, 14, "", 4, -30], [5, 504, 8, 40, "F", 4, 15], [4, 360, 14, -18, "l", 4, -10]],
+    name: "Owl's Nest", trees: 1, stray: 0.55, pines: 0.6, ridges: true, holes: [
+      [4, 385, 13], [4, 392, 7], [4, 436, 1], [5, 512, 3], [3, 180, 17], [4, 321, 11, "Bullfrog"], [3, 198, 9], [4, 353, 15], [5, 505, 5],
+      [3, 144, 18], [4, 337, 12], [4, 405, 4], [5, 493, 2], [3, 208, 16], [4, 267, 10], [4, 447, 6], [5, 504, 8], [4, 360, 14]],
   },
   lochmere: {
-    name: "Lochmere", trees: 1.05, pines: 0.5, hills: 12, ridges: true, holes: [
-      [4, 335, 9, 0, "", 4, 20], [4, 350, 11, 8, "", 2, 0], [3, 142, 17, 0, "C", 1, 15], [4, 347, 3, -6, "", 2, 36], [4, 398, 13, 10, "X", 0, -36], [4, 371, 1, -8, "F", 2, 36],
-      [5, 496, 7, 14, "R", 3, -36], [3, 196, 15, 0, "", 2, -30], [4, 408, 5, 12, "", 3, -36], [4, 401, 2, -44, "L", 1, 0], [5, 481, 10, 18, "X", 2, 0], [4, 280, 16, -34, "", 3, 36],
-      [3, 172, 14, 0, "", 2, 0], [4, 446, 8, -42, "", 4, -36], [4, 388, 6, 8, "", 4, -36], [4, 413, 4, -6, "", 3, 0], [4, 318, 12, -36, "C", 4, 20], [5, 486, 18, 16, "r", 9, 0]],
+    name: "Lochmere", trees: 1.1, stray: 0.75, pines: 0.45, ridges: true, holes: [
+      [4, 335, 9], [4, 350, 11], [3, 142, 17], [4, 347, 3], [4, 398, 13], [4, 371, 1], [5, 496, 7], [3, 196, 15], [4, 408, 5],
+      [4, 401, 2], [5, 481, 10], [4, 280, 16], [3, 172, 14], [4, 446, 8], [4, 388, 6], [4, 413, 4], [4, 318, 12], [5, 486, 18]],
   },
   wintonbury: {
-    name: "Wintonbury Hills", trees: 0.75, pines: 0.25, hills: 9, ridges: true, holes: [
-      [4, 367, 13, 18, "", 4, 0], [4, 365, 7, -28, "", 5, 10], [3, 139, 17, 0, "r", 3, -8], [5, 512, 1, 42, "L", 5, 12], [4, 327, 9, -20, "", 4, 5], [4, 400, 3, 30, "", 3, -15], [3, 200, 11, 0, "", 4, 6], [5, 543, 5, -46, "R", 5, 0], [3, 170, 15, 0, "F", 3, -10],
-      [4, 402, 12, 22, "", 4, 8], [4, 400, 4, -36, "C", 4, 0], [3, 162, 18, 0, "", 4, -12], [5, 521, 6, 38, "", 6, 15], [4, 415, 2, -24, "l", 3, 0], [4, 397, 8, 32, "", 4, -10], [4, 368, 10, -14, "X", 3, 0], [3, 190, 14, 0, "", 4, 10], [4, 405, 16, 26, "", 5, 12]],
+    name: "Wintonbury Hills", trees: 1, stray: 0.3, pines: 0.2, ridges: true, holes: [
+      [4, 367, 13], [4, 365, 7], [3, 139, 17], [5, 512, 1], [4, 327, 9], [4, 400, 3], [3, 200, 11], [5, 543, 5], [3, 170, 15],
+      [4, 402, 12], [4, 400, 4], [3, 162, 18], [5, 521, 6], [4, 415, 2], [4, 397, 8], [4, 368, 10], [3, 190, 14], [4, 405, 16]],
   },
   geneva: {
-    name: "Grand Geneva", trees: 0.7, pines: 0.3, hills: 11, ridges: false, holes: [
-      [4, 395, 7, 16, "", 4, -15], [5, 505, 3, -40, "", 6, 10], [4, 345, 9, 28, "r", 4, 0], [3, 185, 15, 0, "", 5, 0], [4, 380, 11, -24, "", 4, 14], [5, 490, 1, 44, "C", 6, -10], [4, 380, 13, -16, "", 5, 0], [3, 160, 17, 0, "F", 3, -12], [4, 400, 5, 30, "R", 4, 8],
-      [4, 410, 8, -28, "", 5, 12], [5, 500, 4, 36, "X", 6, 0], [4, 345, 12, -30, "", 5, 6], [3, 145, 18, 0, "l", 4, -10], [4, 368, 14, 20, "", 4, 0], [5, 560, 2, -50, "L", 7, 15], [3, 176, 16, 0, "", 5, 0], [4, 390, 10, 24, "", 4, -8], [4, 430, 6, -20, "C", 6, 0]],
+    name: "Grand Geneva", trees: 1, stray: 0.3, pines: 0.3, holes: [
+      [4, 395, 7], [5, 505, 3], [4, 345, 9], [3, 185, 15], [4, 380, 11], [5, 490, 1], [4, 380, 13], [3, 160, 17], [4, 400, 5],
+      [4, 410, 8], [5, 500, 4], [4, 345, 12], [3, 145, 18], [4, 368, 14], [5, 560, 2], [3, 176, 16], [4, 390, 10], [4, 430, 6]],
   },
   pebble: {
-    name: "Pebble Beach", trees: 0.35, pines: 0.9, hills: 6, sea: true, holes: [
-      [4, 377, 8, 30, "", 4, -8], [5, 511, 10, 6, "", 6, 0], [4, 390, 12, -44, "", 4, -5], [4, 326, 16, 8, ">", 6, 0], [3, 192, 14, 0, ">", 4, 0], [5, 506, 2, 20, ">", 5, 30], [3, 106, 18, 0, ">", 5, -30], [4, 427, 6, 30, ">", 4, -10], [4, 481, 4, 10, ">", 4, -12],
-      [4, 446, 7, 12, ">", 4, -8], [4, 373, 5, 0, "", 5, 25], [3, 201, 17, 0, "", 4, 0], [4, 403, 9, -8, "", 4, 15], [5, 572, 1, 52, "", 4, 20], [4, 396, 13, -6, "", 5, 0], [4, 401, 11, 14, "C", 3, -10], [3, 177, 15, 0, "<", 5, 0], [5, 543, 3, -44, "<", 5, 0]],
+    name: "Pebble Beach", trees: 1, stray: 0.14, pines: 0.95, sea: true, holes: [
+      [4, 377, 8], [5, 511, 10], [4, 390, 12], [4, 326, 16], [3, 192, 14], [5, 506, 2], [3, 106, 18], [4, 427, 6], [4, 481, 4],
+      [4, 446, 7], [4, 373, 5], [3, 201, 17], [4, 403, 9], [5, 572, 1], [4, 396, 13], [4, 401, 11], [3, 177, 15], [5, 543, 3]],
   },
   augusta: {
-    name: "Augusta National", trees: 1.15, pines: 0.92, hills: 12, ridges: false, flowers: true, holes: [
-      [4, 365, 9, 10, "", 2, 10, "Tea Olive"], [5, 515, 1, -46, "", 3, -36, "Pink Dogwood"], [4, 340, 13, 0, "", 5, 8, "Flowering Peach"], [3, 170, 15, 0, "", 2, -10, "Flowering Crab Apple"], [4, 400, 5, -26, "", 3, 15, "Magnolia"], [3, 165, 17, 0, "", 1, -30, "Juniper"], [4, 330, 11, 0, "", 5, 12, "Pampas"], [5, 480, 3, -24, "", 1, 36, "Yellow Jasmine"], [4, 395, 7, -30, "", 2, 0, "Carolina Cherry"],
-      [4, 450, 6, -36, "", 2, -36, "Camellia"], [4, 400, 8, -14, "l", 1, -24, "White Dogwood"], [3, 145, 16, 0, "C", 3, 0, "Golden Bell"], [5, 455, 4, -56, "C", 4, 0, "Azalea"], [4, 380, 12, -16, "", 0, 0, "Chinese Fir"], [5, 475, 2, 0, "C", 1, -20, "Firethorn"], [3, 145, 18, 0, "l", 3, -8, "Red Bud"], [4, 370, 14, 0, "", 2, 10, "Nandina"], [4, 385, 10, 38, "", 4, 30, "Holly"]],
+    name: "Augusta National", trees: 1.1, stray: 0.1, pines: 0.9, flowers: true, holes: [
+      [4, 365, 9, "Tea Olive"], [5, 515, 1, "Pink Dogwood"], [4, 340, 13, "Flowering Peach"], [3, 170, 15, "Flowering Crab Apple"], [4, 400, 5, "Magnolia"], [3, 165, 17, "Juniper"], [4, 330, 11, "Pampas"], [5, 480, 3, "Yellow Jasmine"], [4, 395, 7, "Carolina Cherry"],
+      [4, 450, 6, "Camellia"], [4, 400, 8, "White Dogwood"], [3, 145, 16, "Golden Bell"], [5, 455, 4, "Azalea"], [4, 380, 12, "Chinese Fir"], [5, 475, 2, "Firethorn"], [3, 145, 18, "Red Bud"], [4, 370, 14, "Nandina"], [4, 385, 10, "Holly"]],
   },
   standrews: {
-    name: "St Andrews", trees: 0, pines: 0, hills: 2.5, sea: true, links: true, holes: [
-      [4, 334, 10, 0, "C", 0, 0, "Burn"], [4, 359, 6, 8, "", 7, 0, "Dyke"], [4, 312, 16, 0, "", 7, 0, "Cartgate (Out)"], [4, 381, 8, -6, "", 8, 0, "Ginger Beer"], [5, 517, 2, 6, "", 9, 5, "Hole O'Cross (Out)"], [4, 371, 12, 10, "", 7, 0, "Heathery (Out)"], [4, 334, 4, 28, "", 6, 5, "High (Out)"], [3, 174, 14, 0, "", 2, 0, "Short"], [4, 316, 18, 0, "", 5, 0, "End"],
-      [4, 348, 15, 6, "", 5, 0, "Bobby Jones"], [3, 160, 7, 0, "", 3, 6, "High (In)"], [4, 325, 3, 0, "", 7, 0, "Heathery (In)"], [4, 402, 11, -8, "", 7, 4, "Hole O'Cross (In)"], [5, 474, 1, -10, "", 9, 0, "Long"], [4, 404, 9, 6, "", 7, 0, "Cartgate (In)"], [4, 377, 13, 0, "", 7, 0, "Corner of the Dyke"], [4, 447, 5, 34, "", 4, 0, "Road"], [4, 341, 17, 0, "", 0, 0, "Tom Morris"]],
+    name: "St Andrews", trees: 1, stray: 0.03, pines: 0, sea: true, links: true, holes: [
+      [4, 334, 10, "Burn"], [4, 359, 6, "Dyke"], [4, 312, 16, "Cartgate (Out)"], [4, 381, 8, "Ginger Beer"], [5, 517, 2, "Hole O'Cross (Out)"], [4, 371, 12, "Heathery (Out)"], [4, 334, 4, "High (Out)"], [3, 174, 14, "Short"], [4, 316, 18, "End"],
+      [4, 348, 15, "Bobby Jones"], [3, 160, 7, "High (In)"], [4, 325, 3, "Heathery (In)"], [4, 402, 11, "Hole O'Cross (In)"], [5, 474, 1, "Long"], [4, 404, 9, "Cartgate (In)"], [4, 377, 13, "Corner of the Dyke"], [4, 447, 5, "Road"], [4, 341, 17, "Tom Morris"]],
   },
 };
 export const holesFor = (length) => Array.from({ length: length === "all" ? 18 : 9 }, (_, i) => i + (length === "back" ? 10 : 1));
