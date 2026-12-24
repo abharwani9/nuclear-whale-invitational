@@ -1,15 +1,16 @@
 // src/components/Panel.js
 // A card that stays closed until you need it. `open` forces it open, for example while editing.
+// It then scrolls to itself; pass scroll={false} if the page does its own scrolling.
 import { useEffect, useRef, useState } from "react";
 
-export default function Panel({ title, note, open = false, startOpen = false, children }) {
+export default function Panel({ title, note, open = false, startOpen = false, scroll = true, children }) {
   const [shown, setShown] = useState(startOpen || open);
   const box = useRef(null);
   useEffect(() => {
     if (!open) return;
     setShown(true);
-    box.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
-  }, [open]);
+    if (scroll) box.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, [open, scroll]);
 
   return (
     <div ref={box} style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.09)", borderRadius: 12, marginBottom: 10, scrollMarginTop: 12 }}>

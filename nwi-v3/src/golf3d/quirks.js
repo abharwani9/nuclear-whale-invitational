@@ -7,8 +7,9 @@ import { POWERUPS } from "../lib/perks";
 const far = (a) => Math.hypot(HOLE.pin.x - a.x, HOLE.pin.y - a.y);
 export const CART_PASSES = 0.38; // how often the cart girl drives past
 
-export const newRound = ({ place, length, holes, golfer, perks, random = Math.random }) => ({
-  v: 2, place, length, holes, golfer, i: 0, strokes: [], cur: null, left: 1, used: false, drinks: 0, fx: null, hurt: false, sway: 0, distracted: 0, threeAt: -9,
+// shirt is the team picked for this round, or "" for the golfer's own shirt.
+export const newRound = ({ place, length, holes, golfer, shirt = "", perks, random = Math.random }) => ({
+  v: 2, place, length, holes, golfer, shirt, i: 0, strokes: [], cur: null, left: 1, used: false, drinks: 0, fx: null, hurt: false, sway: 0, distracted: 0, threeAt: -9,
   lost: perks.traits.includes("nodriver") ? ["DR"] : [], cart: 1 + (random() < 0.5 ? 1 : 0),
 });
 // Called as each hole starts. A powerup you use comes back once, at the turn.

@@ -44,7 +44,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
 
   useEffect(() => {
     let world; const look = lookOf(golfer.name, golfer.look), el = canvas.current, PIN = HOLE.pin, has = (t) => perks.traits.includes(t), first = golfer.name.split(" ")[0];
-    try { world = createScene(el, { team: team.color, name: golfer.name.split(" ").pop().toUpperCase(), look, wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
+    try { world = createScene(el, { team: team.color, badge: team, name: golfer.name.split(" ").pop().toUpperCase(), look, wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
     const skills = skillsFor(golfer.hcp), cur = r.cur;
     const s = g.current = { world, skills, r, stage: "tour", from: { x: cur.x, y: cur.y }, lie: cur.lie, club: 0, aim: 0, strokes: cur.n, t: 0, tour: 0, power: 0, acc: 1, swing: 0, queue: [], armed: false, fast: 1 };
     const keep = () => { Object.assign(cur, { x: s.from.x, y: s.from.y, lie: s.lie, n: s.strokes }); calls.current.onSave(); };
@@ -290,9 +290,9 @@ export default function Golf3D(props) {
 }
 
 function Round({ golfer: p, round: r, T, onSave, onDone, onExit }) {
-  const [now, setNow] = useState(() => open(r)), next = useCallback(() => setNow(was => open(r, was.n + 1)), [r]), team = T.of(p.team) || T.list[0];
+  const [now, setNow] = useState(() => open(r)), next = useCallback(() => setNow(was => open(r, was.n + 1)), [r]), team = T.of(r.shirt) || T.of(p.team) || T.list[0];
   // Fixed for the whole round, so a change in admin can't restart a hole that is being played.
-  const [golfer] = useState(() => ({ name: p.name, hcp: p.handicap, face: faceOf(p.photo), look: p.look })), [perks] = useState(p.perks), [side] = useState(team);
+  const [golfer] = useState(() => ({ name: p.name, hcp: p.handicap, face: faceOf(p.photo), look: r.shirt ? { ...p.look, shirt: "" } : p.look })), [perks] = useState(p.perks), [side] = useState(team);
   // The picture can only be rebuilt while the app is on screen.
   const lost = useCallback(() => { const again = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", again); next(); }; if (document.hidden) document.addEventListener("visibilitychange", again); else again(); }, [next]);
   return (

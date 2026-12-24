@@ -1,7 +1,7 @@
 import { cardOf, holesFor } from "../golf3d/courses";
 import { dropRound, justLeft, keepRound, savedRound } from "./golfsave";
-import { perksOf, readTraitList } from "./perks";
-import { PLACES, buildGolfers, leaderboard, makeRound, teamRace, toPar } from "./golf";
+import { DRINKS, POWERUPS, TRAITS, perksOf, traitGap } from "./perks";
+import { PLACES, buildGolfers, shirtTeam, leaderboard, makeRound, teamRace, toPar } from "./golf";
 
 const round = (playedBy, net, extra = {}) => ({ playedBy, golfer: playedBy, place: "x", course: "all", par: 70, gross: net + 10, net, team: "nukes", ...extra });
 
@@ -55,10 +55,20 @@ test("handicaps in the game follow the odds rule", () => {
   expect(golfers.map(g => g.handicap)).toEqual([27, 27, 14, 36]);
 });
 
-test("admin choices replace the built-in perks, and pasted traits are added", () => {
+test("admin choices replace the built-in perks", () => {
   expect(perksOf("Patrick McGlew").power).toBe("vibes"); expect(perksOf("Patrick McGlew", { power: "flop", traits: ["bad", "nope"] })).toMatchObject({ power: "flop", traits: ["bad"] });
-  const out = readTraitList("james curtis: nap, bad\nNobody: bad\n", [{ id: "1", name: "James Curtis" }]);
-  expect(out.found[0].golf.traits).toEqual(["treehug", "nap", "bad"]); expect(out.unknown).toEqual(["Nobody: bad"]);
+  expect(perksOf("Akash Bharwani", { traits: [] }).traits).toEqual([]); // unticking a starting trait sticks
+});
+
+test("every trait has a plain name and says what it does", () => {
+  Object.entries(TRAITS).forEach(([id, t]) => { expect(t.name.length).toBeGreaterThan(5); expect(t.text.length).toBeGreaterThan(15); expect(perksOf("x", { traits: [id] }).traits).toEqual([id]); });
+  expect(traitGap("worse", "clinic")).toBe(""); expect(traitGap("worse", "vibes")).toMatch(/no button/); expect(traitGap("sealegs", "flop")).toMatch(/Boat Day/); expect(traitGap("sealegs", "boatday")).toBe(""); expect(traitGap("slicer", "none")).toBe("");
+  expect(Object.keys(DRINKS).length).toBe(6); expect(POWERUPS.tiger.text).toBe(""); // the first-hole ace stays a surprise
+});
+
+test("the team shirt is the last team they were drafted to", () => {
+  const drafts = [{ year: 2025, assignments: { A: "nukes", B: "invitationals" } }, { year: 2026, assignments: { A: "whales", B: "tbd" } }];
+  expect(shirtTeam("A", drafts)).toBe("whales"); expect(shirtTeam("B", drafts)).toBe("invitationals"); expect(shirtTeam("C", drafts)).toBe("nukes"); expect(shirtTeam("B", [...drafts, { year: 2024, assignments: { B: "whales" } }], ["nukes", "whales"])).toBe("whales");
 });
 
 test("a round in progress is kept, and only reopens by itself if the app was closed mid-game", () => {

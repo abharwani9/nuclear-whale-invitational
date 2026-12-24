@@ -16,18 +16,21 @@ export const ROUNDS = [{ id: "all", label: "18 holes" }, { id: "front", label: "
 export const toPar = (n) => (n === 0 ? "E" : n > 0 ? `+${n}` : `${n}`);
 export const netToPar = (r) => Number(r.net) - Number(r.par);
 
-// Everyone on the roster becomes a golfer, on the team they were last drafted to.
+// The team whose shirt a player wears: the one they were last drafted to.
 // `ids` are this year's teams; an older team is only used if they were never on one of those.
 // Someone who has never been drafted wears the first team's colors.
+export function shirtTeam(name, drafts, ids = TEAM_IDS) {
+  const teams = [...(drafts || [])].sort((a, b) => Number(b.year) - Number(a.year)).map(d => d.assignments?.[name]).filter(t => TEAM_IDS.includes(t));
+  return teams.find(t => ids.includes(t)) || teams[0] || ids[0];
+}
+
+// Everyone on the roster becomes a golfer.
 export function buildGolfers({ roster, drafts, history, stats, ids = TEAM_IDS }) {
-  const byYear = [...(drafts || [])].sort((a, b) => Number(b.year) - Number(a.year));
   return (roster || []).filter(p => p.name).map(p => {
-    const teams = byYear.map(d => d.assignments?.[p.name]).filter(t => TEAM_IDS.includes(t));
-    const team = teams.find(t => ids.includes(t)) || teams[0] || ids[0];
     const titles = (history || []).filter(h => wonTitle(h, p.name, drafts)).map(h => h.year).sort();
     const st = stats?.[p.name];
     return {
-      name: p.name, team, handicap: handicapOf(p.name, roster), perks: perksOf(p.name, p.golf), look: p.golf?.look || null, photo: p.photoURL || "", nickname: p.nickname || "",
+      name: p.name, team: shirtTeam(p.name, drafts, ids), handicap: handicapOf(p.name, roster), perks: perksOf(p.name, p.golf), look: p.golf?.look || null, photo: p.photoURL || "", nickname: p.nickname || "",
       home: p.hometown || "", club: p.favoriteClub || "", strengths: p.strengths || "", weaknesses: p.weaknesses || "", best: p.bestPartOfGame || "",
       record: st ? `${st.matchWins}W ${st.matchTies}T ${st.matchLosses}L` : "", titles: titles.join(", "),
     };

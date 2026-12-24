@@ -1,6 +1,7 @@
 // src/pages/AdminPanel.js
 import PlayerBuilder from "../components/PlayerBuilder";
-import { readTraitList } from "../lib/perks";
+import { POWERUPS, TRAITS, perksOf } from "../lib/perks";
+import { shirtTeam } from "../lib/golf";
 import { savedSignUp, sendToDevices, splitSignUps } from "../lib/push";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useCollection, useDocument, firestore } from "../firebase/hooks";
@@ -314,7 +315,7 @@ export default function AdminPanel({ onBack }) {
         {section==="home" && <button style={{ ...s.btnGhost, width:"100%", minHeight:48, fontSize:15, color:"#fff" }} onClick={signOutAdmin}>Sign out of admin</button>}
         {!waiting && section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} T={T} showToast={showToast} onSetUp={()=>go("rounds")}/>}
 
-        {!waiting && section==="roster"       && <RosterSection roster={roster} showToast={showToast}/>}
+        {!waiting && section==="roster"       && <RosterSection roster={roster} drafts={drafts} T={T} showToast={showToast}/>}
         {!waiting && section==="draft"        && <TeamsAdmin roster={roster} drafts={drafts} rounds={rounds} history={history} meta={meta} T={T} showToast={showToast}/>}
         {!waiting && section==="rounds"       && <RoundsSection rounds={rounds} roster={roster} drafts={drafts} competitions={competitions} meta={meta} T={T} showToast={showToast}/>}
         {!waiting && section==="schedule"     && <ScheduleSection schedule={schedule} meta={meta} showToast={showToast}/>}
@@ -333,16 +334,18 @@ export default function AdminPanel({ onBack }) {
 }
 
 // ── MASTER ROSTER (no team assignment here) ────────────────────────────────
-function RosterSection({ roster, showToast }) {
+function RosterSection({ roster, drafts, T, showToast }) {
   const blank = { name:"", handicap:"", hometown:"", nickname:"", bio:"", photoURL:"", favoriteClub:"", strengths:"", weaknesses:"", golferComparison:"", bestPartOfGame:"", golf:null };
   const [form, setForm]       = useState(blank);
   const [building, setBuilding] = useState(false); // the 3D preview only runs while it is open
-  const [traitText, setTraitText] = useState("");
-  const traitList = readTraitList(traitText, roster);
-  const saveTraits = async () => {
-    try { for (const p of traitList.found) await firestore.update("roster", p.id, { golf: p.golf }); setTraitText(""); showToast(`Traits saved for ${traitList.found.length} players`); }
-    catch(e) { showToast("Error: " + e.message, true); }
+  const [startAt, setStartAt] = useState("face"); // which part of the builder opens first
+  const formTop = useRef();
+  const edit = (p, golfGame) => {
+    setEditing(p.id); setBuilding(!!golfGame); setStartAt(golfGame ? "play" : "face");
+    setForm({name:p.name||"",handicap:p.handicap||"",hometown:p.hometown||"",nickname:p.nickname||"",bio:p.bio||"",photoURL:p.photoURL||"",favoriteClub:p.favoriteClub||"",strengths:p.strengths||"",weaknesses:p.weaknesses||"",golferComparison:p.golferComparison||"",bestPartOfGame:p.bestPartOfGame||"",golf:p.golf||null});
+    setTimeout(() => (golfGame ? builderTop : formTop).current?.scrollIntoView({ block:"start" }), 80);
   };
+  const builderTop = useRef();
   const [editing, setEditing] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress]   = useState(null);
@@ -473,7 +476,8 @@ function RosterSection({ roster, showToast }) {
         All players who have ever played. Team assignments are done in <strong style={{ color:"#fff" }}>Draft / Teams</strong> per year.
       </div>
 
-      <Panel title={editing?"Edit player":"Add a player"} open={!!editing}>
+      <div ref={formTop} style={{ scrollMarginTop:80 }}/>
+      <Panel title={editing?"Edit player":"Add a player"} open={!!editing} scroll={false}>
         <div style={s.grid2}>
           <div><div style={s.label}>Name *</div><input style={s.input} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder="Full name"/></div>
           <div><div style={s.label}>Nickname (optional)</div><input style={s.input} value={form.nickname||""} onChange={e=>setForm(f=>({...f,nickname:e.target.value}))} placeholder={'e.g. "The Shark"' }/></div>
@@ -539,9 +543,9 @@ function RosterSection({ roster, showToast }) {
           <div style={{ marginTop:10 }}><div style={s.label}>Weaknesses</div><input style={s.input} value={form.weaknesses} onChange={e=>setForm(f=>({...f,weaknesses:e.target.value}))} placeholder="e.g. Sand traps"/></div>
         </div>
         <div style={{ marginTop:10 }}><div style={s.label}>Best Part of Golf Game</div><input style={s.input} value={form.bestPartOfGame||""} onChange={e=>setForm(f=>({...f,bestPartOfGame:e.target.value}))} placeholder="e.g. Short game, reading greens"/></div>
-        <div style={{ marginTop:16, padding:12, border:"1px solid rgba(255,255,255,0.14)", borderRadius:12 }}>
-          <button type="button" aria-expanded={building} onClick={()=>setBuilding(b=>!b)} style={{ width:"100%", minHeight:44, background:"none", border:"none", color:"#fff", fontFamily:"inherit", fontSize:17, fontWeight:800, textAlign:"left", cursor:"pointer" }}>{building?"▾":"▸"} Golf game player<span style={{ display:"block", fontSize:14, fontWeight:400, color:"rgba(255,255,255,0.65)" }}>Build their 3D golfer, powerup and hidden traits</span></button>
-          {building&&<div style={{ marginTop:10 }}><PlayerBuilder key={editing||"new"} name={form.name} photo={form.photoURL} golf={form.golf} onChange={golf=>setForm(f=>({...f,golf}))}/></div>}
+        <div ref={builderTop} style={{ marginTop:16, padding:12, border:"1px solid rgba(255,255,255,0.14)", borderRadius:12, scrollMarginTop:80 }}>
+          <button type="button" aria-expanded={building} onClick={()=>setBuilding(b=>!b)} style={{ width:"100%", minHeight:44, background:"none", border:"none", color:"#fff", fontFamily:"inherit", fontSize:17, fontWeight:800, textAlign:"left", cursor:"pointer" }}>{building?"▾":"▸"} 3D player settings<span style={{ display:"block", fontSize:14, fontWeight:400, color:"rgba(255,255,255,0.65)" }}>Their golfer's look, powerup and hidden traits</span></button>
+          {building&&<div style={{ marginTop:10 }}><PlayerBuilder key={(editing||"new")+startAt} name={form.name} photo={form.photoURL} golf={form.golf} start={startAt} team={T.of(shirtTeam(form.name, drafts, T.list.map(t=>t.id)))} onChange={golf=>setForm(f=>({...f,golf}))}/></div>}
         </div>
         <div style={{ ...s.row, marginTop:14 }}>
           <button style={s.btnFire} onClick={save}>{editing?"Save Changes":"Add to Roster"}</button>
@@ -549,11 +553,14 @@ function RosterSection({ roster, showToast }) {
         </div>
       </Panel>
 
-      <Panel title="Hidden traits, all at once" note="Paste a list instead of editing each player">
-        <div style={{ fontSize:14, color:"rgba(255,255,255,0.7)", marginBottom:8 }}>One player per line, like "Full Name: trait, trait". These are added to the traits they already have.</div>
-        <textarea rows={6} aria-label="Hidden traits list" style={{ width:"100%" }} value={traitText} onChange={e=>setTraitText(e.target.value)}/>
-        {traitText.trim()&&<div role="status" style={{ fontSize:14, margin:"8px 0" }}>{traitList.found.length} players matched.{traitList.unknown.length>0&&<span style={{ color:"#ffb84d" }}> Not recognized: {traitList.unknown.join(" / ")}</span>}</div>}
-        <button style={{ ...s.btnFire, marginTop:8, opacity:traitList.found.length?1:0.45 }} disabled={!traitList.found.length} onClick={saveTraits}>Save traits</button>
+      <Panel title="Powerups and hidden traits" note="Everyone's at a glance. Tap a player to change theirs">
+        <div style={{ display:"grid", gap:8 }}>
+          {[...roster].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{ const k = perksOf(p.name, p.golf); return (
+            <button key={p.id} type="button" onClick={()=>edit(p, true)} style={{ minHeight:52, padding:"8px 12px", borderRadius:10, border:"1px solid rgba(255,255,255,0.14)", background:"rgba(255,255,255,0.04)", color:"#fff", fontFamily:"inherit", textAlign:"left", cursor:"pointer", lineHeight:1.3 }}>
+              <b style={{ fontSize:16 }}>{p.name}</b> <span style={{ fontSize:15, color:"#ffd700" }}>{POWERUPS[k.power]?.name || "No powerup yet"}</span>
+              <span style={{ display:"block", fontSize:14, color:"rgba(255,255,255,0.7)" }}>{k.traits.length ? k.traits.map(t=>TRAITS[t].name).join(", ") : "No hidden traits"}</span>
+            </button>); })}
+        </div>
       </Panel>
 
       <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:4 }}>
@@ -568,7 +575,7 @@ function RosterSection({ roster, showToast }) {
               <div style={{ fontSize:11, color:"rgba(255,255,255,0.4)" }}>HCP {p.handicap}{p.hometown?` · ${p.hometown}`:""}</div>
             </div>
             <div style={s.row}>
-              <button style={s.btnGhost} onClick={()=>{setEditing(p.id);setForm({name:p.name||"",handicap:p.handicap||"",hometown:p.hometown||"",nickname:p.nickname||"",bio:p.bio||"",photoURL:p.photoURL||"",favoriteClub:p.favoriteClub||"",strengths:p.strengths||"",weaknesses:p.weaknesses||"",golferComparison:p.golferComparison||"",bestPartOfGame:p.bestPartOfGame||"",golf:p.golf||null});}}>Edit</button>
+              <button style={s.btnGhost} onClick={()=>edit(p)}>Edit</button>
               <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Remove ${p.name} from the roster?`, confirm:"Remove" }))await firestore.delete("roster",p.id);}}>✕</button>
             </div>
           </div>

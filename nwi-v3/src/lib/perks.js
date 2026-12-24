@@ -1,5 +1,6 @@
 // src/lib/perks.js
 // Golf game powerups (players see these), traits (players find out), and cart girl rules.
+// secret is a powerup note only admin sees. DEFAULTS are the starting choices; whatever admin saves on a player replaces them.
 // Admin > Players can change any of them. Those choices are saved on the player as golf: { power, traits, drinks, look }.
 
 // use "tap" powerups have a button and work once on each nine; "auto" ones happen on their own.
@@ -10,7 +11,7 @@ export const POWERUPS = {
   cartwhip: { name: "Cart Whip", text: "A better lie after a bad shot", use: "tap", when: "trouble" },
   vibes: { name: "Vibes", text: "Every shot is either decent or terrible", use: "auto" },
   quickdraw: { name: "Quick Draw", text: "A chance to chip in", use: "auto" },
-  tiger: { name: "Sunday Tiger", text: "Aces the first hole, every time", use: "auto" },
+  tiger: { name: "Sunday Tiger", text: "", secret: "Makes a hole in one on the first hole. Players don't see this.", use: "auto" },
   clinic: { name: "Clinic", text: "One long putt made easy", use: "tap", when: "putt" },
   mulligan: { name: "Mulligan", text: "One do-over", use: "tap", when: "after" },
   consistent: { name: "Mr. Consistent", text: "Dead straight, 100 yards, every club", use: "auto" },
@@ -22,11 +23,31 @@ export const POWERUPS = {
   bottles: { name: "Poppin' Bottles", text: "A random big boost", use: "auto" },
 };
 export const TRAITS = {
-  injury: "Can get hurt mid-round", limp: "Limps to the ball on the green", clubthrower: "May lose a club after a double bogey", treehug: "Hugs trees after hitting them",
-  rage: "Rages after good shots", hungover: "Hungover for the first 3 holes", slicer: "Slices", nodriver: "Never hits driver", holster: "Shoots at geese", surf: "Plays out of water on a surfboard, no penalty",
-  nwi: "\"I haven't played golf since the last NWI\"", heroball: "Aim drifts toward the risky line", trash: "Talks trash", worse: "Gets worse after using their powerup", distracted: "Distracted by the cart girl",
-  rough: "Struggles in the rough", tight: "Tightens up on the last holes", sealegs: "Aim sways after a skip off the water", bad: "Bad overall, great attitude", threeputt: "A three-putt makes the next green harder", nap: "Naps around hole 12", pickup: "Can pick up anytime",
+  hungover: { name: "Hungover start", text: "First 3 holes: wilder shots and worse putting, until the cart girl brings a drink" },
+  slicer: { name: "Slices the ball", text: "About 7 in 10 full shots bend right, some of them a lot" },
+  nodriver: { name: "No driver in the bag", text: "Driver can't be picked all round" },
+  rough: { name: "Bad from the rough", text: "From the rough: shorter, wilder and more mishits" },
+  heroball: { name: "Aims at trouble", text: "Their aim keeps drifting toward the nearest water or bunker" },
+  tight: { name: "Chokes at the end", text: "Last 3 holes: wilder shots and much harder putting" },
+  worse: { name: "Falls apart after their powerup", text: "Once they press their powerup, every shot and putt is harder for the rest of the round", needs: "tap" },
+  threeputt: { name: "Three-putt hangover", text: "After a three-putt, putting on the next hole is much harder" },
+  bad: { name: "Bad at golf, happy anyway", text: "Every shot is a bit worse, but they say something cheerful after a bad one" },
+  injury: { name: "Gets hurt mid-round", text: "Small chance on each shot of an injury that takes 10% off their power for the rest of the round" },
+  distracted: { name: "Distracted by the cart girl", text: "The next 3 shots after she visits are wilder" },
+  sealegs: { name: "Wobbly after a water skip", text: "After skipping one off the water, their aim sways for the next 2 shots", needs: "boatday" },
+  clubthrower: { name: "Throws clubs", text: "A double bogey or worse costs them a random club for the rest of the round" },
+  surf: { name: "Surfs out of water", text: "Plays from the water on a surfboard with no penalty" },
+  holster: { name: "Shoots at geese", text: "Almost half the time in the rough, they scare off a goose and get a fairway lie" },
+  pickup: { name: "Can pick up anytime", text: "Can quit a hole from the first shot. Everyone else has to reach par first" },
+  rage: { name: "Rages after good shots", text: "Just for laughs: loses it after a great shot" },
+  treehug: { name: "Hugs trees", text: "Just for laughs: hugs any tree they hit" },
+  limp: { name: "Limps on the green", text: "Just for laughs: hobbles to the ball" },
+  trash: { name: "Talks trash", text: "Just for laughs: chirps after about half their good shots" },
+  nap: { name: "Naps on hole 12", text: "Just for laughs: falls asleep on the 12th tee" },
+  nwi: { name: "Hasn't played since the last NWI", text: "Just for laughs: says so after the first hole" },
 };
+// A trait that depends on a powerup does nothing without it. Returns what's missing, or "".
+export const traitGap = (id, power) => { const need = TRAITS[id]?.needs; return need === "tap" && POWERUPS[power]?.use !== "tap" ? "Does nothing with this powerup, because it has no button to press" : need === "boatday" && power !== "boatday" ? "Only works with the Boat Day powerup" : ""; };
 export const DRINKS = { any: "Anything", double: "Everything is doubled", big: "Doubles or quadruples only", steady: "Drinks always steady them", dry: "Water or non-alcoholic beer", milk: "Milk only" };
 
 const DEFAULTS = {
@@ -39,15 +60,4 @@ const known = (list) => (Array.isArray(list) ? list : []).filter(t => TRAITS[t])
 export function perksOf(name, golf) {
   const [power, traits, drinks] = DEFAULTS[String(name || "").trim().toLowerCase()] || [];
   return { power: POWERUPS[golf?.power] ? golf.power : power || "", traits: Array.isArray(golf?.traits) ? known(golf.traits) : traits || [], drinks: DRINKS[golf?.drinks] ? golf.drinks : drinks || "any" };
-}
-
-// Reads lines like "James Curtis: clubthrower, treehug" and returns what to save for each player, on top of what they have.
-export function readTraitList(text, roster) {
-  const found = [], unknown = [];
-  String(text || "").split(/\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
-    const [who, rest = ""] = line.split(":"), player = (roster || []).find(p => p.name.trim().toLowerCase() === who.trim().toLowerCase()), add = known(rest.split(",").map(t => t.trim().toLowerCase()));
-    if (!player || !add.length) { unknown.push(line); return; }
-    const now = perksOf(player.name, player.golf); found.push({ id: player.id, name: player.name, golf: { ...(player.golf || {}), traits: [...new Set([...now.traits, ...add])] } });
-  });
-  return { found, unknown };
 }

@@ -3,7 +3,7 @@
 // hair: short, buzz, swept, bald. beard: stubble, short, full, mustache. build and arms are widths; 1 is average.
 // Skin tones are set by eye: sampling the photo picked up beards and shadows.
 const LOOKS = {
-  "akash bharwani": { skin: "#b57d57", hair: "short", hairColor: "#15100d", beard: "stubble", build: 1.12, arms: 1.5, sleeveless: true },
+  "akash bharwani": { skin: "#b57d57", hair: "short", hairColor: "#15100d", beard: "stubble", build: 1.08, arms: 1.35, sleeveless: true },
   "baby bharwani": { skin: "#c08a62", hair: "bald", size: 0.55, build: 1.15, shirt: "#ffffff" },
   "chris vargas": { skin: "#c08a63", hat: "turban", hatColor: "#cbb27c", hairColor: "#17110e", beard: "full" },
   "chuck curtis": { skin: "#e0a98a", hair: "swept", hairColor: "#a5481c", beard: "short", build: 1.1 },

@@ -5,6 +5,7 @@ import { useCollection, firestore } from "../firebase/hooks";
 import { TeamMark } from "../components/Teams";
 import { PLACES, ROUNDS, buildGolfers, leaderboard, makeRound, netToPar, teamRace, toPar } from "../lib/golf";
 import { POWERUPS } from "../lib/perks";
+import { tint } from "../lib/teams";
 import { dropRound, justLeft, keepRound, savedRound } from "../lib/golfsave";
 import Loading from "../components/Loading";
 import PostRound from "../components/PostRound";
@@ -22,7 +23,7 @@ const h2 = { fontSize: 18, fontWeight: 800, margin: "22px 0 10px" };
 
 export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const { data: rounds, loading } = useCollection("golf_rounds");
-  const [setup, setSetupState] = useState(() => ({ place: PLACES[0].id, golfer: "", length: "all", ...read(SETUP, {}) }));
+  const [setup, setSetupState] = useState(() => ({ place: PLACES[0].id, golfer: "", length: "all", shirt: "", ...read(SETUP, {}) }));
   const setSetup = (change) => setSetupState(now => ({ ...now, ...change }));
   useEffect(() => write(SETUP, setup), [setup]);
   const [round, setRound] = useState(savedRound); // the round in progress
@@ -39,6 +40,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const inRound = round && golfers.find(g => g.name === round.golfer), thru = round?.strokes.length || 0;
   const chosen = golfers.find(g => g.name === setup.golfer);
   const place = PLACES.find(p => p.id === setup.place) || PLACES[0];
+  const shirt = T.list.some(t => t.id === setup.shirt) ? setup.shirt : ""; // "" is the golfer's own shirt
   const teamOf = (name) => golfers.find(g => g.name === name)?.team;
   const photoOf = (r) => (golfers.find(g => g.name === r.playedBy) || golfers.find(g => g.name === r.golfer))?.photo;
 
@@ -75,7 +77,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
     setAsking(""); setNotice(""); setStarting(true);
     try {
       const [{ newRound }, { holesFor }] = await rules();
-      const fresh = newRound({ place: place.id, length: setup.length, holes: holesFor(setup.length), golfer: chosen.name, perks: chosen.perks });
+      const fresh = newRound({ place: place.id, length: setup.length, holes: holesFor(setup.length), golfer: chosen.name, shirt, perks: chosen.perks });
       keepRound(fresh, true); setRound(fresh); setPlaying(true);
     } catch (e) { setNotice("Couldn't load the game. Check your connection and try again."); }
     setStarting(false);
@@ -121,11 +123,17 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
             {p.photo ? <img src={p.photo} alt="" loading="lazy" style={{ width: 48, height: 48, flexShrink: 0, borderRadius: "50%", objectFit: "cover", border: `2px solid ${color}` }}/> : <span style={{ width: 48, height: 48, flexShrink: 0, borderRadius: "50%", background: color, display: "grid", placeItems: "center", fontSize: 20, fontWeight: 900 }}>{p.name[0]}</span>}
             <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
               <span style={{ display: "block", fontSize: 18, fontWeight: 800 }}>{p.name}</span>
-              {power && <span style={{ display: "block", fontSize: 15, color: muted }}><b style={{ color: "#ffd700", fontWeight: 700 }}>{power.name}</b> · {power.text}</span>}
+              {power && <span style={{ display: "block", fontSize: 15, color: muted }}><b style={{ color: "#ffd700", fontWeight: 700 }}>{power.name}</b>{power.text && ` · ${power.text}`}</span>}
             </span>
             <span style={{ textAlign: "center", lineHeight: 1.1, color: muted, fontSize: 13 }}><b style={{ display: "block", fontSize: 18, color: "#fff" }}>{Math.round(p.handicap)}</b>hcp</span>
           </button>); })}
       </div>
+
+      <h2 style={h2}>Pick Your Team <span style={{ fontSize: 15, fontWeight: 400, color: muted }}>(optional)</span></h2>
+      <div role="group" aria-label="Pick your team" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+        {[{ id: "", name: "Their usual shirt", color: "#ffd700" }, ...T.list].map(t => <button key={t.id} aria-pressed={shirt === t.id} onClick={() => setSetup({ shirt: t.id })} style={{ minHeight: 52, display: "flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 12, textAlign: "left", fontFamily: "inherit", fontSize: 16, fontWeight: 800, lineHeight: 1.15, color: "#fff", cursor: "pointer", background: shirt === t.id ? tint(t.color, 0.22) : "rgba(255,255,255,0.05)", border: `2px solid ${shirt === t.id ? t.color : "rgba(255,255,255,0.14)"}` }}>{t.id && <TeamMark team={t} size={20}/>}{t.name}</button>)}
+      </div>
+      <div style={{ fontSize: 14, color: muted, marginTop: 6 }}>Changes the shirt color and logo for this round. It doesn't change whose team the score counts for.</div>
 
       <div style={{ position: "sticky", bottom: "calc(env(safe-area-inset-bottom) + 76px)", zIndex: 5, padding: "12px 0 8px", background: "linear-gradient(transparent,#07090e 30%)" }}>
         {needGolfer && !chosen && <div role="alert" style={{ color: "#ffd700", fontSize: 16, marginBottom: 8, textAlign: "center" }}>Pick a golfer first.</div>}

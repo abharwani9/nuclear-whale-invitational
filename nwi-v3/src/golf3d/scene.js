@@ -3,10 +3,11 @@
 import {
   ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
   DataTexture, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Quaternion, RGBAFormat, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
-  SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
+  MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, RGBAFormat, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
+  Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { golfer } from "./golfer";
 import { BOX, GREEN, HOLE, PONDS, THEME, TREES, beyond, bunkerIn, centerAt, clamp, fairwayIn, floatAt, greenIn, greensIn, height, levelAt, pathAt, pondOut, seeded, slope, surfaceAt, teeIn, topAt } from "./hole";
 
 let X0, X1, Y0, Y1; // the ground drawn: the hole and a margin around it
@@ -235,126 +236,6 @@ function puttGrid() {
   };
 }
 
-function label(text, color) {
-  const c = document.createElement("canvas"); c.width = 256; c.height = 128; const g = c.getContext("2d");
-  g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; let size = 84; do { g.font = `900 ${size}px 'Barlow Condensed',Arial`; size -= 4; } while (g.measureText(text).width > 236 && size > 20);
-  g.fillText(text, 128, 68); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
-}
-// A golfer standing left of the ball. Arms and club hang from one hinge tilted toward the ball.
-// Face, hair, beard and hat. The face looks along +x.
-function modelHead({ add, head, m, skin, look, shirtColor }) {
-  const { hair = "short", hat, beard } = look, R = 0.112, hairMat = m(look.hairColor || "#2a1e17", 0.95), hatMat = m(look.hatColor || shirtColor, 0.85), white = m("#ffffff", 0.4), black = m("#15161a", 0.4);
-  // A piece of shell around the head: from the crown down (tall), or a band of it facing forward.
-  const shell = (r, from, tall, half = Math.PI) => new SphereGeometry(r, 24, 14, Math.PI - half, half * 2, from, tall);
-  // One smooth skull whose lower half runs forward and down into a chin.
-  const skull = new SphereGeometry(R, 30, 24), at = skull.attributes.position;
-  for (let i = 0; i < at.count; i++) { const down = Math.max(0, -at.getY(i) / R), front = Math.max(0, at.getX(i) / R); at.setX(i, at.getX(i) + 0.03 * down); at.setY(i, at.getY(i) - 0.012 * down * (1 + front)); }
-  skull.computeVertexNormals();
-  add(head, skull, skin, 0, 0.02, 0).scale.set(1, 1.18, 0.9);
-  add(head, new SphereGeometry(0.019, 10, 8), skin, 0.113, 0.0, 0).scale.set(1, 1.3, 0.85);
-  [-1, 1].forEach(s => {
-    add(head, new SphereGeometry(0.024, 10, 8), skin, -0.004, 0.012, s * 0.101).scale.set(0.8, 1.3, 0.5);
-    add(head, new SphereGeometry(0.0165, 12, 8), white, 0.094, 0.036, s * 0.037).scale.set(0.6, 0.8, 1); add(head, new SphereGeometry(0.0085, 10, 8), black, 0.103, 0.035, s * 0.036);
-    add(head, new CapsuleGeometry(0.0055, 0.026, 3, 6).rotateX(Math.PI / 2), hairMat, 0.1, 0.062, s * 0.037);
-  });
-  add(head, new CapsuleGeometry(0.004, 0.034, 3, 6).rotateX(Math.PI / 2), m("#9c5a4c"), 0.101, -0.046, 0);
-
-  if (hair === "long") { add(head, new SphereGeometry(0.1, 16, 12), hairMat, -0.055, -0.08, 0).scale.set(0.7, 1.7, 1.05); add(head, new CapsuleGeometry(0.035, 0.2, 4, 10), hairMat, -0.13, -0.06, 0).rotation.z = -0.25; }
-  if (hair !== "bald" && hat !== "turban") { const top = add(head, shell(hair === "buzz" ? 0.1145 : 0.121, 0, hat ? 1.75 : 1.5), hairMat, -0.006, 0.022, 0); top.scale.set(1, 1.17, 0.92); top.rotation.z = 0.46;
-    if (hair === "swept" && !["cap", "backwards", "bucket", "fedora"].includes(hat)) { const wave = add(head, new SphereGeometry(0.075, 16, 12), hairMat, 0.03, 0.125, 0); wave.scale.set(1.1, 0.5, 1.15); wave.rotation.z = 0.2; } }
-
-  if (beard === "stubble") { const o = add(head, shell(0.1135, 1.85, 0.8, 1.35), new MeshStandardMaterial({ color: look.hairColor, transparent: true, opacity: 0.45, roughness: 1 }), 0.002, 0.012, 0); o.scale.set(1, 1.18, 0.92); o.castShadow = false; }
-  if (beard === "short" || beard === "full") { const o = add(head, shell(0.119, 1.9, 0.95, 1.5), hairMat, 0.001, 0.01, 0); o.scale.set(1, 1.2, 0.95); add(head, new SphereGeometry(0.07, 16, 12), hairMat, 0.05, -0.095, 0).scale.set(0.9, beard === "full" ? 1.35 : 0.65, 1.1); if (beard === "full") add(head, new SphereGeometry(0.055, 14, 10), hairMat, 0.06, -0.165, 0).scale.set(0.8, 1.3, 1.05); }
-  if (beard && beard !== "stubble") add(head, new CapsuleGeometry(0.0105, beard === "mustache" ? 0.06 : 0.05, 4, 8).rotateX(Math.PI / 2), hairMat, 0.108, -0.026, 0);
-
-  if (hat === "cap" || hat === "backwards") { const h = new Group(), on = (...x) => add(h, ...x); on(shell(0.127, 0, 1.5), hatMat, 0, 0.045, 0); const brim = on(new CylinderGeometry(0.1, 0.1, 0.012, 20), hatMat, 0.1, 0.055, 0); brim.scale.set(1.05, 1, 0.85); on(new SphereGeometry(0.012, 8, 6), hatMat, 0, 0.172, 0); if (hat === "backwards") h.rotation.y = Math.PI; head.add(h); }
-  if (hat === "bucket") { add(head, new CylinderGeometry(0.1, 0.128, 0.11, 22), hatMat, 0, 0.115, 0); add(head, new CylinderGeometry(0.128, 0.195, 0.05, 26, 1, true), Object.assign(hatMat.clone(), { side: DoubleSide }), 0, 0.045, 0); }
-  if (hat === "fedora") { add(head, new CylinderGeometry(0.092, 0.122, 0.13, 22), hatMat, 0, 0.13, 0).scale.set(1.08, 1, 0.92); add(head, new CylinderGeometry(0.124, 0.126, 0.03, 22), black, 0, 0.082, 0).scale.set(1.07, 1, 0.92); add(head, new CylinderGeometry(0.2, 0.2, 0.01, 28), hatMat, 0, 0.068, 0).scale.set(1.08, 1, 0.95); }
-  if (hat === "headband") add(head, new CylinderGeometry(0.119, 0.121, 0.035, 24, 1, true), Object.assign(hatMat.clone(), { side: DoubleSide }), 0, 0.075, 0).scale.set(1, 1, 0.93);
-  if (hat === "turban") { add(head, new SphereGeometry(0.135, 22, 16), hatMat, -0.012, 0.115, 0).scale.set(1.05, 0.85, 1); [[0.07, 0.24, 0.128], [0.1, -0.2, 0.13], [0.135, 0.3, 0.118], [0.17, -0.22, 0.092]].forEach(([y, tilt, r]) => { const wrap = add(head, new TorusGeometry(r, 0.024, 8, 30).rotateX(Math.PI / 2), hatMat, -0.008, y, 0); wrap.rotation.x = tilt; wrap.rotation.z = 0.14; }); }
-  if (look.glasses) { [-1, 1].forEach(s => add(head, new TorusGeometry(0.026, 0.0035, 6, 20).rotateY(Math.PI / 2), black, 0.11, 0.036, s * 0.038)); }
-}
-
-// A smooth limb or torso through a stack of rings: [y, x, z, front-to-back radius, side radius].
-function loft(rings, around = 16) {
-  const pos = [], idx = [], n = rings.length;
-  rings.forEach(([y, x, z, rx, rz]) => { for (let i = 0; i < around; i++) { const a = i / around * Math.PI * 2; pos.push(x + Math.cos(a) * rx, y, z + Math.sin(a) * rz); } });
-  for (let k = 0; k < n - 1; k++) for (let i = 0; i < around; i++) { const a = k * around + i, b = k * around + (i + 1) % around, c = a + around, d = b + around; idx.push(a, c, b, b, c, d); }
-  [0, n - 1].forEach(k => { const [y, x, z] = rings[k], mid = pos.length / 3; pos.push(x, y, z); for (let i = 0; i < around; i++) { const a = k * around + i, b = k * around + (i + 1) % around; if (k) idx.push(a, mid, b); else idx.push(a, b, mid); } });
-  const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
-}
-
-function golfer({ color, name, look }) {
-  const g = new Group(), body = new Group(), chest = new Group(), hinge = new Group(), arms = new Group(), wrist = new Group();
-  const m = (c, r = 0.8) => new MeshStandardMaterial({ color: c, roughness: r, side: DoubleSide }), shirtColor = look.shirt || color, wide = look.build || 1, big = look.arms || 1, size = look.size || 1, belly = 1 + (wide - 1) * 1.7;
-  const shirt = m(shirtColor, 0.85), trim = m(new Color(shirtColor).lerp(new Color("#ffffff"), 0.72), 0.85), skin = m(look.skin || "#d9a583", 0.62), pants = m(look.pants || "#dcd6c6", 0.9), dark = m("#1d2128", 0.6), white = m("#f6f6f2", 0.6), steel = new MeshStandardMaterial({ color: "#d5dade", metalness: 0.7, roughness: 0.3 });
-  const add = (parent, geo, mat, x, y, z) => { const o = new Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
-
-  // Trousers taper from the seat to the cuff, over shoes with white soles. Each leg turns at the hip so they can walk.
-  const legs = [-1, 1].map(s => {
-    const leg = new Group(); leg.position.set(-0.1, 0.92, s * 0.095); body.add(leg);
-    add(leg, loft([[0.07, 0, 0, 0.1 * wide, 0.085 * wide], [-0.06, 0.035, s * 0.012, 0.112 * wide, 0.098 * wide], [-0.2, 0.09, s * 0.04, 0.1, 0.09], [-0.4, 0.175, s * 0.082, 0.08, 0.074], [-0.47, 0.18, s * 0.09, 0.077, 0.072], [-0.58, 0.15, s * 0.097, 0.078, 0.071], [-0.72, 0.105, s * 0.108, 0.07, 0.064], [-0.835, 0.085, s * 0.115, 0.068, 0.062], [-0.85, 0.085, s * 0.115, 0.06, 0.055]]), pants, 0, 0, 0);
-    const shoe = new Group(); shoe.position.set(0.12, -0.92, s * 0.118); leg.add(shoe);
-    add(shoe, loft([[0.012, 0, 0, 0.142, 0.052], [0.028, 0, 0, 0.144, 0.053]], 20), white, 0.03, 0, 0); add(shoe, loft([[0.028, 0.005, 0, 0.14, 0.05], [0.055, 0, 0, 0.132, 0.048], [0.078, -0.035, 0, 0.09, 0.043], [0.1, -0.06, 0, 0.055, 0.038]], 20), dark, 0.03, 0, 0);
-    return leg;
-  });
-  add(body, loft([[0.84, -0.1, 0, 0.11 * wide, 0.16 * wide], [0.9, -0.115, 0, 0.142 * wide, 0.183 * wide], [0.99, -0.1, 0, 0.138 * belly, 0.172 * wide], [1.03, -0.085, 0, 0.13 * belly, 0.166 * wide]], 22), pants, 0, 0, 0);
-
-  // One continuous shirt from belt to collar.
-  chest.position.set(-0.09, 1.0, 0); chest.rotation.z = -0.36; body.add(chest, hinge);
-  add(chest, loft([[0.03, 0, 0, 0.138 * belly, 0.172 * wide], [0.062, 0, 0, 0.138 * belly, 0.172 * wide]], 22), dark, 0, 0, 0); add(chest, new CylinderGeometry(0.018, 0.018, 0.012, 4).rotateZ(Math.PI / 2), steel, 0.14 * belly, 0.047, 0);
-  add(chest, loft([[0.05, 0, 0, 0.145 * belly, 0.178 * wide], [0.12, 0.008 * belly, 0, 0.146 * belly, 0.176 * wide], [0.24, 0.004, 0, 0.143 * (1 + (wide - 1)), 0.186 * wide], [0.35, 0, 0, 0.142, 0.203 * wide], [0.43, -0.004, 0, 0.128, 0.212 * wide], [0.49, -0.008, 0, 0.108, 0.2 * wide], [0.535, -0.006, 0, 0.082, 0.14], [0.565, 0.002, 0, 0.066, 0.085]], 24), shirt, 0, 0, 0);
-  add(chest, loft([[0.548, 0.004, 0, 0.076, 0.092], [0.592, 0.008, 0, 0.066, 0.073]], 20), trim, 0, 0, 0); add(chest, new CylinderGeometry(0.052, 0.062, 0.14, 14), skin, 0.012, 0.6, 0);
-  [0.5, 0.45, 0.4].forEach((y, i) => add(chest, new SphereGeometry(0.0075, 8, 6), trim, 0.1 + i * 0.02, y, 0));
-  const back = new Mesh(new PlaneGeometry(0.3, 0.15), new MeshBasicMaterial({ map: label(name, look.shirt === "#ffffff" ? "#20242c" : "#ffffff"), transparent: true })); back.position.set(-0.152 * (1 + (wide - 1)), 0.33, 0); back.rotation.y = -Math.PI / 2; if (name) chest.add(back);
-  const head = new Group(); head.position.set(0.03, 0.68, 0); chest.add(head);
-  modelHead({ add, head, m, skin, look, shirtColor });
-
-  // The hinge swings; its down direction points at the hands and ball. Sleeves end above the elbow.
-  const limbs = [], spin = new Quaternion(), axis = new Vector3(1, 0, 0), spread = (a) => limbs.forEach(l => l.limb.quaternion.copy(l.rest).premultiply(spin.setFromAxisAngle(axis, -l.s * a))); // moves the hands apart
-  hinge.position.set(0.14, 1.42, 0); hinge.rotation.z = 0.52; hinge.add(arms);
-  [-1, 1].forEach(s => {
-    const from = new Vector3(-0.075, 0.015, s * 0.185 * wide), to = new Vector3(0, -0.6, s * 0.022), len = from.distanceTo(to), limb = new Group(), b = big, f = 1 + (big - 1) * 0.6; limb.position.copy(from); limb.quaternion.setFromUnitVectors(new Vector3(0, -1, 0), to.clone().sub(from).normalize()); arms.add(limb); limbs.push({ limb, s, rest: limb.quaternion.clone() });
-    const upper = look.sleeveless ? skin : shirt;
-    add(limb, loft([[0.05, -0.01, 0, 0.035 * b, 0.035 * b], [0.03, 0, 0, 0.065 * b, 0.06 * b], [-0.02, 0, 0, 0.076 * b, 0.07 * b], [-0.12 * len, 0, 0, 0.07 * b, 0.066 * b], [-0.36 * len, 0, 0, (look.sleeveless ? 0.054 : 0.064) * b, (look.sleeveless ? 0.052 : 0.062) * b]]), upper, 0, 0, 0);
-    if (!look.sleeveless) add(limb, loft([[-0.345 * len, 0, 0, 0.066 * b, 0.064 * b], [-0.38 * len, 0, 0, 0.066 * b, 0.064 * b]]), trim, 0, 0, 0);
-    add(limb, loft([[-0.3 * len, 0, 0, 0.05 * b, 0.048 * b], [-0.46 * len, 0, 0, 0.045 * f, 0.043 * f], [-0.52 * len, 0.004, 0, 0.044 * f, 0.041 * f], [-0.62 * len, 0.004, 0, 0.047 * f, 0.043 * f], [-0.78 * len, 0, 0, 0.037 * f, 0.034 * f], [-0.93 * len, 0, 0, 0.027, 0.03], [-0.97 * len, 0, 0, 0.026, 0.03]]), skin, 0, 0, 0);
-    // Hands wrap the grip, one below the other. The lead hand wears the glove.
-    const hand = add(limb, loft([[-0.95 * len, 0, 0, 0.027, 0.031], [-1.0 * len, 0.006, 0, 0.036, 0.042], [-1.06 * len, 0.008, 0, 0.035, 0.04], [-1.11 * len, 0.006, 0, 0.022, 0.028]], 12), s < 0 ? white : skin, 0, s < 0 ? 0.01 : -0.035, 0); hand.rotation.y = 0.2;
-  });
-  wrist.position.y = -0.62; arms.add(wrist);
-  const shaft = add(wrist, new CylinderGeometry(0.009, 0.007, 1, 6).translate(0, -0.5, 0), steel, 0, 0, 0), grip = add(wrist, new CylinderGeometry(0.016, 0.013, 0.26, 8), dark, 0, -0.05, 0);
-  const wood = add(wrist, new SphereGeometry(0.065, 14, 10), dark, 0.03, 0, 0), iron = add(wrist, new CylinderGeometry(0.045, 0.045, 0.018, 12).rotateX(Math.PI / 2), steel, 0.03, 0, 0);
-  wood.scale.set(1.25, 0.65, 0.9); iron.scale.set(1.1, 0.8, 1); g.add(body);
-  const reach = () => { // stretch the club to the ground, whatever the pose
-    const y = 1.42 - 0.62 * Math.cos(0.52), len = (y - 0.05) / Math.cos(0.52); shaft.scale.y = len; wood.position.y = iron.position.y = -len; return 0.14 + Math.sin(0.52) * (0.62 + len);
-  };
-  const toBall = reach() * size + 0.03; g.scale.setScalar(size); let held = "DR";
-  const man = {
-    group: g, toBall, size,
-    greet(on) { head.rotation.z = on ? 0.42 : 0; },
-    club(id) { held = id; const isWood = id === "DR" || id === "3W"; wrist.visible = !!id; grip.visible = true; wood.visible = isWood; iron.visible = !isWood; },
-    // turn: radians of the arms around the shoulders. Negative is the backswing, positive the follow-through.
-    pose(turn, putt) {
-      arms.rotation.x = turn; wrist.rotation.x = putt ? 0 : clamp(turn < 0 ? turn * 0.5 : turn * 0.36, -1.45, 0.95);
-      chest.rotation.y = putt ? 0 : clamp(turn * -0.42, -0.95, 1.25) * -1; body.rotation.y = putt ? 0 : clamp(turn, -0.4, 2.2) * 0.22; head.rotation.y = -chest.rotation.y * (turn > 1.2 ? 0.2 : 0.95);
-    },
-    // Acting between shots. Call with no kind to stand ready again.
-    act(kind, t = 0) {
-      spread({ rage: 0.5, walk: 0.42, limp: 0.42, kick: 0.6, nap: 0.7, hug: 0.3, drive: 0.12 }[kind] || 0);
-      if (!kind) { hinge.rotation.z = 0.52; chest.rotation.set(0, 0, -0.36); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); head.rotation.set(0, 0, 0); legs.forEach(l => l.rotation.set(0, 0, 0)); wrist.visible = !!held; return; }
-      if (kind === "hug") { wrist.visible = false; hinge.rotation.z = 1.5; chest.rotation.z = -0.04 + Math.sin(t * 2.4) * 0.03; head.rotation.set(0.35, 0, -0.1); body.rotation.x = Math.sin(t * 2.4) * 0.05; }
-      if (kind === "rage") { const beat = Math.abs(Math.sin(t * 7)); hinge.rotation.z = 0.5 + beat * 1.5; chest.rotation.z = -0.5 + beat * 0.4; head.rotation.set(Math.sin(t * 34) * 0.12, Math.sin(t * 27) * 0.25, 0.3); body.position.y = Math.max(0, Math.sin(t * 14)) * 0.06; }
-      if (kind === "walk" || kind === "limp") { const k = t * (kind === "limp" ? 5 : 7), bad = kind === "limp" ? 1 : 0; wrist.visible = false; hinge.rotation.z = 0.15; chest.rotation.z = -0.1; legs[0].rotation.z = Math.sin(k) * 0.45; legs[1].rotation.z = -Math.sin(k) * (bad ? 0.12 : 0.45); body.position.y = -Math.abs(Math.sin(k)) * (bad ? 0.07 : 0.02); body.rotation.x = bad ? Math.max(0, Math.sin(k)) * 0.26 : 0; }
-      if (kind === "bang") { wrist.visible = false; hinge.rotation.z = 2.35 + Math.exp(-((t * 9) % 6)) * 0.25; chest.rotation.z = 0.02; head.rotation.z = 0.35; }
-      if (kind === "kick") { wrist.visible = false; hinge.rotation.z = 0.3; chest.rotation.z = -0.15; legs[1].rotation.z = Math.sin(clamp(t * 4, 0, 4.7)) * -0.7 * (t < 0.4 ? 1 : -1); }
-      if (kind === "nap") { wrist.visible = false; hinge.rotation.z = 0.25; chest.rotation.z = Math.sin(t * 2) * 0.03; head.rotation.set(0.25, 0, 0); g.rotation.z = Math.PI / 2; }
-      if (kind === "drive") { wrist.visible = false; hinge.rotation.z = 1.02; chest.rotation.z = -0.02; head.rotation.set(0, Math.sin(t * 1.3) * 0.5, 0.05); }
-    },
-  };
-  return man;
-}
-
 // A golf cart with a driver. The cart faces +x like the golfers do.
 function golfCart({ driver, paintColor, drinks }) {
   const g = new Group(), m = (c, r = 0.5) => new MeshStandardMaterial({ color: c, roughness: r }), body = m(paintColor, 0.35), black = m("#1b1e23", 0.8), cream = m("#f1ead8", 0.8), chrome = new MeshStandardMaterial({ color: "#cfd4d8", metalness: 0.7, roughness: 0.3 });
@@ -376,18 +257,7 @@ function goose() {
   g.visible = false; return { group: g, put(x, y, up, t) { g.visible = true; g.position.copy(at(x, y, up)); wings.forEach((w, i) => { w.rotation.x = (i ? 1 : -1) * (up > 0.05 ? Math.sin(t * 22) * 0.9 : -0.9); }); }, hide() { g.visible = false; } };
 }
 
-// Turns a golfer slowly on a stand, for the player builder in admin.
-export function createStudio(canvas, { team, name, look }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true }), scene = new Scene(), camera = new PerspectiveCamera(30, 1, 0.1, 50), key = new DirectionalLight("#fff3df", 2.6), rim = new DirectionalLight("#bcd6ff", 1.1); let man = null, id = 0, turn = -0.5;
-  renderer.toneMapping = ACESFilmicToneMapping; scene.add(new HemisphereLight("#dfeaff", "#6b6250", 1.7), key, rim); key.position.set(3, 4, 2); rim.position.set(-3, 3, -2);
-  const clear = () => { if (!man) return; scene.remove(man.group); man.group.traverse(x => { x.geometry?.dispose(); if (x.material) { x.material.map?.dispose(); x.material.dispose(); } }); };
-  const set = (next) => { clear(); man = golfer({ color: next.team, name: next.name, look: next.look }); man.club("DR"); man.greet(true); man.group.scale.setScalar(1); scene.add(man.group); };
-  const frame = () => { id = requestAnimationFrame(frame); turn += 0.006; const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * 2) || canvas.height !== Math.round(h * 2)) { renderer.setPixelRatio(2); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } const a = Math.sin(turn) * 1.1; camera.position.set(Math.cos(a) * 3.1 + 0.1, 1.62, Math.sin(a) * 3.1); camera.lookAt(0.08, 1.3, 0); renderer.render(scene, camera); };
-  set({ team, name, look }); frame();
-  return { set, dispose() { cancelAnimationFrame(id); clear(); renderer.dispose(); renderer.forceContextLoss(); } };
-}
-
-export function createScene(canvas, { team, name, look: style, wind }) {
+export function createScene(canvas, { team, badge, name, look: style, wind }) {
   X0 = Math.round(BOX.x0 - 30); X1 = Math.round(BOX.x1 + 30); Y0 = Math.round(BOX.y0 - 30); Y1 = Math.round(BOX.y1 + 35);
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
@@ -397,7 +267,7 @@ export function createScene(canvas, { team, name, look: style, wind }) {
   const sun = new DirectionalLight("#fff0d2", 3.1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
   const fill = new DirectionalLight("#ffe9cf", 0); scene.add(fill, fill.target); // lights the golfer's face when they are introduced
   Object.assign(sun.shadow.camera, { near: 1, far: 260, left: -48, right: 48, top: 48, bottom: -48 }); scene.add(sun, sun.target);
-  const woods = forest(), water = ponds(), frog = HOLE.frog ? bullfrog() : null, flag = flagstick(team), man = golfer({ color: team, name, look: style });
+  const woods = forest(), water = ponds(), frog = HOLE.frog ? bullfrog() : null, flag = flagstick(team), man = golfer({ color: team, badge, name, look: style });
   scene.add(ground(), distance(), woods.group, skyAndHills(), cartPath(), water.group, flag.group, man.group); if (frog) scene.add(frog.group);
   // Made the first time they are needed: the drinks cart, the player's own cart, a goose and a surfboard.
   const props = {}, prop = (kind) => { if (!props[kind]) { props[kind] = kind === "girl" ? golfCart({ drinks: true, paintColor: "#f4a7c3", driver: golfer({ color: "#ff5c9e", name: "", look: { hair: "long", hairColor: "#e8c46a", skin: "#e8b797", shirt: "#ff5c9e", hat: "cap", hatColor: "#ffffff", build: 0.86, size: 0.94 } }) }) : kind === "cart" ? golfCart({ paintColor: "#f4f4ef" }) : kind === "goose" ? goose() : { group: new Mesh(new SphereGeometry(1, 20, 8).scale(1.15, 0.05, 0.3), new MeshStandardMaterial({ color: "#ffd23d", roughness: 0.3 })) }; scene.add(props[kind].group); } return props[kind]; };
