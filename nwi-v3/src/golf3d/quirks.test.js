@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { HOLE, loadMap, seeded, setHole } from "./hole";
-import { CLUBS, skillsFor } from "./physics";
+import { CLUBS, skillsFor, swing } from "./physics";
 import { cartComes, cartVisit, drink, endHole, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, startHole, takeShot } from "./quirks";
 import { perksOf } from "../lib/perks";
 
@@ -17,8 +17,21 @@ test("Sunday Tiger aces the first hole of the round and nothing after it", () =>
 test("Mr. Consistent goes 100 yards dead straight with every club but the putter", () => {
   for (const c of CLUBS.slice(0, 7)) { const { final } = hit(begin("consistent"), { club: c, miss: 0.9, aim: 0.1 }).shot; expect(far(final)).toBeCloseTo(100, 0); expect(Math.atan2(final.x, final.y)).toBeCloseTo(0.1, 5); }
 });
-test("Boat Day skips across the water once", () => {
-  setHole("lochmere", 17); const g = begin("boatday", ["sealegs"]), weak = { power: 0.25 }; const one = hit(g, weak).shot; expect(one.events.some(e => e.type === "skip")).toBe(true); expect(["water", "out"]).not.toContain(one.surface); expect(g.r.sway).toBe(2); expect(hit(g, weak).shot.surface).toBe("water");
+test("Boat Day skips across water every time, on every course", () => {
+  setHole("lochmere", 17); const g = begin("boatday", ["sealegs"]), weak = { power: 0.25 };
+  for (let i = 0; i < 3; i++) { const { shot } = hit(g, weak); expect(shot.events.some(e => e.type === "skip")).toBe(true); expect(["water", "out"]).not.toContain(shot.surface); expect(g.r.sway).toBe(2); }
+  const random = seeded(5); let wet = 0;
+  for (const place of ["owls", "lochmere", "pebble", "augusta", "standrews", "geneva", "wintonbury"]) for (let n = 1; n <= 18; n++) { setHole(place, n); for (let k = 0; k < 3; k++) {
+    const { shot } = hit(begin("boatday"), { aim: random() * 1.6 - 0.8, power: 0.3 + random() * 0.7 }, k + 1); if (shot.events.some(e => e.type === "skip")) wet++; expect([place, n, shot.surface]).not.toEqual([place, n, "water"]);
+  } } expect(wet).toBeGreaterThan(10);
+});
+test("a ball in the water can be played from a surfboard", () => {
+  const random = seeded(8); let tried = 0, short = 0;
+  for (const place of ["owls", "lochmere", "pebble", "augusta", "geneva"]) for (let n = 1; n <= 18; n++) { setHole(place, n); for (let k = 0; k < 3; k++) {
+    const { shot } = hit(begin("none"), { aim: random() * 1.6 - 0.8, power: 0.3 + random() * 0.7 }, k + 1); if (shot.surface !== "water") continue;
+    const next = swing({ from: shot.final, lie: "water", club: club("7I"), aim: Math.atan2(HOLE.pin.x - shot.final.x, HOLE.pin.y - shot.final.y), power: 1, miss: 0, skills, wind, random: () => 0.5 }); tried++;
+    if (far(next.final, shot.final) < 20) short++; // under a sea cliff or behind a tree
+  } } expect(tried).toBeGreaterThan(10); expect(short / tried).toBeLessThan(0.15);
 });
 test("Vibes are either decent or terrible", () => {
   const miss = { Good: [], Bad: [] }; for (let i = 0; i < 60; i++) { const { shot, notes } = hit(begin("vibes"), {}, i + 1); miss[notes[0][0].split(" ")[0]].push(Math.abs(shot.final.x)); }

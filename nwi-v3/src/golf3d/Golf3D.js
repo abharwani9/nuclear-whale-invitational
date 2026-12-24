@@ -2,7 +2,7 @@
 // A round in 3D: aim, three-tap swing, scenes between shots, and the scorecard. The round is saved after every shot.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cardOf } from "./courses";
-import { BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt } from "./hole";
+import { BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, floatAt, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt } from "./hole";
 import { lookOf } from "./looks";
 import { CLUBS, LIE, pickClub, powerToPin, preview, readPutt, skillsFor, smartLine, downhillRush } from "./physics";
 import { CART_LINES, CHEER, MENUS, RAGE, TRASH, betterLie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, spend, startHole, takeShot } from "./quirks";
@@ -32,7 +32,7 @@ function sound(kind) {
 }
 
 // How long each scene between shots lasts, in seconds. A tap skips it.
-const LONG = { rage: 2, hug: 3.2, limp: 3.4, bang: 2.6, surf: 3.2, whip: 2.4, kick: 1.1, nap: 3.2 };
+const LONG = { rage: 2, hug: 3.2, limp: 3.4, bang: 2.6, whip: 2.4, kick: 1.1, nap: 3.2 };
 
 function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
   const canvas = useRef(null), box = useRef(null), fill = useRef(null), mark = useRef(null), hold = useRef(null), g = useRef(null);
@@ -48,7 +48,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     const skills = skillsFor(golfer.hcp), cur = r.cur;
     const s = g.current = { world, skills, r, stage: "tour", from: { x: cur.x, y: cur.y }, lie: cur.lie, club: 0, aim: 0, strokes: cur.n, t: 0, tour: 0, power: 0, acc: 1, swing: 0, queue: [], armed: false, fast: 1 };
     const keep = () => { Object.assign(cur, { x: s.from.x, y: s.from.y, lie: s.lie, n: s.strokes }); calls.current.onSave(); };
-    const show = () => setUi({ stage: s.stage, strokes: s.strokes, club: s.club, lie: s.lie, to: dist(s.from, PIN), rise: height(PIN.x, PIN.y) - height(s.from.x, s.from.y), hint: s.hint, read: s.read, windTo: Math.atan2(wind.x, wind.y) - s.aim, result: s.result, met: s.met, scene: s.scene?.kind, armed: s.armed, power: s.stage === "aim" ? powerButton(r, perks, { lie: s.lie, club: CLUBS[s.club], from: s.from }) : null, menu: s.menu });
+    const show = () => setUi({ stage: s.stage, strokes: s.strokes, club: s.club, lie: s.lie, to: dist(s.from, PIN), rise: height(PIN.x, PIN.y) - floatAt(s.from.x, s.from.y), hint: s.hint, read: s.read, windTo: Math.atan2(wind.x, wind.y) - s.aim, result: s.result, met: s.met, scene: s.scene?.kind, armed: s.armed, power: s.stage === "aim" ? powerButton(r, perks, { lie: s.lie, club: CLUBS[s.club], from: s.from }) : null, menu: s.menu });
     const refresh = () => {
       const club = CLUBS[s.club], at = { from: s.from, lie: s.lie, club, skills }, left = dist(s.from, PIN); s.putting = club.id === "PT"; s.hundred = perks.power === "consistent" && !s.putting; s.hint = s.hundred ? (left <= 100 ? left / 100 * 0.97 : null) : powerToPin(at);
       // The bar stretches to suit each putt, so short ones are not over in a blink.
@@ -57,10 +57,10 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       world.aimAt(s.spot, s.from, s.putting);
     };
     // Long shots start aimed down the middle, the rest at the flag.
-    const lineUp = () => { const reach = skills.drive * LIE[s.lie].power, left = dist(s.from, PIN); if (left < reach + 12 || HOLE.par === 3) return Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y); if (!["tee", "fairway", "rough"].includes(s.lie) || perks.power === "consistent") { const y = Math.min(s.from.y + reach, GREEN.y - 20); return Math.atan2(centerAt(y) - s.from.x, y - s.from.y); } const plan = smartLine({ from: s.from, lie: s.lie, skills, clubs: (s.lie === "tee" ? [0, 1, 2] : [1, 2, 3]).filter(i => nearestClub(r, i) === i) }); if (plan) { s.club = plan.club; return plan.aim; } return Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y); };
+    const lineUp = () => { const reach = skills.drive * LIE[s.lie].power, left = dist(s.from, PIN); if (left < reach + 12 || HOLE.par === 3) return Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y); if (!["tee", "fairway", "rough", "water"].includes(s.lie) || perks.power === "consistent") { const y = Math.min(s.from.y + reach, GREEN.y - 20); return Math.atan2(centerAt(y) - s.from.x, y - s.from.y); } const plan = smartLine({ from: s.from, lie: s.lie, skills, clubs: (s.lie === "tee" ? [0, 1, 2] : [1, 2, 3]).filter(i => nearestClub(r, i) === i) }); if (plan) { s.club = plan.club; return plan.aim; } return Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y); };
     const address = (snap) => {
       s.scene = null; s.stage = "aim"; s.armed = false; s.club = nearestClub(r, pickClub({ from: s.from, lie: s.lie, skills })); s.aim = lineUp();
-      s.swing = 0; s.power = 0; world.place(s.from, s.aim, CLUBS[s.club].id); world.ballAt({ ...s.from, z: height(s.from.x, s.from.y) }); world.man.greet(false); world.pullFlag(s.lie === "green" && dist(s.from, PIN) < 12); s.read = null; world.showRead(null);
+      s.swing = 0; s.power = 0; world.place(s.from, s.aim, CLUBS[s.club].id); world.ballAt({ ...s.from, z: floatAt(s.from.x, s.from.y) }); world.man.greet(false); world.pullFlag(s.lie === "green" && dist(s.from, PIN) < 12); s.read = null; world.showRead(null);
       if (s.lie === "green" || s.lie === "fringe") { s.read = readPutt({ from: s.from, skills }); world.showRead(s.from); } refresh(); s.snap = snap; setAimDeg(0); show();
     };
     s.turn = (by) => { if (s.stage !== "aim") return; s.aim += by; s.aimed = true; if (s.putting) refresh(); world.turn(s.from, s.aim); setAimDeg(d => d + by * 180 / Math.PI); };
@@ -75,7 +75,6 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       if (c.kind === "hug") { const tree = c.tree, d = Math.atan2(tree.x - c.at.x, tree.y - c.at.y); c.dir = d; c.x = tree.x - Math.sin(d) * 0.62; c.y = tree.y - Math.cos(d) * 0.62; stand(c.x, c.y, d); say("Hit a tree!", `${first} is upset, and hugs it. "Sorry, buddy."`, 3100); }
       if (c.kind === "limp") { const d = dist(c.at, b), k = Math.min(d, 7) / (d || 1); c.a = { x: b.x + (c.at.x - b.x) * k, y: b.y + (c.at.y - b.y) * k }; c.dir = Math.atan2(b.x - c.a.x, b.y - c.a.y); say("Limping", `${first} hobbles over to the ball.`, 2600); }
       if (c.kind === "bang") { world.prop("goose").put(b.x + 0.5, b.y + 0.4, 0, 0); c.dir = toPin; c.x = b.x - Math.sin(toPin) * 2.4; c.y = b.y - Math.cos(toPin) * 2.4; stand(c.x, c.y, toPin); }
-      if (c.kind === "surf") { const d = dist(c.at, b) || 1; c.dir = Math.atan2(b.x - c.at.x, b.y - c.at.y); c.run = Math.min(d, 13); say("Surf's up!", `${first} whips out a surfboard and rides it back.`, 2900); }
       if (c.kind === "whip") say(...c.say, 2200);
       if (c.kind === "kick") { c.x = b.x - Math.sin(toPin) * 0.45; c.y = b.y - Math.cos(toPin) * 0.45; stand(c.x, c.y, toPin); }
       if (c.kind === "nap") { stand(1.2, -1, 0.4, 0.17); c.dir = 0.4; c.x = 0.85; c.y = -1.85; say("Nap time", `${first} is out cold on the tee. Zzz.`, 3000); }
@@ -87,7 +86,6 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       if (c.kind === "hug") { man.act("hug", t); cam({ far: 3.6, off: 2, up: 1.6 }); }
       if (c.kind === "limp") { const v = Math.min(1, u * 1.15); c.x = c.a.x + (s.from.x - c.a.x) * v * 0.94; c.y = c.a.y + (s.from.y - c.a.y) * v * 0.94; world.stand(c.x, c.y, c.dir); man.act("limp", v < 1 ? t : 0); cam({ far: 4.2, off: 0.9 }); }
       if (c.kind === "bang") { man.act(t > 0.6 ? "bang" : "walk", t > 0.6 ? t : 0); if (t > 0.95 && !c.shot) { c.shot = true; sound("bang"); say("BANG! (into the air)", "The goose on the ball is gone. Clean lie.", 1700); } const v = Math.max(0, t - 1.05); world.prop("goose").put(s.from.x + 0.5 + v * 1.6, s.from.y + 0.4 - v * 0.8, v * v * 2.2, t); c.x = s.from.x - Math.sin(c.dir) * 1.1; c.y = s.from.y - Math.cos(c.dir) * 1.1; cam({ far: 5.6, off: 1.15, up: 2, mid: 1.25 }); }
-      if (c.kind === "surf") { const k = c.run * u; c.x = c.at.x + Math.sin(c.dir) * k; c.y = c.at.y + Math.cos(c.dir) * k; const z = up(c.x, c.y), bob = Math.sin(t * 5) * 0.06, board = world.prop("board").group; board.visible = true; board.position.set(c.x, z + 0.12 + bob, -c.y); board.rotation.y = Math.PI / 2 - c.dir; world.stand(c.x, c.y, c.dir, 0); man.group.position.y = z + 0.17 + bob; man.act("surf", t); cam({ far: 6, off: 0.8, up: 2.2 }); }
       if (c.kind === "whip") { const a = t * 3.6, k = 3.2, x = s.from.x + Math.cos(a) * k, y = s.from.y + Math.sin(a) * k; world.prop("cart").put(x, y, -a, t); world.seat(world.prop("cart")); man.act("drive", t); c.x = s.from.x; c.y = s.from.y; cam({ far: 9, off: 0.7, up: 3.4, mid: 0.6 }); }
       if (c.kind === "kick") { man.act("kick", t); if (t > 0.42) { const v = Math.min(1, (t - 0.42) / 0.45); world.ballAt({ x: s.from.x + (c.to.x - s.from.x) * v, y: s.from.y + (c.to.y - s.from.y) * v, z: up(s.from.x + (c.to.x - s.from.x) * v, s.from.y + (c.to.y - s.from.y) * v) }); } cam({ far: 3.6, off: 1, up: 1.4, mid: 0.6 }); }
       if (c.kind === "nap") { man.act("nap", t); cam({ far: 5.2, off: 1.5, up: 1.9, mid: 0.3 }); }
@@ -142,7 +140,8 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       const { shot } = s, old = s.from, hit = shot.events.find(e => e.type === "tree"); s.strokes++; const good = shot.holed || (s.putting ? dist(shot.final, PIN) < 2.7 : ["fairway", "green", "fringe"].includes(shot.surface) && !shot.kind && !shot.whiff);
       if (hit && has("treehug")) act("hug", { tree: TREES[hit.tree], at: old });
       if (shot.holed) return finish(good);
-      if (shot.surface === "water" || shot.surface === "out") { s.strokes++; say(shot.surface === "water" ? "In the water" : "Out of bounds", "One penalty stroke. Play it again.", 2300); if (shot.surface === "water" && has("surf")) act("surf", { at: shot.final }); }
+      if (shot.surface === "water" && has("surf")) { s.from = { x: shot.final.x, y: shot.final.y }; s.lie = "water"; if (!shot.whiff) say("Surf's Up!", `${first} grabs a board and plays it from the water. No penalty.`, 2600); }
+      else if (shot.surface === "water" || shot.surface === "out") { s.strokes++; say(shot.surface === "water" ? "In the water" : "Out of bounds", "One penalty stroke. Play it again.", 2300); }
       else {
         s.from = { x: shot.final.x, y: shot.final.y }; s.lie = shot.surface; const left = dist(s.from, PIN);
         if (s.lie === "green" && left < 0.5) { s.strokes++; say("Tap-in"); return finish(good); }
@@ -176,7 +175,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       if (s.stage === "strike") { s.clock += dt; const down = s.putting ? 0.28 : 0.17, u = Math.min(1, s.clock / down); s.swing = s.back * (1 - u * u); if (u >= 1) { if (!s.shot.whiff) sound(s.putting ? "putt" : "hit"); try { navigator.vibrate?.(18); } catch (e) { /* not allowed */ } s.stage = "flight"; s.clock = 0; s.heading = s.aim; if (s.notes.length) say(...s.notes[0], 2000); show(); } }
       if (s.stage === "flight") {
         if (s.putting && !s.shot.whiff) { const want = downhillRush(s.shot.path, Math.floor(s.clock * 60)); s.rush = s.clock ? s.rush + (want - s.rush) * Math.min(1, dt * 5) : want; } else s.rush = 1;
-        s.clock += dt * s.rush; const k = s.clock * 60, { path, events } = s.shot, i = Math.min(path.length - 1, Math.floor(k)), a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, k - i), p = s.shot.whiff ? { ...s.from, z: height(s.from.x, s.from.y) } : { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
+        s.clock += dt * s.rush; const k = s.clock * 60, { path, events } = s.shot, i = Math.min(path.length - 1, Math.floor(k)), a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, k - i), p = s.shot.whiff ? { ...s.from, z: floatAt(s.from.x, s.from.y) } : { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
         s.swing = s.putting ? Math.min(0.5, -s.back * 0.9 * Math.min(1, s.clock / 0.35)) : 2.75 * (1 - Math.exp(-s.clock * 6));
         while (s.said < events.length && events[s.said].at <= k) { const e = events[s.said++]; sound(e.type === "bounce" ? (e.hard > 3 ? "bounce" : "") : e.type === "skip" ? "splash" : e.type); if (e.type === "splash" || e.type === "skip") { world.splashAt(p); if (HOLE.frog && dist(p, HOLE.frog) < 18) setTimeout(() => sound("frog"), 350); } if (e.type === "tree") say("Hit a tree"); }
         if (s.shot.whiff) { if (s.clock > 1.2) { s.clock = 0; landed(); } }
@@ -192,10 +191,10 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       }
       if (s.stage === "rest") { s.clock += dt; if (s.clock > (s.queue.length ? 1.1 : 1.7) && !begin()) address(true); }
       if (s.stage === "aim" || s.stage === "power" || s.stage === "acc" || s.stage === "strike") { world.view("address", { from: s.from, aim: s.aim, putting: s.putting, spot: s.spot, dt }, s.snap); s.snap = false; }
-      if (s.stage !== "scene" && s.stage !== "cart") world.man.pose(s.swing || 0, s.putting); world.draw(s.t, dt);
+      if (s.stage !== "scene" && s.stage !== "cart") { world.man.pose(s.swing || 0, s.putting); if (s.lie === "water" && ["aim", "power", "acc", "strike", "flight"].includes(s.stage)) world.surf(s.from, s.aim, s.t); } world.draw(s.t, dt);
       if (fill.current) { fill.current.style.width = `${s.power * 100}%`; mark.current.style.left = `${clamp(s.acc, 0, 1) * 100}%`; mark.current.style.opacity = s.stage === "acc" ? 1 : 0; hold.current.style.left = `${s.power * 100}%`; hold.current.style.opacity = s.stage === "acc" ? 1 : 0; }
     };
-    s.aim = lineUp(); world.place(s.from, s.aim, CLUBS[nearestClub(r, 0)].id); world.ballAt({ ...s.from, z: height(s.from.x, s.from.y) }); if (cur.toured) address(true); // back where they left off
+    s.aim = lineUp(); world.place(s.from, s.aim, CLUBS[nearestClub(r, 0)].id); world.ballAt({ ...s.from, z: floatAt(s.from.x, s.from.y) }); if (cur.toured) address(true); // back where they left off
     id = requestAnimationFrame(frame); show();
     if (window.__golfTest) window.__golf = s;
     const key = e => { if (e.target.tagName === "BUTTON") return; if (e.code === "Space") { e.preventDefault(); if (!e.repeat) s.tap(); } else if (e.key === "ArrowLeft") { s.turn(-0.012); s.settle(); } else if (e.key === "ArrowRight") { s.turn(0.012); s.settle(); } };

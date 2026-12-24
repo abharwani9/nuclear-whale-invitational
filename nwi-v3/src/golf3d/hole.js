@@ -95,6 +95,7 @@ export function height(x, y) {
   const deep = read(sand, x, y); if (deep > 0) h -= THEME.links ? 1.4 * smooth(0, 1.8, deep) : 0.95 * smooth(0, 3, deep);
   return h;
 }
+export const floatAt = (x, y) => (surfaceAt(x, y) === "water" ? levelAt(x, y) : height(x, y)); // where a ball sits: on the ground, or floating
 export const topAt = (x, y) => Math.max(height(x, y), pondOut(x, y) < 5 ? levelAt(x, y) : -99); // the ground, or the water over it
 export function slope(x, y) {
   const e = 0.25;

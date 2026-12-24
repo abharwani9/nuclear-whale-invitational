@@ -1,6 +1,6 @@
 // src/golf3d/physics.js
 // Ball flight, bounce, roll and putting over the real ground shape. Yards and seconds.
-import { BOX, HOLE, TREES, bunkerIn, centerAt, clamp, fairwayIn, height, levelAt, pathAt, pondOut, slope, smooth, surfaceAt, topAt } from "./hole";
+import { BOX, HOLE, TREES, bunkerIn, centerAt, clamp, fairwayIn, floatAt, height, levelAt, pathAt, pondOut, slope, smooth, surfaceAt, topAt } from "./hole";
 import JSMath from "./math";
 
 const Math = JSMath; // kept close by: looking it up is slow in the test runner, and this code does it millions of times
@@ -17,6 +17,7 @@ export const LIE = {
   tee: { label: "Tee", power: 1, wild: 1, up: 0.27, keep: 0.5, drag: 0.5 }, fairway: { label: "Fairway", power: 1, wild: 1, up: 0.27, keep: 0.5, drag: 0.5 },
   fringe: { label: "Fringe", power: 0.98, wild: 1, up: 0.24, keep: 0.58, drag: 0.14 }, green: { label: "Green", power: 1, wild: 1, up: 0.24, keep: 0.62, drag: 0.056 },
   rough: { label: "Rough", power: 0.86, wild: 1.6, up: 0.2, keep: 0.45, drag: 0.55 }, bunker: { label: "Bunker", power: 0.68, wild: 1.7, up: 0, keep: 0.1, drag: 2 },
+  water: { label: "Surfboard", power: 0.88, wild: 1.3, up: 0, keep: 0, drag: 2 }, // only for a golfer with a surfboard
 };
 export const PUTT_MAX = 26; // yards at full power on flat ground
 const PUTT_TOP = Math.sqrt(2 * LIE.green.drag * G * PUTT_MAX);
@@ -40,9 +41,9 @@ export function speedFor(carry, loftDeg) {
 
 // Runs a whole shot. path holds one point every 1/60 s; events mark bounces, trees, splash and cup.
 export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin = 0.6, random = Math.random, airOnly = false, noCup = false, noTrees = false }) {
-  let { x, y } = from, z = height(x, y) + 0.02, rolling = vz <= 0, t = 0, n = 0, landed = null;
+  let { x, y } = from, z = floatAt(x, y) + 0.02, rolling = vz <= 0, t = 0, n = 0, landed = null;
   const path = [{ x, y, z }], events = [], hit = new Set();
-  const { pin } = HOLE, trees = TREES;
+  const { pin } = HOLE, trees = TREES, z0 = z, afloat = surfaceAt(x, y) === "water";
   const end = (surface, holed = false) => { path.push({ x, y, z }); return { path, events, final: { x, y }, surface, holed, landed: landed || { x, y }, time: t }; };
   while (t < 32) {
     const px = x, py = y;
@@ -59,6 +60,7 @@ export function run({ from, vx, vy, vz, wind = { x: 0, y: 0 }, curve = 0, spin =
       }
       const ground = height(x, y), wet = z > ground + 4 ? "air" : surfaceAt(x, y);
       if (wet === "water" && z <= levelAt(x, y)) { z = levelAt(x, y); landed = landed || { x, y }; events.push({ at: n, type: "splash" }); return end("water"); }
+      if (afloat && z <= ground && ground < z0 + 3 && Math.hypot(x - from.x, y - from.y) < 8) z = ground + 0.02; // from a surfboard, a low bank doesn't stop the shot
       if (wet !== "water" && wet !== "air" && z <= ground) {
         if (wet === "out") { z = ground; return end("out"); }
         landed = landed || { x, y }; z = ground; if (airOnly) return end(wet);
@@ -197,10 +199,12 @@ function hopTo(shot, to, hops, high) {
   }
   return { ...shot, path, events, final: { ...to }, surface: on, holed: false };
 }
-// Boat Day: carries on across the water and up the far bank. Null when there is no far bank.
+// Boat Day: carries on across the water and up the far bank. If there is no far bank, it curls round to the nearest dry land.
 export function skipWater(shot, from) {
-  const p = shot.final, d = Math.hypot(p.x - from.x, p.y - from.y) || 1, ux = (p.x - from.x) / d, uy = (p.y - from.y) / d;
-  for (let k = 4; k < 130; k += 2) { const x = p.x + ux * k, y = p.y + uy * k, on = surfaceAt(x, y); if (on === "out") return null; if (on !== "water") return hopTo({ ...shot, events: shot.events.filter(e => e.type !== "splash") }, { x: x + ux * 5, y: y + uy * 5 }, Math.max(2, Math.round(k / 14)), 1.6); }
+  const p = shot.final, d = Math.hypot(p.x - from.x, p.y - from.y) || 1, ux = (p.x - from.x) / d, uy = (p.y - from.y) / d, dry = (x, y) => !["water", "out"].includes(surfaceAt(x, y));
+  const hop = (to, k) => hopTo({ ...shot, events: shot.events.filter(e => e.type !== "splash") }, to, Math.max(2, Math.round(k / 14)), 1.6);
+  for (let k = 4; k < 130; k += 2) { const x = p.x + ux * k, y = p.y + uy * k, to = { x: x + ux * 5, y: y + uy * 5 }; if (surfaceAt(x, y) === "out") break; if (dry(x, y) && dry(to.x, to.y)) return hop(to, k); }
+  for (let k = 3; k < 320; k += 3) { let best = null; for (let i = 0; i < 48; i++) { const a = i / 48 * 6.2832, to = { x: p.x + Math.cos(a) * k, y: p.y + Math.sin(a) * k }, left = Math.hypot(HOLE.pin.x - to.x, HOLE.pin.y - to.y); if (dry(to.x, to.y) && (!best || left < best.left)) best = { to, left }; } if (best) return hop(best.to, k); }
   return null;
 }
 // Cart Path Bounce: the drive kicks onto the cart path and runs 50 yards further.

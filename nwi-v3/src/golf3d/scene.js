@@ -7,7 +7,7 @@ import {
   SRGBColorSpace, Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { BOX, GREEN, HOLE, PONDS, THEME, TREES, beyond, bunkerIn, centerAt, clamp, fairwayIn, greenIn, greensIn, height, levelAt, pathAt, pondOut, seeded, slope, surfaceAt, teeIn, topAt } from "./hole";
+import { BOX, GREEN, HOLE, PONDS, THEME, TREES, beyond, bunkerIn, centerAt, clamp, fairwayIn, floatAt, greenIn, greensIn, height, levelAt, pathAt, pondOut, seeded, slope, surfaceAt, teeIn, topAt } from "./hole";
 
 let X0, X1, Y0, Y1; // the ground drawn: the hole and a margin around it
 const SKY = "#8fc1ea", HAZE = "#c3d8e4";
@@ -341,13 +341,12 @@ function golfer({ color, name, look }) {
     },
     // Acting between shots. Call with no kind to stand ready again.
     act(kind, t = 0) {
-      spread({ rage: 0.5, walk: 0.42, limp: 0.42, surf: 1.35, kick: 0.6, nap: 0.7, hug: 0.3, drive: 0.12 }[kind] || 0);
+      spread({ rage: 0.5, walk: 0.42, limp: 0.42, kick: 0.6, nap: 0.7, hug: 0.3, drive: 0.12 }[kind] || 0);
       if (!kind) { hinge.rotation.z = 0.52; chest.rotation.set(0, 0, -0.36); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); head.rotation.set(0, 0, 0); legs.forEach(l => l.rotation.set(0, 0, 0)); wrist.visible = !!held; return; }
       if (kind === "hug") { wrist.visible = false; hinge.rotation.z = 1.5; chest.rotation.z = -0.04 + Math.sin(t * 2.4) * 0.03; head.rotation.set(0.35, 0, -0.1); body.rotation.x = Math.sin(t * 2.4) * 0.05; }
       if (kind === "rage") { const beat = Math.abs(Math.sin(t * 7)); hinge.rotation.z = 0.5 + beat * 1.5; chest.rotation.z = -0.5 + beat * 0.4; head.rotation.set(Math.sin(t * 34) * 0.12, Math.sin(t * 27) * 0.25, 0.3); body.position.y = Math.max(0, Math.sin(t * 14)) * 0.06; }
       if (kind === "walk" || kind === "limp") { const k = t * (kind === "limp" ? 5 : 7), bad = kind === "limp" ? 1 : 0; wrist.visible = false; hinge.rotation.z = 0.15; chest.rotation.z = -0.1; legs[0].rotation.z = Math.sin(k) * 0.45; legs[1].rotation.z = -Math.sin(k) * (bad ? 0.12 : 0.45); body.position.y = -Math.abs(Math.sin(k)) * (bad ? 0.07 : 0.02); body.rotation.x = bad ? Math.max(0, Math.sin(k)) * 0.26 : 0; }
       if (kind === "bang") { wrist.visible = false; hinge.rotation.z = 2.35 + Math.exp(-((t * 9) % 6)) * 0.25; chest.rotation.z = 0.02; head.rotation.z = 0.35; }
-      if (kind === "surf") { wrist.visible = false; hinge.rotation.z = 1.35; chest.rotation.z = -0.35; body.rotation.x = Math.sin(t * 4) * 0.14; }
       if (kind === "kick") { wrist.visible = false; hinge.rotation.z = 0.3; chest.rotation.z = -0.15; legs[1].rotation.z = Math.sin(clamp(t * 4, 0, 4.7)) * -0.7 * (t < 0.4 ? 1 : -1); }
       if (kind === "nap") { wrist.visible = false; hinge.rotation.z = 0.25; chest.rotation.z = Math.sin(t * 2) * 0.03; head.rotation.set(0.25, 0, 0); g.rotation.z = Math.PI / 2; }
       if (kind === "drive") { wrist.visible = false; hinge.rotation.z = 1.02; chest.rotation.z = -0.02; head.rotation.set(0, Math.sin(t * 1.3) * 0.5, 0.05); }
@@ -423,13 +422,18 @@ export function createScene(canvas, { team, name, look: style, wind }) {
     camera, man,
     resize(w, h) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 58 : 46; camera.updateProjectionMatrix(); },
     place(from, aim, clubId) {
-      const putt = clubId === "PT"; ball.position.copy(at(from.x, from.y, 0.03)); trail.count = 0; man.act(); man.group.rotation.set(0, 0, 0); man.club(clubId); man.pose(0, putt); this.putAway(); man.group.visible = true;
+      const putt = clubId === "PT"; ball.position.set(from.x, floatAt(from.x, from.y) + 0.03, -from.y); trail.count = 0; man.act(); man.group.rotation.set(0, 0, 0); man.club(clubId); man.pose(0, putt); this.putAway(); man.group.visible = true;
       this.turn(from, aim); light(ball.position); splash.visible = false;
       const r = seeded(Math.round(from.x * 31 + from.y * 7)); let n = 0;
       for (let i = 0; i < 9000 && n < 5200; i++) { const a = r() * 6.28, d = 0.35 + Math.sqrt(r()) * 13, x = from.x + Math.cos(a) * d, y = from.y + Math.sin(a) * d; const s = surfaceAt(x, y); if (s !== "rough") continue; o.position.copy(at(x, y, -0.015)); o.rotation.set((r() - 0.5) * 0.5, r() * 6.28, (r() - 0.5) * 0.5); o.scale.setScalar(0.7 + r() * 0.9); o.updateMatrix(); grass.setMatrixAt(n, o.matrix); grass.setColorAt(n, tint.setHSL(0.24 + r() * 0.05, 0.62, 0.2 + r() * 0.12)); n++; }
       grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     },
     turn(from, aim) { woods.open(from, aim); const p = at(from.x, from.y), g = man.group; g.position.set(p.x - Math.cos(aim) * man.toBall, height(from.x - Math.cos(aim) * man.toBall, from.y + Math.sin(aim) * man.toBall), p.z - Math.sin(aim) * man.toBall); g.rotation.y = -aim; },
+    // Stands the golfer on a bobbing surfboard beside a ball in the water.
+    surf(from, aim, t) {
+      const g = man.group, board = prop("board").group, bob = Math.sin(t * 2.1) * 0.035, x = from.x - Math.cos(aim) * man.toBall, y = from.y + Math.sin(aim) * man.toBall, up = Math.max(floatAt(from.x, from.y), height(x, y)) + 0.05 + bob;
+      board.visible = g.visible; board.position.set(x, up, -y); board.rotation.set(Math.sin(t * 1.7) * 0.03, Math.PI / 2 - aim, 0); g.position.y = up + 0.05;
+    },
     aimAt(spot, from, putting) {
       target.visible = !!spot && !putting; line.count = 0;
       if (!spot) return;
@@ -452,7 +456,7 @@ export function createScene(canvas, { team, name, look: style, wind }) {
     view(kind, d, snap) {
       const { from, aim, p, heading } = d;
       if (kind !== "hello" && kind !== "act") fill.intensity = 0;
-      if (kind === "address") { const putt = d.putting, back = putt ? 3.9 : 6.2, side = putt ? -0.35 : -0.5, x = from.x - Math.sin(aim) * back + Math.cos(aim) * side, y = from.y - Math.cos(aim) * back - Math.sin(aim) * side, base = height(from.x, from.y); wantEye.set(x, Math.max(height(x, y) + 0.8, base + (putt ? 1.75 : 2.35)), -y); wantLook.set(from.x + Math.sin(aim) * (putt ? 5 : 40), putt ? base - 0.75 : base - 2.4 + (d.spot ? (height(d.spot.x, d.spot.y) - base) * 0.16 : 0), -(from.y + Math.cos(aim) * (putt ? 5 : 40))); }
+      if (kind === "address") { const putt = d.putting, back = putt ? 3.9 : 6.2, side = putt ? -0.35 : -0.5, x = from.x - Math.sin(aim) * back + Math.cos(aim) * side, y = from.y - Math.cos(aim) * back - Math.sin(aim) * side, base = floatAt(from.x, from.y); wantEye.set(x, Math.max(topAt(x, y) + 0.8, base + (putt ? 1.75 : 2.35)), -y); wantLook.set(from.x + Math.sin(aim) * (putt ? 5 : 40), putt ? base - 0.75 : base - 2.4 + (d.spot ? (height(d.spot.x, d.spot.y) - base) * 0.16 : 0), -(from.y + Math.cos(aim) * (putt ? 5 : 40))); }
       else if (kind === "flight") { const back = d.back, x = p.x - Math.sin(heading) * back, y = p.y - Math.cos(heading) * back; wantEye.set(x, topAt(x, y) + clamp(back * 0.3, 1.4, 5) + Math.max(0, p.z - height(p.x, p.y)) * 0.75, -y); wantLook.set(p.x, p.z, -p.y); }
       else if (kind === "hello") { const m = man.group.position, up = man.size, c = Math.cos(aim), s = Math.sin(aim), ahead = 1.15 - d.u * 0.5; wantEye.set(m.x + (c * 1.75 + s * ahead) * up, m.y + 1.62 * up, m.z + (s * 1.75 - c * ahead) * up); wantLook.set(m.x + c * 0.25 * up, m.y + 1.34 * up, m.z + s * 0.25 * up); fill.intensity = 2.2; fill.target.position.copy(m); fill.position.copy(wantEye); }
       else if (kind === "tour") { const u = d.u, y = -20 + (GREEN.y - 15) * u, x = centerAt(y) + 26 * Math.sin(u * 3); const ahead = Math.min(y + 75, GREEN.y); wantEye.set(x, Math.max(topAt(x, y), topAt(x, y + 25)) + 31 - 14 * u, -y); wantLook.set(centerAt(ahead), topAt(centerAt(ahead), ahead), -(y + 75)); }

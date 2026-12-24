@@ -67,7 +67,7 @@ export function takeShot(r, perks, { from, lie, club, aim, power, full = 1, hint
   const { m, notes } = mods(r, perks, { lie, club, power, armed, random });
   if (m.yards) m.power = m.yards / Math.max(1, skills.drive * 0.93 * club.share) / 1.09;
   let shot = swing({ from, lie, club, aim, power: Math.max(0.01, real), miss, skills, wind, random, mods: m });
-  if (perks.power === "boatday" && shot.surface === "water" && r.left > 0) { const skip = skipWater(shot, from); if (skip) { spend(r); shot = skip; if (perks.traits.includes("sealegs")) r.sway = 2; notes.unshift(["Boat Day!", "Skipped it right across."]); } }
+  if (perks.power === "boatday" && shot.surface === "water") { const skip = skipWater(shot, from); if (skip) { shot = skip; if (perks.traits.includes("sealegs")) r.sway = 2; notes.unshift(["Boat Day!", "Skipped it right across."]); } }
   if (perks.power === "cartpath" && lie === "tee" && HOLE.par > 3 && !shot.kind && !["water", "out"].includes(shot.surface) && (Math.abs(shot.final.x - pathAt(shot.final.y)) < 7 || random() < 0.35)) { const hop = pathBounce(shot); if (hop) { shot = hop; notes.unshift(["Cart Path Bounce!", "50 extra yards."]); } }
   if (r.fx && !putt) { r.fx.left -= 1; if (r.fx.left <= 0) r.fx = null; }
   return { shot, notes };

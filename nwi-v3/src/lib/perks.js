@@ -16,14 +16,14 @@ export const POWERUPS = {
   consistent: { name: "Mr. Consistent", text: "Dead straight, 100 yards, every club", use: "auto" },
   footwedge: { name: "Foot Wedge", text: "Nudges the ball out of trouble", use: "tap", when: "trouble" },
   flop: { name: "Flop Shot", text: "Stops dead on the green", use: "tap", when: "short" },
-  boatday: { name: "Boat Day", text: "Skips off the water once", use: "auto" },
+  boatday: { name: "Boat Day", text: "Always skips across water", use: "auto" },
   cartpath: { name: "Cart Path Bounce", text: "Drives off the path get 50 extra yards", use: "auto" },
   tomahawk: { name: "Tomahawk", text: "A low shot that cuts through wind", use: "tap", when: "full" },
   bottles: { name: "Poppin' Bottles", text: "A random big boost", use: "auto" },
 };
 export const TRAITS = {
   injury: "Can get hurt mid-round", limp: "Limps to the ball on the green", clubthrower: "May lose a club after a double bogey", treehug: "Hugs trees after hitting them",
-  rage: "Rages after good shots", hungover: "Hungover for the first 3 holes", slicer: "Slices", nodriver: "Never hits driver", holster: "Shoots at geese", surf: "Surfs back out of the water",
+  rage: "Rages after good shots", hungover: "Hungover for the first 3 holes", slicer: "Slices", nodriver: "Never hits driver", holster: "Shoots at geese", surf: "Plays out of water on a surfboard, no penalty",
   nwi: "\"I haven't played golf since the last NWI\"", heroball: "Aim drifts toward the risky line", trash: "Talks trash", worse: "Gets worse after using their powerup", distracted: "Distracted by the cart girl",
   rough: "Struggles in the rough", tight: "Tightens up on the last holes", sealegs: "Aim sways after a skip off the water", bad: "Bad overall, great attitude", threeputt: "A three-putt makes the next green harder", nap: "Naps around hole 12", pickup: "Can pick up anytime",
 };
