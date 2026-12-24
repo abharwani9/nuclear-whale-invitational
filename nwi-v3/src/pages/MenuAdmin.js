@@ -15,7 +15,7 @@ export default function MenuAdmin({ meta, showToast }) {
   const phase = picked || live;
   const [note, setNote] = useState("");
   const menu = menuFor(meta, phase);
-  const date = meta?.date && new Date(`${meta.date}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+  const date = !meta?.dateTBD && meta?.date && new Date(`${meta.date}T00:00:00`).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 
   const save = async (next) => {
     setNote("");

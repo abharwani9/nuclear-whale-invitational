@@ -8,6 +8,7 @@ test("switches at midnight on the tournament date", () => {
   expect(menuPhase(meta, new Date("2027-08-12T23:59:00"))).toBe("before");
   expect(menuPhase(meta, new Date("2027-08-13T00:00:00"))).toBe("during");
   expect(menuPhase(null)).toBe("during");
+  expect(menuPhase({ ...meta, dateTBD: true }, new Date("2028-01-01"))).toBe("before");
 });
 
 test("countdown leads before, and moves under More once it starts", () => {

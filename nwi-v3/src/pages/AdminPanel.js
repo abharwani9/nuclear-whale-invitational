@@ -1,4 +1,6 @@
 // src/pages/AdminPanel.js
+import PlayerBuilder from "../components/PlayerBuilder";
+import { readTraitList } from "../lib/perks";
 import { savedSignUp, sendToDevices, splitSignUps } from "../lib/push";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useCollection, useDocument, firestore } from "../firebase/hooks";
@@ -332,8 +334,15 @@ export default function AdminPanel({ onBack }) {
 
 // ── MASTER ROSTER (no team assignment here) ────────────────────────────────
 function RosterSection({ roster, showToast }) {
-  const blank = { name:"", handicap:"", hometown:"", nickname:"", bio:"", photoURL:"", favoriteClub:"", strengths:"", weaknesses:"", golferComparison:"", bestPartOfGame:"" };
+  const blank = { name:"", handicap:"", hometown:"", nickname:"", bio:"", photoURL:"", favoriteClub:"", strengths:"", weaknesses:"", golferComparison:"", bestPartOfGame:"", golf:null };
   const [form, setForm]       = useState(blank);
+  const [building, setBuilding] = useState(false); // the 3D preview only runs while it is open
+  const [traitText, setTraitText] = useState("");
+  const traitList = readTraitList(traitText, roster);
+  const saveTraits = async () => {
+    try { for (const p of traitList.found) await firestore.update("roster", p.id, { golf: p.golf }); setTraitText(""); showToast(`Traits saved for ${traitList.found.length} players`); }
+    catch(e) { showToast("Error: " + e.message, true); }
+  };
   const [editing, setEditing] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress]   = useState(null);
@@ -530,10 +539,21 @@ function RosterSection({ roster, showToast }) {
           <div style={{ marginTop:10 }}><div style={s.label}>Weaknesses</div><input style={s.input} value={form.weaknesses} onChange={e=>setForm(f=>({...f,weaknesses:e.target.value}))} placeholder="e.g. Sand traps"/></div>
         </div>
         <div style={{ marginTop:10 }}><div style={s.label}>Best Part of Golf Game</div><input style={s.input} value={form.bestPartOfGame||""} onChange={e=>setForm(f=>({...f,bestPartOfGame:e.target.value}))} placeholder="e.g. Short game, reading greens"/></div>
+        <div style={{ marginTop:16, padding:12, border:"1px solid rgba(255,255,255,0.14)", borderRadius:12 }}>
+          <button type="button" aria-expanded={building} onClick={()=>setBuilding(b=>!b)} style={{ width:"100%", minHeight:44, background:"none", border:"none", color:"#fff", fontFamily:"inherit", fontSize:17, fontWeight:800, textAlign:"left", cursor:"pointer" }}>{building?"▾":"▸"} Golf game player<span style={{ display:"block", fontSize:14, fontWeight:400, color:"rgba(255,255,255,0.65)" }}>Build their 3D golfer, powerup and hidden traits</span></button>
+          {building&&<div style={{ marginTop:10 }}><PlayerBuilder key={editing||"new"} name={form.name} photo={form.photoURL} golf={form.golf} onChange={golf=>setForm(f=>({...f,golf}))}/></div>}
+        </div>
         <div style={{ ...s.row, marginTop:14 }}>
           <button style={s.btnFire} onClick={save}>{editing?"Save Changes":"Add to Roster"}</button>
-          {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
+          {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);setBuilding(false);}}>Cancel</button>}
         </div>
+      </Panel>
+
+      <Panel title="Hidden traits, all at once" note="Paste a list instead of editing each player">
+        <div style={{ fontSize:14, color:"rgba(255,255,255,0.7)", marginBottom:8 }}>One player per line, like "Full Name: trait, trait". These are added to the traits they already have.</div>
+        <textarea rows={6} aria-label="Hidden traits list" style={{ width:"100%" }} value={traitText} onChange={e=>setTraitText(e.target.value)}/>
+        {traitText.trim()&&<div role="status" style={{ fontSize:14, margin:"8px 0" }}>{traitList.found.length} players matched.{traitList.unknown.length>0&&<span style={{ color:"#ffb84d" }}> Not recognized: {traitList.unknown.join(" / ")}</span>}</div>}
+        <button style={{ ...s.btnFire, marginTop:8, opacity:traitList.found.length?1:0.45 }} disabled={!traitList.found.length} onClick={saveTraits}>Save traits</button>
       </Panel>
 
       <div style={{ display:"flex", flexDirection:"column", gap:8, marginTop:4 }}>
@@ -548,7 +568,7 @@ function RosterSection({ roster, showToast }) {
               <div style={{ fontSize:11, color:"rgba(255,255,255,0.4)" }}>HCP {p.handicap}{p.hometown?` · ${p.hometown}`:""}</div>
             </div>
             <div style={s.row}>
-              <button style={s.btnGhost} onClick={()=>{setEditing(p.id);setForm({name:p.name||"",handicap:p.handicap||"",hometown:p.hometown||"",nickname:p.nickname||"",bio:p.bio||"",photoURL:p.photoURL||"",favoriteClub:p.favoriteClub||"",strengths:p.strengths||"",weaknesses:p.weaknesses||"",golferComparison:p.golferComparison||"",bestPartOfGame:p.bestPartOfGame||""});}}>Edit</button>
+              <button style={s.btnGhost} onClick={()=>{setEditing(p.id);setForm({name:p.name||"",handicap:p.handicap||"",hometown:p.hometown||"",nickname:p.nickname||"",bio:p.bio||"",photoURL:p.photoURL||"",favoriteClub:p.favoriteClub||"",strengths:p.strengths||"",weaknesses:p.weaknesses||"",golferComparison:p.golferComparison||"",bestPartOfGame:p.bestPartOfGame||"",golf:p.golf||null});}}>Edit</button>
               <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Remove ${p.name} from the roster?`, confirm:"Remove" }))await firestore.delete("roster",p.id);}}>✕</button>
             </div>
           </div>
@@ -2156,7 +2176,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       hcpFields[`teamFormat_${c.id}`] = meta?.teamFormats?.[c.id] ?? false;
       hcpFields[`compPts_${c.id}`] = meta?.compPts?.[c.id] ?? "";
     });
-    setForm({ name:meta.name||"", year:meta.year||"", date:meta.date||"", startTime:meta.startTime||"10:00", location:meta.location||"", course:meta.course||"", tagline:meta.tagline||"", weatherLocation:meta.weatherLocation||"", votingOpen:meta.votingOpen||false, superlativeCategories:(meta.superlativeCategories||[]), defaultHcpAllowance:meta.defaultHcpAllowance||"", defaultMatchPts:meta.defaultMatchPts||"2", dynamicColors:meta.dynamicColors||false, ...hcpFields });
+    setForm({ name:meta.name||"", year:meta.year||"", date:meta.date||"", dateTBD:!!meta.dateTBD, dateNote:meta.dateNote||"", startTime:meta.startTime||"10:00", location:meta.location||"", course:meta.course||"", tagline:meta.tagline||"", weatherLocation:meta.weatherLocation||"", votingOpen:meta.votingOpen||false, superlativeCategories:(meta.superlativeCategories||[]), defaultHcpAllowance:meta.defaultHcpAllowance||"", defaultMatchPts:meta.defaultMatchPts||"2", dynamicColors:meta.dynamicColors||false, ...hcpFields });
     setLoaded(true);
   }
 
@@ -2224,10 +2244,19 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       <Panel title="Tournament" note="Year, date, location and course" startOpen>
         <div style={s.grid2}>
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={form.year} onChange={e=>setForm(f=>({...f,year:e.target.value}))}/></div>
-          <div><div style={s.label}>Tournament Date</div><input style={s.input} type="date" value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
+          <div><div style={s.label}>Tournament Date</div><input style={{ ...s.input, opacity:form.dateTBD?0.45:1 }} type="date" disabled={form.dateTBD} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
           <div><div style={s.label}>Countdown Start Time</div><input style={s.input} type="time" value={form.startTime||"10:00"} onChange={e=>setForm(f=>({...f,startTime:e.target.value}))}/></div>
           <div style={{ display:"flex", alignItems:"flex-end" }}><div style={{ fontSize:12, color:"rgba(255,255,255,0.35)", lineHeight:1.5 }}>Time is based on each viewer's device timezone</div></div>
         </div>
+        <label style={{ display:"flex", alignItems:"center", gap:12, minHeight:48, marginTop:10, padding:"8px 12px", background:"rgba(255,255,255,0.04)", border:"1px solid rgba(255,255,255,0.12)", borderRadius:8, cursor:"pointer", fontSize:15, fontWeight:600 }}>
+          <input type="checkbox" checked={!!form.dateTBD} onChange={e=>setForm(f=>({...f,dateTBD:e.target.checked}))} style={{ width:22, height:22, accentColor:"#ff4500" }}/>
+          <span>Date not decided yet<span style={{ display:"block", fontSize:13, fontWeight:400, color:"rgba(255,255,255,0.6)" }}>The Countdown page shows TBD instead of the clock.</span></span>
+        </label>
+        {form.dateTBD && <div style={{ marginTop:10 }}>
+          <div style={s.label}>What to say under TBD</div>
+          <input style={s.input} list="nwi-date-notes" value={form.dateNote||""} onChange={e=>setForm(f=>({...f,dateNote:e.target.value}))} placeholder="Date to be decided"/>
+          <datalist id="nwi-date-notes">{["Date to be decided","Sometime in August","Summer 2027. Keep it open","Date drops soon","Waiting on Akash"].map(x=><option key={x} value={x}/>)}</datalist>
+        </div>}
         <div style={{ marginTop:10 }}>
           <div style={s.label}>Location</div>
           <input style={s.input} value={form.location||""} onChange={e=>setForm(f=>({...f,location:e.target.value}))} placeholder="e.g. Thornton, NH"/>

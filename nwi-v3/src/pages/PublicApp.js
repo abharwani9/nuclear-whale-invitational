@@ -6,13 +6,14 @@ import { bellWasOn, rememberBell, saveSignUp, savedSignUp, signUpDevice } from "
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
+import { justLeft, savedRound } from "../lib/golfsave";
 import MatchupsTab from "./MatchupsTab";
 import MockDraftTab from "./MockDraftTab";
 import { MatchSides, Score, SideGrid, TeamMark } from "../components/Teams";
 import { matchupPoints } from "../lib/scoring";
 import { projectScore } from "../lib/projection";
 import { TEAM_IDS, addMatch, blankStats, cleanAssignments, hasClinched, isEliminated, leader, matchPlayers, matchSides, names, outcome, resultLabel, showPts, sideOf, teamTotals, teamsForYear, tidyStats, tint, winnerOf, wonTitle, yearPoints } from "../lib/teams";
-import { menuFor, page } from "../lib/menu";
+import { menuFor, menuPhase, page } from "../lib/menu";
 import { PRACTICE } from "../firebase/practice";
 
 // Format a stored time for display. Accepts 24h "14:30" (from <input type=time>)
@@ -344,10 +345,10 @@ function WeatherWidget({ location, tournamentDate }) {
 }
 
 export default function PublicApp({ onGoAdmin }) {
-  const [picked, setPicked]         = useState(()=>{ try{ const saved = sessionStorage.getItem("nwi_pub_tab"); return page(saved) ? saved : ""; }catch(e){ return ""; } });
+  const [picked, setPicked]         = useState(()=>{ if (justLeft(savedRound())) return "golf"; try{ const saved = sessionStorage.getItem("nwi_pub_tab"); return page(saved) ? saved : ""; }catch(e){ return ""; } });
   const [countdown, setCountdown]   = useState({});
   const [selectedPlayer, setSelectedPlayer] = useState(null);
-  const [lbTab, setLbTab]           = useState(()=>{ try{ return sessionStorage.getItem("nwi_pub_lbtab")||"team"; }catch(e){ return "team"; } });
+  const [lbPick, setLbTab]          = useState(()=>{ try{ return sessionStorage.getItem("nwi_pub_lbtab")||""; }catch(e){ return ""; } });
   const [expandedHistory, setExpandedHistory] = useState(null);
   const [atSort, setAtSort]         = useState("record");
   const [atDir, setAtDir]           = useState("desc");
@@ -384,6 +385,7 @@ export default function PublicApp({ onGoAdmin }) {
   // Players active this tournament = those in the draft assignments
   const activePlayers = roster.filter(p => teamAssign[p.name]); // includes tbd
 
+  const lbTab = lbPick || (menuPhase(meta)==="before" ? "alltime" : "team"); // all-time standings until the tournament starts
   const tournamentDate = new Date((meta?.date || "2026-08-13") + "T" + (meta?.startTime || "10:00") + ":00");
   const tournamentTime = tournamentDate.getTime();
 
@@ -1021,8 +1023,15 @@ export default function PublicApp({ onGoAdmin }) {
         {/* ── COUNTDOWN ── */}
         {tab==="countdown" && (
           <div style={{ textAlign:"center", padding:"20px 0" }}>
-            <div style={{ fontSize:20, fontWeight:800, letterSpacing:"0.1em", color:"#e8edf3", textTransform:"uppercase", marginBottom:6 }}>{countdown.over ? "The Boys Are On The Tee" : "Making Waves, Going Nuclear In"}</div>
-            {!countdown.over && (
+            <div style={{ fontSize:20, fontWeight:800, letterSpacing:"0.1em", color:"#e8edf3", textTransform:"uppercase", marginBottom:6 }}>{meta?.dateTBD ? "Making Waves, Going Nuclear" : countdown.over ? "The Boys Are On The Tee" : "Making Waves, Going Nuclear In"}</div>
+            {meta?.dateTBD && (
+              <div style={{ margin:"14px 0 24px" }}>
+                <div style={{ fontSize:"clamp(64px,22vw,110px)", fontWeight:900, lineHeight:1, color:"#ff4500" }}>TBD</div>
+                <div style={{ fontSize:18, fontWeight:700, color:"#e8edf3", marginTop:8 }}>{meta.dateNote || "Date to be decided"}</div>
+                <div style={{ fontSize:15, color:"rgba(255,255,255,0.62)", marginTop:4 }}>{meta.year ? `NWI ${meta.year}. ` : ""}The countdown starts when the date is set.</div>
+              </div>
+            )}
+            {!meta?.dateTBD && !countdown.over && (
               <div style={{ fontSize:12, color:"rgba(255,255,255,0.25)", marginBottom:12 }}>{meta?.date||"August 13, 2026"} · {meta?.startTime||"10:00"}</div>
             )}
             {(meta?.course || meta?.location) && (
@@ -1031,7 +1040,7 @@ export default function PublicApp({ onGoAdmin }) {
                 {meta?.location && <div style={{ marginTop:2 }}>📍 {meta.location}</div>}
               </div>
             )}
-            {!countdown.over && (
+            {!meta?.dateTBD && !countdown.over && (
               <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:10, marginBottom:48 }}>
                 {[["days","DAYS"],["hours","HRS"],["minutes","MIN"],["seconds","SEC"]].map(([k,label])=>(
                   <div key={k} className="card" style={{ padding:"18px 6px", borderColor:k==="seconds"?"rgba(255,69,0,0.3)":undefined }}>
@@ -1044,7 +1053,7 @@ export default function PublicApp({ onGoAdmin }) {
             {meta?.itsTimeImage && (
               <img src={meta.itsTimeImage} alt="Tournament" style={{ display:"block", margin:"24px auto 32px", maxWidth:"min(100%,340px)", height:"auto", borderRadius:16 }}/>
             )}
-            <WeatherWidget location={meta?.weatherLocation || meta?.location} tournamentDate={meta?.date}/>
+            {!meta?.dateTBD && <WeatherWidget location={meta?.weatherLocation || meta?.location} tournamentDate={meta?.date}/>}
 
           </div>
         )}

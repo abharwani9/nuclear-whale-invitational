@@ -14,9 +14,11 @@ const LOOKS = {
   "jimmy lawless": { skin: "#d8a584", hair: "short", hairColor: "#2a1e17", hat: "cap", hatColor: "#f4f4f0", beard: "stubble" },
   "john hickey": { skin: "#dba98a", hair: "short", hairColor: "#6b4a30", hat: "cap", hatColor: "#3b4354", beard: "stubble" },
   "josh pritchard": { skin: "#e2b090", hair: "short", hairColor: "#6a4a2e", hat: "bucket", hatColor: "#b99f6b", glasses: true, build: 1.1 },
-  "matt sirois": { skin: "#ddae90", hair: "swept", hairColor: "#1f1713", beard: "stubble", ace: true },
+  "matt sirois": { skin: "#ddae90", hair: "swept", hairColor: "#1f1713", beard: "stubble" },
   "patrick mcglew": { skin: "#8a5638", hair: "short", hairColor: "#17120f", beard: "stubble", build: 1.24 },
   "spencer ritchie": { skin: "#e0b193", hair: "short", hairColor: "#2b201a", hat: "fedora", hatColor: "#a89a80", beard: "mustache" },
   "will sirois": { skin: "#dcab8c", hair: "swept", hairColor: "#3a2d26", hat: "headband", hatColor: "#f4f4f0", beard: "short" },
 };
-export const lookOf = (name) => LOOKS[String(name || "").trim().toLowerCase()] || { hair: "short", hairColor: "#3d2a1e", hat: "cap" };
+const PLAIN = { skin: "#d9a583", hair: "short", hairColor: "#3d2a1e", hat: "cap" };
+// custom is what admin chose in the player builder. It replaces the built-in look.
+export const lookOf = (name, custom) => { const base = LOOKS[String(name || "").trim().toLowerCase()] || PLAIN; return custom ? { ...base, ...custom } : base; };

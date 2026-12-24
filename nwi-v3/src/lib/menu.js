@@ -28,6 +28,7 @@ const DEFAULT_BAR = {
 
 // "before" until the tournament date, then "during" until a new date is set.
 export function menuPhase(meta, now = new Date()) {
+  if (meta?.dateTBD) return "before";
   return meta?.date && now < new Date(`${meta.date}T00:00:00`) ? "before" : "during";
 }
 
