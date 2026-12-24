@@ -3,7 +3,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { useCollection, firestore } from "../firebase/hooks";
 import { TeamMark } from "../components/Teams";
-import { PLACES, ROUNDS, buildGolfers, leaderboard, makeRound, netToPar, teamRace, toPar } from "../lib/golf";
+import { PLACES, ROUNDS, buildGolfers, leaderboard, makeRound, netToPar, teamRace } from "../lib/golf";
 import { POWERUPS } from "../lib/perks";
 import { tint } from "../lib/teams";
 import { dropRound, justLeft, keepRound, savedRound } from "../lib/golfsave";
@@ -18,9 +18,11 @@ const SETUP = "nwi_golf_setup";
 const FINISHED = "nwi_golf_finished"; // a finished round still waiting for a yes or no
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage is full or blocked */ } };
-const parWords = (r) => { const n = netToPar(r); return n === 0 ? "net even par" : `net ${Math.abs(n)} ${n < 0 ? "under" : "over"} par`; };
+const parWords = (r) => { const n = netToPar(r); return n === 0 ? "Net even par" : `Net ${Math.abs(n)} ${n < 0 ? "under" : "over"} par`; };
 const muted = "rgba(255,255,255,0.62)";
 const h2 = { fontSize: 18, fontWeight: 800, margin: "22px 0 10px" };
+
+const Score = ({ name, value, color = "#fff" }) => <div style={{ textAlign: "center", lineHeight: 1.1, minWidth: 38 }}><div style={{ fontSize: 13, color: muted }}>{name}</div><div style={{ fontSize: 24, fontWeight: 900, color }}>{value ?? "–"}</div></div>;
 
 export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const { data: rounds, loading } = useCollection("golf_rounds");
@@ -31,6 +33,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
   const [playing, setPlaying] = useState(() => justLeft(round)); // the phone closed the app mid-round: go straight back in
   const [asking, setAsking] = useState(""), [starting, setStarting] = useState(false);
   const [needGolfer, setNeedGolfer] = useState(false);
+  const [showGolfers, setShowGolfers] = useState(!setup.golfer); // folded, it shows only the golfer you picked
   const [finished, setFinishedRound] = useState(() => read(FINISHED, null));
   const setFinished = useCallback((round) => { write(FINISHED, round); setFinishedRound(round); }, []);
   const [unsaved, setUnsaved] = useState(() => read(UNSAVED, []));
@@ -72,7 +75,7 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
     setNotice(results.every(Boolean) ? "Your rounds are on the leaderboard." : "Still can't save. Check your connection and try again.");
   };
   const teeOff = async () => {
-    if (!chosen) return setNeedGolfer(true);
+    if (!chosen) { setShowGolfers(true); return setNeedGolfer(true); }
     const doubt = [chosen.name === "Patrick McGlew" && "Are you sure you want to do this to yourself?", round && "This ends your round in progress."].filter(Boolean).join(" ");
     if (doubt && !asking) return setAsking(doubt);
     setAsking(""); setNotice(""); setStarting(true);
@@ -117,9 +120,10 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
         {ROUNDS.map(c => <button key={c.id} aria-pressed={setup.length === c.id} className={`lb-tab${setup.length === c.id ? " active" : ""}`} style={{ flex: 1, minHeight: 44, fontSize: 14 }} onClick={() => setSetup({ length: c.id })}>{c.label}</button>)}
       </div>
 
-      <h2 style={h2}>Pick Your Golfer</h2>
-      <div style={{ display: "grid", gap: 6 }}>
-        {golfers.map(p => { const on = setup.golfer === p.name, color = T.of(p.team)?.color || "#888", power = POWERUPS[p.perks.power]; return (
+      <h2 style={{ ...h2, margin: "14px 0 4px" }}><button type="button" aria-expanded={showGolfers} aria-controls="golfer-list" onClick={() => setShowGolfers(on => !on)} style={{ width: "100%", minHeight: 48, display: "flex", alignItems: "center", justifyContent: "space-between", padding: 0, background: "none", border: "none", color: "#fff", font: "inherit", cursor: "pointer" }}>Pick Your Golfer<span style={{ fontSize: 15, fontWeight: 600, color: "#ffd700" }}>{showGolfers ? "Hide list ▴" : "Show all ▾"}</span></button></h2>
+      <div id="golfer-list" style={{ display: "grid", gap: 6 }}>
+        {!showGolfers && !chosen && <div style={{ fontSize: 16, color: muted }}>No golfer picked yet.</div>}
+        {(showGolfers ? golfers : golfers.filter(p => p === chosen)).map(p => { const on = setup.golfer === p.name, color = T.of(p.team)?.color || "#888", power = POWERUPS[p.perks.power]; return (
           <button key={p.name} aria-pressed={on} aria-label={p.name} onClick={() => { setNeedGolfer(false); setAsking(""); setSetup({ golfer: p.name }); }} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 64, padding: "7px 12px", borderRadius: 12, textAlign: "left", fontFamily: "inherit", color: "#fff", cursor: "pointer", background: on ? "rgba(255,215,0,0.12)" : "rgba(255,255,255,0.04)", border: `2px solid ${on ? "#ffd700" : "transparent"}` }}>
             {p.photo ? <img src={p.photo} alt="" loading="lazy" style={{ width: 48, height: 48, flexShrink: 0, borderRadius: "50%", objectFit: "cover", border: `2px solid ${color}` }}/> : <span style={{ width: 48, height: 48, flexShrink: 0, borderRadius: "50%", background: color, display: "grid", placeItems: "center", fontSize: 20, fontWeight: 900 }}>{p.name[0]}</span>}
             <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
@@ -159,8 +163,8 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
           {T.list.map(({ id, name, color }) => (
             <div key={id}>
               <div style={{ fontSize: 14, fontWeight: 700, color }}><TeamMark team={T.of(id)} size={14}/> {name}</div>
-              <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.1 }}>{race[id].score ?? "–"}</div>
-              <div style={{ fontSize: 13, color: muted }}>{race[id].players ? (race[id].players === 1 ? "net, 1 player" : `average net, ${race[id].players} players`) : "no rounds yet"}</div>
+              <div style={{ display: "flex", justifyContent: "center", gap: 14, marginTop: 4 }}><Score name="Gross" value={race[id].gross}/><Score name="Net" value={race[id].net}/></div>
+              <div style={{ fontSize: 13, color: muted, marginTop: 2 }}>{race[id].players > 1 ? `average of ${race[id].players} players` : race[id].players ? "1 player" : "no rounds yet"}</div>
             </div>
           ))}
         </div>
@@ -174,12 +178,11 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
             : <div style={{ width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.1)", display: "grid", placeItems: "center", fontWeight: 800 }}>{r.playedBy?.[0]}</div>}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 17, fontWeight: 800, overflowWrap: "anywhere" }}>{r.playedBy}</div>
-            <div style={{ fontSize: 14, color: muted }}>{r.gross} gross, {parWords(r)}{r.golfer !== r.playedBy ? `, as ${r.golfer}` : ""}</div>
+            <div style={{ fontSize: 14, color: muted }}>{parWords(r)}{r.golfer !== r.playedBy ? `, as ${r.golfer}` : ""}</div>
           </div>
-          <div style={{ textAlign: "center", lineHeight: 1.05 }}><div style={{ fontSize: 24, fontWeight: 900, color: netToPar(r) < 0 ? "#4ade80" : "#fff" }}>{r.net}</div><div style={{ fontSize: 13, color: muted }}>net</div></div>
+          <Score name="Gross" value={r.gross}/><Score name="Net" value={r.net} color={netToPar(r) < 0 ? "#4ade80" : "#fff"}/>
         </div>
       ))}
-      {board.length > 0 && <div style={{ fontSize: 14, color: muted, marginTop: 6 }}>Net is your total minus your handicap strokes, and the lowest net wins. Each team's number is the average of its players' best net scores.</div>}
 
       {playing && round && inRound && <Suspense fallback={<div style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e" }}><Loading text="Building the course…"/></div>}>
         <Golf3D golfer={inRound} round={round} T={T} onSave={() => keepRound(round, true)} onDone={finish} onExit={leave}/>

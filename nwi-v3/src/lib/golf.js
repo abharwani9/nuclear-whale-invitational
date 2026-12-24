@@ -48,11 +48,11 @@ export function leaderboard(rounds, place, course) {
   return Object.values(best).sort((a, b) => netToPar(a) - netToPar(b) || a.gross - b.gross);
 }
 
-// Each side's average net score, from its players' best rounds, so the bigger group has no advantage.
+// Each side's average gross and net, from its players' best rounds, so the bigger group has no advantage.
 export function teamRace(board, teamOf, ids = TEAM_IDS) {
   const avg = (team) => {
-    const list = board.filter(r => (teamOf(r.playedBy) || r.team) === team).map(r => Number(r.net));
-    return list.length ? { players: list.length, score: Math.round(list.reduce((a, b) => a + b, 0) / list.length * 10) / 10 } : { players: 0, score: null };
+    const list = board.filter(r => (teamOf(r.playedBy) || r.team) === team), mean = (key) => list.length ? Math.round(list.reduce((sum, r) => sum + Number(r[key]), 0) / list.length * 10) / 10 : null;
+    return { players: list.length, gross: mean("gross"), net: mean("net") };
   };
   return Object.fromEntries(ids.map(id => [id, avg(id)]));
 }
