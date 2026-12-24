@@ -3,6 +3,8 @@ import { useState, useRef, useEffect, useMemo, Component } from "react";
 import { preload, useCollection, useDocument } from "../firebase/hooks";
 import Loading from "../components/Loading";
 import Panel from "../components/Panel";
+import MyDay from "../components/MyDay";
+import { readPool } from "../lib/pool";
 import { THEMES, setTheme, themeChoice, useTheme } from "../lib/theme";
 import { bellWasOn, rememberBell, saveSignUp, savedSignUp, signUpDevice } from "../lib/push";
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
@@ -97,8 +99,8 @@ function BottomNav({ menu, tab, onSelect }) {
         {open && (
           <div className="more-sheet" id="nwi-more">
             {menu.more.map(page).map(t => <button key={t.id} className={`more-item${tab === t.id ? " active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => pick(t.id)}><span aria-hidden="true" style={{ fontSize:22 }}>{t.icon}</span>{t.label}</button>)}
-            <div role="group" aria-label="Colors" style={{ gridColumn:"1 / -1", display:"grid", gridTemplateColumns:"1fr 1fr 1.5fr", gap:8, paddingTop:4 }}>
-              {THEMES.map(t => <button key={t.id} className={`more-item${look === t.id ? " active" : ""}`} aria-pressed={look === t.id} style={{ flexDirection:"row", gap:6, minHeight:48 }} onClick={() => { setTheme(t.id); setLook(t.id); }}><span aria-hidden="true">{t.icon}</span>{t.label}</button>)}
+            <div role="group" aria-label="Colors" style={{ gridColumn:"1 / -1", display:"grid", gridTemplateColumns:"1fr 1.1fr 1.3fr", gap:8, paddingTop:4 }}>
+              {THEMES.map(t => <button key={t.id} className={`more-item${look === t.id ? " active" : ""}`} aria-pressed={look === t.id} style={{ flexDirection:"row", gap:5, minHeight:48, padding:"4px 5px" }} onClick={() => { setTheme(t.id); setLook(t.id); }}><span aria-hidden="true">{t.icon}</span>{t.label}</button>)}
             </div>
           </div>
         )}
@@ -771,6 +773,7 @@ export default function PublicApp({ onGoAdmin }) {
       <div style={{ maxWidth:680, margin:"0 auto", padding:"20px 16px calc(env(safe-area-inset-bottom) + 100px)", animation:"slideIn 0.2s ease" }} key={tab}>
 
         {waiting && <Loading/>}
+        {!waiting && tab===menu.bar[0] && tab!=="golf" && <div style={{ marginBottom:20 }}><MyDay T={T} roster={roster} players={(activePlayers.length?activePlayers:roster).map(p=>p.name).sort()} teamOf={n=>teamAssign[n]} rounds={rounds} schedule={schedule} meta={meta} ptsOf={ptsOf} fmtTime={fmtTime} onOpen={openTab}/></div>}
         {tab==="golf" && <GolfTab T={T} roster={roster} drafts={drafts} history={history} stats={allTimeStats} year={meta?.year}/>}
 
         {/* ── LEADERBOARD ── */}
@@ -1316,20 +1319,9 @@ export default function PublicApp({ onGoAdmin }) {
         {tab==="media" && <MediaGallery/>}
 {tab==="hole" && (() => {
           const ledger = holePool?.find(h=>h.id==="ledger");
-          const yearEntries = ledger?.yearEntries || [];
           const winners = ledger?.winners || [];
-
-          // Vesting-by-tenure: each year is a layer (players that year × buy-in). A win
-          // consumes the winner's opted-in years; those roll out of the pool for good.
-          const layerOf = (e) => (e.optedIn||[]).length * Number(e.buyIn||0);
-          const consumedYears = new Set(winners.flatMap(w=>(w.yearsWon||[]).map(Number)));
-          const isConsumed = (yr) => consumedYears.has(Number(yr));
-          const totalContributed = yearEntries.reduce((s,e)=>s+layerOf(e),0);
-          const totalPaidOut = winners.reduce((s,w)=>s+Number(w.amount||0),0);
-          const runningTotal = totalContributed - totalPaidOut;
-
-          const couldWin = (name) => yearEntries.filter(e=>(e.optedIn||[]).includes(name)&&!isConsumed(e.year)).reduce((s,e)=>s+layerOf(e),0);
-          const boughtIn = (name) => yearEntries.filter(e=>(e.optedIn||[]).includes(name)).reduce((s,e)=>s+Number(e.buyIn||0),0);
+          const pool = readPool(ledger?.yearEntries, winners, currentYear);
+          const { years: yearEntries, isWon: isConsumed, couldWin, boughtIn, put: totalContributed, paid: totalPaidOut, total: runningTotal } = pool;
 
           const players = [...new Set(yearEntries.flatMap(e=>e.optedIn||[]))]
             .map(name=>({
@@ -1345,7 +1337,9 @@ export default function PublicApp({ onGoAdmin }) {
           return (
             <div>
               <div style={{ fontSize:20, fontWeight:800, marginBottom:8 }}>⛳ Hole-in-One Pool</div>
-              <div style={{ fontSize:14, color:"var(--dim)", marginBottom:20 }}>{meta?.holePoolDescription||"Rolls over every year — hit a hole-in-one and you win the pot from every year you've opted into."}</div>
+              <div style={{ fontSize:15, color:"var(--soft)", marginBottom:8 }}>{meta?.holePoolDescription||"Rolls over every year — hit a hole-in-one and you win the pot from every year you've opted into."}</div>
+
+              <div style={{ fontSize:15, color:"var(--soft)", marginBottom:20 }}><b>Skipped a year?</b> You can still buy in for it, until someone wins it. If you don't, you can only win the years you paid for.</div>
 
               {/* Big green total */}
               <div className="card" style={{ padding:"28px 20px", marginBottom:20, textAlign:"center", background:"rgba(var(--good-rgb),0.06)", borderColor:"rgba(var(--good-rgb),0.25)" }}>
@@ -1393,6 +1387,7 @@ export default function PublicApp({ onGoAdmin }) {
                                 </span>
                               ))}
                             </div>
+                            {pool.skipped(p.name).length>0&&<div style={{ fontSize:14, color:"var(--gold)", marginTop:2 }}>Skipped {pool.skipped(p.name).map(e=>e.year).join(" and ")}. Catch up for ${pool.owes(p.name)} to win ${Math.round(pool.adds(p.name))} more.</div>}
                           </div>
                           <div style={{ textAlign:"right", marginRight:6 }}>
                             <div style={{ fontSize:14, fontWeight:700, color:"var(--dim)" }}>${p.boughtIn}</div>

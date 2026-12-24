@@ -297,7 +297,7 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
   const blades = new BufferGeometry(); blades.setAttribute("position", new BufferAttribute(new Float32Array([-0.012, 0, 0, 0.012, 0, 0, 0.006, 0.13, 0.02, 0.014, 0, 0.02, 0.03, 0, 0.035, 0.045, 0.1, 0.01]), 3)); blades.setAttribute("normal", new BufferAttribute(new Float32Array(Array(6).fill([0, 1, 0]).flat()), 3));
   const grass = new InstancedMesh(blades, new MeshStandardMaterial({ side: DoubleSide, roughness: 1 }), 5200); grass.receiveShadow = true; grass.frustumCulled = false; scene.add(grass);
 
-  const o = new Object3D(), tint = new Color(), look = new Vector3(), eye = new Vector3(), wantEye = new Vector3(), wantLook = new Vector3();
+  const o = new Object3D(), tint = new Color(), look = new Vector3(), eye = new Vector3(), wantEye = new Vector3(), wantLook = new Vector3(), spot2 = new Vector3();
   let splashAt = null, frames = 0, since = 0, ratio = Math.min(window.devicePixelRatio || 1, 2);
   const light = (p) => { sun.target.position.copy(p); sun.position.copy(p).add(new Vector3(-0.55, 0.62, -0.35).normalize().multiplyScalar(120)); };
 
@@ -345,10 +345,16 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
       else if (kind === "flight") { const back = d.back, x = p.x - Math.sin(heading) * back, y = p.y - Math.cos(heading) * back; wantEye.set(x, topAt(x, y) + clamp(back * 0.3, 1.4, 5) + Math.max(0, p.z - height(p.x, p.y)) * 0.75, -y); wantLook.set(p.x, p.z, -p.y); }
       else if (kind === "hello") { const m = man.group.position, up = man.size, c = Math.cos(aim), s = Math.sin(aim), h = man.hand, ahead = 1.15 - d.u * 0.5; wantEye.set(m.x + (c * 1.75 * h + s * ahead) * up, m.y + 1.62 * up, m.z + (s * 1.75 * h - c * ahead) * up); wantLook.set(m.x + c * 0.25 * h * up, m.y + 1.34 * up, m.z + s * 0.25 * h * up); fill.intensity = 2.2; fill.target.position.copy(m); fill.position.copy(wantEye); }
       else if (kind === "tour") { const u = d.u, y = -20 + (GREEN.y - 15) * u, x = centerAt(y) + 26 * Math.sin(u * 3); const ahead = Math.min(y + 75, GREEN.y); wantEye.set(x, Math.max(topAt(x, y), topAt(x, y + 25)) + 31 - 14 * u, -y); wantLook.set(centerAt(ahead), topAt(centerAt(ahead), ahead), -(y + 75)); }
+      // Fly over: circles a spot on the ground (x, y) from d.far yards away, tilted d.tilt above the horizon.
+      else if (kind === "fly") { const flat = Math.cos(d.tilt) * d.far, x = d.x - Math.sin(d.dir) * flat, y = d.y - Math.cos(d.dir) * flat, g = topAt(d.x, d.y); wantEye.set(x, Math.max(g + Math.sin(d.tilt) * d.far, topAt(x, y) + 3), -y); wantLook.set(d.x, g, -d.y); light(look); }
       // Watches something from the front quarter: d.x, d.y, facing d.dir, from d.far yards away.
       else if (kind === "act") { const a = d.dir + (d.off ?? 0.6), x = d.x + Math.sin(a) * d.far, y = d.y + Math.cos(a) * d.far; wantEye.set(x, topAt(x, y) + (d.up ?? 1.7), -y); wantLook.set(d.x, topAt(d.x, d.y) + (d.mid ?? 1.15), -d.y); fill.intensity = 1.4; fill.target.position.copy(man.group.position); fill.position.copy(wantEye); woods.clear({ x, y }, d, props.tree?.group.visible ? props.tree.tree : null); }
-      const k = snap ? 1 : 1 - Math.exp(-d.dt * (kind === "flight" ? 3.2 : 4.5)); eye.lerp(wantEye, k); look.lerp(wantLook, snap ? 1 : 1 - Math.exp(-d.dt * 7)); camera.position.copy(eye); camera.lookAt(look);
+      const k = snap ? 1 : 1 - Math.exp(-d.dt * (kind === "flight" ? 3.2 : kind === "fly" ? 7 : 4.5)); eye.lerp(wantEye, k); look.lerp(wantLook, snap ? 1 : 1 - Math.exp(-d.dt * 7)); camera.position.copy(eye); camera.lookAt(look);
     },
+    // Clears the haze for the fly over, and brings it back.
+    fly(on) { scene.fog.near = on ? 500 : 170; scene.fog.far = on ? 1800 : 900; if (!on) light(ball.position); },
+    // Where a spot on the ground lands on the screen, from 0 to 1 each way. null when it's behind the camera.
+    spotOn(x, y, up) { spot2.copy(at(x, y, up)).project(camera); return spot2.z > 1 ? null : { x: (spot2.x + 1) / 2, y: (1 - spot2.y) / 2 }; },
     draw(t, dt) {
       water.tick(t); frog?.tick(t); read.tick(t); flag.tick(t, wind);
       if (splashAt) { splashAt.t += dt; for (let i = 0; i < 36; i++) { const a = i * 2.4, v = 1 + (i % 5) * 0.55, s = splashAt.t; o.position.set(splashAt.x + Math.cos(a) * v * s, splashAt.h + Math.max(-1, (3 + i % 7) * s - 5.4 * s * s), -splashAt.y + Math.sin(a) * v * s); o.scale.setScalar(1.6); o.updateMatrix(); splash.setMatrixAt(i, o.matrix); } splash.instanceMatrix.needsUpdate = true; if (splashAt.t > 1.6) { splashAt = null; splash.visible = false; } }

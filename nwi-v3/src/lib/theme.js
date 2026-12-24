@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 const KEY = "nwi_theme";
-export const THEMES = [{ id: "light", label: "Light", icon: "☀️" }, { id: "dark", label: "Dark", icon: "🌙" }, { id: "phone", label: "Match my phone", icon: "📱" }];
+export const THEMES = [{ id: "light", label: "Light Mode", icon: "☀️" }, { id: "dark", label: "Pat Mode", icon: "🌙👨🏿" }, { id: "phone", label: "Match my phone", icon: "📱" }];
 const phone = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-color-scheme: light)") : null;
 const listeners = new Set();
 

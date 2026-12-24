@@ -2,7 +2,7 @@
 // A round in 3D: aim, three-tap swing, scenes between shots, and the scorecard. The round is saved after every shot.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cardOf } from "./courses";
-import { BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, floatAt, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt } from "./hole";
+import { BOX, BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, floatAt, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt, waterFrom } from "./hole";
 import { lookOf } from "./looks";
 import { CLUBS, LIE, pickClub, powerToPin, preview, readPutt, skillsFor, smartLine, downhillRush } from "./physics";
 import { CART_LINES, CHEER, MENUS, RAGE, TRASH, betterLie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, spend, startHole, takeShot } from "./quirks";
@@ -36,6 +36,7 @@ const LONG = { rage: 2, hug: 3.2, limp: 3.4, bang: 2.6, whip: 2.4, kick: 1.1, na
 
 function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
   const canvas = useRef(null), box = useRef(null), fill = useRef(null), mark = useRef(null), hold = useRef(null), g = useRef(null);
+  const tags = useRef([]), where = useRef(null);
   const [ui, setUi] = useState(() => ({ stage: "tour", strokes: r.cur.n, club: 0, lie: "tee", to: HOLE.yards }));
   const calls = useRef({}); calls.current = { onSave, onHole, onLost };
   const [wind] = useState(pickWind), [toast, setToast] = useState(null), [failed, setFailed] = useState(false), [aimDeg, setAimDeg] = useState(0), [sure, setSure] = useState(-1); // sure: the shot count when they first tapped Pick up
@@ -48,7 +49,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     const skills = skillsFor(golfer.hcp), cur = r.cur;
     const s = g.current = { world, skills, r, stage: "tour", from: { x: cur.x, y: cur.y }, lie: cur.lie, club: 0, aim: 0, strokes: cur.n, t: 0, tour: 0, power: 0, acc: 1, swing: 0, queue: [], armed: false, fast: 1 };
     const keep = () => { Object.assign(cur, { x: s.from.x, y: s.from.y, lie: s.lie, n: s.strokes }); calls.current.onSave(); };
-    const show = () => setUi({ stage: s.stage, strokes: s.strokes, club: s.club, lie: s.lie, to: dist(s.from, PIN), rise: height(PIN.x, PIN.y) - floatAt(s.from.x, s.from.y), hint: s.hint, read: s.read, windTo: Math.atan2(wind.x, wind.y) - s.aim, result: s.result, met: s.met, scene: s.scene?.kind, armed: s.armed, power: s.stage === "aim" ? powerButton(r, perks, { lie: s.lie, club: CLUBS[s.club], from: s.from }) : null, menu: s.menu });
+    const show = () => setUi({ stage: s.stage, strokes: s.strokes, club: s.club, lie: s.lie, to: dist(s.from, PIN), rise: height(PIN.x, PIN.y) - floatAt(s.from.x, s.from.y), hint: s.hint, read: s.read, windTo: Math.atan2(wind.x, wind.y) - s.aim, result: s.result, met: s.met, scene: s.scene?.kind, armed: s.armed, power: s.stage === "aim" ? powerButton(r, perks, { lie: s.lie, club: CLUBS[s.club], from: s.from }) : null, menu: s.menu, marks: s.stage === "fly" ? s.marks : null });
     const refresh = () => {
       const club = CLUBS[s.club], at = { from: s.from, lie: s.lie, club, skills }, left = dist(s.from, PIN); s.putting = club.id === "PT"; s.hundred = perks.power === "consistent" && !s.putting; s.hint = s.hundred ? (left <= 100 ? left / 100 * 0.97 : null) : powerToPin(at);
       // The bar stretches to suit each putt, so short ones are not over in a blink.
@@ -67,6 +68,28 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     s.turn = (by) => { if (s.stage !== "aim") return; s.aim += by; s.aimed = true; if (s.putting) refresh(); world.turn(s.from, s.aim); setAimDeg(d => d + by * 180 / Math.PI); };
     s.settle = () => { if (s.aimed && s.stage === "aim") { s.aimed = false; refresh(); show(); } };
     s.change = (step) => { if (s.stage !== "aim") return; s.club = nearestClub(r, s.club + step, step); s.armed = false; world.place(s.from, s.aim, CLUBS[s.club].id); refresh(); show(); };
+
+    /* Fly over: look around the hole, then come back to the same shot. */
+    s.flyOver = () => {
+      if (s.stage !== "aim") return; s.settle(); s.stage = "fly"; s.armed = false; const toPin = Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y), left = dist(s.from, PIN), ahead = (b) => Math.cos(Math.atan2(b.x - s.from.x, b.y - s.from.y) - toPin) > 0.62 && dist(s.from, b) < left + 40;
+      s.marks = [{ x: PIN.x, y: PIN.y, up: 3.4, text: `Pin ${Math.round(left)}`, color: "#07090e", back: "#ffd700" }, { ...s.from, up: 1.5, text: "Your ball", color: "#07090e", back: "#fff" }, ...waterFrom(s.from, toPin).filter(w => w.d < left + 40).map(w => ({ ...w, up: 1, back: "rgba(18,86,160,0.92)", text: `Water ${Math.round(w.d)}` })), ...BUNKERS.filter(ahead).map(b => ({ ...b, up: 1, text: `Bunker ${Math.round(dist(s.from, b))}` }))];
+      s.fly = { x: s.from.x, y: s.from.y, dir: toPin, tilt: 0.55, far: clamp(left * 0.45, 45, 110), go: 0 }; world.fly(true); show();
+    };
+    s.flyTo = (what) => { const f = s.fly; if (!f) return; f.go = null; if (what === "pin") Object.assign(f, { x: PIN.x, y: PIN.y, far: 65 }); if (what === "ball") Object.assign(f, { x: s.from.x, y: s.from.y, far: 65 }); if (what === "turn") f.dir += Math.PI / 4; if (what === "tilt") f.tilt = f.tilt > 1 ? 0.55 : 1.5; if (what === "in") f.far = Math.max(22, f.far / 1.45); if (what === "out") f.far = Math.min(420, f.far * 1.45); };
+    // Slides the ground with the finger. Two fingers also zoom and turn.
+    s.flyDrag = (dx, dy, zoom = 1, twist = 0) => {
+      const f = s.fly; if (!f) return; f.go = null; f.far = clamp(f.far * zoom, 22, 420); f.dir -= twist; const k = f.far * 2 * Math.tan(0.506) / el.clientHeight, side = -dx * k, on = dy * k / Math.max(0.45, Math.sin(f.tilt));
+      f.x = clamp(f.x + Math.cos(f.dir) * side + Math.sin(f.dir) * on, BOX.x0, BOX.x1); f.y = clamp(f.y - Math.sin(f.dir) * side + Math.cos(f.dir) * on, BOX.y0, BOX.y1);
+    };
+    s.land = () => { if (s.stage !== "fly") return; s.fly = null; s.stage = "aim"; s.snap = true; world.fly(false); refresh(); show(); };
+    const flying = (dt) => {
+      const f = s.fly, w = el.clientWidth, h = el.clientHeight, y0 = s.from.y;
+      // It glides to the green by itself until the player takes over.
+      if (f.go !== null) { f.go = Math.min(1, f.go + dt / clamp(dist(s.from, PIN) / 75, 2.5, 6)); const u = f.go * f.go * (3 - 2 * f.go); f.y = y0 + (PIN.y - y0) * u; f.x = (s.from.x + (centerAt(f.y) - s.from.x) * Math.min(1, u * 4)) * (1 - u ** 6) + PIN.x * u ** 6; if (f.go >= 1) f.go = null; }
+      world.view("fly", { ...f, dt }, false); world.aimAt(f, { x: f.x, y: f.y - f.far * 0.9 }, false);
+      const text = `${Math.round(dist(f, s.from))} yd from the ball, ${Math.round(dist(f, PIN))} to the pin`; if (where.current && where.current.textContent !== text) where.current.textContent = text;
+      const put = []; s.marks.forEach((m, i) => { const tag = tags.current[i]; if (!tag) return; const p = world.spotOn(m.x, m.y, m.up), x = p && p.x * w, y = p && p.y * h, on = p && x > 34 && x < w - 34 && y > 84 && y < h - 170 && !put.some(q => Math.abs(q.x - x) < 78 && Math.abs(q.y - y) < 27); if (on) { put.push({ x, y }); tag.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`; } tag.style.opacity = on ? 1 : 0; });
+    };
 
     /* Scenes: what the golfer does between shots. */
     const act = (kind, more = {}) => s.queue.push({ kind, t: 0, ...more });
@@ -168,6 +191,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       id = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000) * (s.stage === "flight" ? s.fast : 1); last = now; s.t += dt;
       if (s.stage === "tour") { s.tour += dt / 5; if (s.tour < 1) world.view("tour", { u: s.tour, dt }, s.tour < 0.01); else if (r.i > 0) toTee(); else { if (!s.met) { s.met = true; s.snap = true; world.man.greet(true); show(); } const u = (s.tour - 1) * 5 / 3; world.view("hello", { u, aim: s.aim, dt }, s.snap); s.snap = false; if (u >= 1) toTee(); } }
       if (s.stage === "scene") play(dt);
+      if (s.stage === "fly") flying(dt);
       if (s.stage === "cart") cartMoves(dt);
       const quick = r.fx ? r.fx.wild ** 0.4 : 1;
       if ((s.stage === "power" || s.stage === "acc") && s.pull) { s.clock += dt; s.aim = s.pull === "sway" ? s.aim0 + Math.sin(s.clock * 3.4) * 0.09 : s.aim + s.pull * dt; world.turn(s.from, s.aim); }
@@ -203,10 +227,16 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     return () => { cancelAnimationFrame(id); clearTimeout(s.toastTimer); watch.disconnect(); window.removeEventListener("keydown", key); el.removeEventListener("webglcontextlost", lost); world.dispose(); };
   }, [r, golfer, perks, team, wind, say]);
 
-  const drag = useRef(null);
-  const down = e => { if (["tour", "scene", "flight", "rest"].includes(g.current?.stage)) { g.current.tap(); return; } drag.current = e.clientX; e.currentTarget.setPointerCapture?.(e.pointerId); };
-  const move = e => { if (drag.current === null) return; g.current.turn((e.clientX - drag.current) * (g.current.putting ? 0.0011 : 0.0019)); drag.current = e.clientX; };
-  const up = () => { drag.current = null; g.current?.settle(); };
+  const drag = useRef(null), fingers = useRef(new Map());
+  const down = e => { if (["tour", "scene", "flight", "rest"].includes(g.current?.stage)) { g.current.tap(); return; } if (g.current?.stage === "fly") { fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); e.currentTarget.setPointerCapture?.(e.pointerId); return; } drag.current = e.clientX; e.currentTarget.setPointerCapture?.(e.pointerId); };
+  const flyMove = e => {
+    const list = fingers.current, was = list.get(e.pointerId), now = { x: e.clientX, y: e.clientY }; if (!was) return; const other = [...list].find(([id]) => id !== e.pointerId)?.[1]; list.set(e.pointerId, now);
+    if (!other) return g.current.flyDrag(now.x - was.x, now.y - was.y);
+    const a = { x: was.x - other.x, y: was.y - other.y }, b = { x: now.x - other.x, y: now.y - other.y }, turn = Math.atan2(b.y, b.x) - Math.atan2(a.y, a.x);
+    g.current.flyDrag((now.x - was.x) / 2, (now.y - was.y) / 2, Math.hypot(a.x, a.y) / Math.max(20, Math.hypot(b.x, b.y)), Math.atan2(Math.sin(turn), Math.cos(turn)));
+  };
+  const move = e => { if (g.current?.stage === "fly") return flyMove(e); if (drag.current === null) return; g.current.turn((e.clientX - drag.current) * (g.current.putting ? 0.0011 : 0.0019)); drag.current = e.clientX; };
+  const up = e => { fingers.current.delete(e.pointerId); drag.current = null; g.current?.settle(); };
 
   if (failed) return <div style={{ margin: "auto", padding: 24, textAlign: "center", fontSize: 18 }}>This phone couldn't start the 3D view. Your round is saved. Close other apps and try again.<button style={{ ...button, display: "block", margin: "18px auto", padding: "0 22px" }} onClick={onExit}>Back to NWI</button></div>;
   const club = CLUBS[ui.club], aiming = ui.stage === "aim", swinging = ui.stage === "power" || ui.stage === "acc", putting = club.id === "PT", rise = Math.round((ui.rise || 0) * 3);
@@ -223,6 +253,15 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       </div>
       {toast && ui.stage !== "done" && <div role="status" style={{ position: "absolute", left: 20, right: 20, top: ui.stage === "scene" ? 84 : "22%", textAlign: "center", pointerEvents: "none" }}><div style={{ ...panel, display: "inline-block", padding: "10px 20px" }}><div style={{ fontSize: 26, fontWeight: 900, color: "#ffd700" }}>{toast.title}</div>{toast.more && <div style={{ fontSize: 16 }}>{toast.more}</div>}</div></div>}
       {aiming && putting && ui.read != null && <div style={{ position: "absolute", left: 10, right: 10, top: 74, display: "flex", justifyContent: "center", pointerEvents: "none" }}><div style={{ ...panel, padding: "6px 14px", textAlign: "center", lineHeight: 1.25 }}><div style={{ fontSize: 18, fontWeight: 800, color: "#ffd700" }}>{readText(ui.read)}</div><div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontSize: 14, marginTop: 2 }}>Flat<span aria-hidden="true" style={{ width: 60, height: 6, borderRadius: 3, background: "linear-gradient(90deg,#19d65a,#ffd91f,#ff2418)" }}/>Steep</div><div style={{ fontSize: 14, opacity: 0.85 }}>White lines run downhill</div></div></div>}
+      {aiming && ui.lie !== "green" && <button onClick={() => g.current.flyOver()} style={{ ...button, position: "absolute", right: 10, top: 74, padding: "4px 14px", minHeight: 44, fontSize: 16 }}>Fly over</button>}
+      {ui.stage === "fly" && ui.marks && <>
+        <div aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", pointerEvents: "none" }}>{ui.marks.map((m, i) => <div key={i} ref={x => { tags.current[i] = x; }} style={{ position: "absolute", left: 0, top: 0, opacity: 0, padding: "2px 8px", borderRadius: 8, fontSize: 15, fontWeight: 800, whiteSpace: "nowrap", color: m.color || "#fff", background: m.back || "rgba(7,10,16,0.8)" }}>{m.text}</div>)}</div>
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "26px 12px 12px", background: "linear-gradient(transparent,rgba(5,8,14,0.85) 45%)", display: "grid", gap: 8, pointerEvents: "none" }}>
+          <div style={{ textAlign: "center", textShadow: "0 1px 4px #000", lineHeight: 1.25 }}><div ref={where} style={{ fontSize: 18, fontWeight: 800, color: "#ffd700", minHeight: 22 }}/><div style={{ fontSize: 15 }}>Drag to move. Two fingers zoom and turn.</div></div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(6,minmax(0,1fr))", gap: 6, pointerEvents: "auto" }}>{[["ball", "Ball"], ["pin", "Green"], ["turn", "Turn"], ["tilt", "Tilt"], ["out", "−", "Zoom out"], ["in", "+", "Zoom in"]].map(([id, text, name]) => <button key={id} aria-label={name} onClick={() => g.current.flyTo(id)} style={{ ...button, padding: 0, fontSize: name ? 24 : 16 }}>{text}</button>)}</div>
+          <button onClick={() => g.current.land()} style={{ ...fire, minHeight: 54, fontSize: 20, pointerEvents: "auto" }}>Back to my shot</button>
+        </div>
+      </>}
       {ui.stage === "tour" && <div style={{ position: "absolute", left: 16, right: 16, bottom: 24, textAlign: "center", pointerEvents: "none", textShadow: "0 2px 10px #000" }}><div style={{ fontSize: 34, fontWeight: 900 }}>{ui.met ? golfer.name : `Hole ${HOLE.number}${HOLE.name ? `: ${HOLE.name}` : ""}`}</div><div style={{ fontSize: 18 }}>{ui.met ? `Handicap ${golfer.hcp}` : `${HOLE.course}. Par ${HOLE.par}, ${HOLE.yards} yards. Tap to start.`}</div></div>}
       {(ui.stage === "flight" || ui.stage === "scene") && <div style={{ position: "absolute", left: 0, right: 0, bottom: 18, textAlign: "center", fontSize: 15, opacity: 0.85, pointerEvents: "none", textShadow: "0 1px 4px #000" }}>Tap to {ui.stage === "flight" ? "fast forward" : "skip"}</div>}
       {ui.scene === "rage" && <div aria-hidden="true" style={{ position: "absolute", inset: 0, pointerEvents: "none", background: "radial-gradient(circle,rgba(255,0,0,0.12) 35%,rgba(200,0,0,0.6))", animation: "nwiRage 0.35s infinite alternate" }}/>}

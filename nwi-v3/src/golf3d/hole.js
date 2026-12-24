@@ -72,6 +72,15 @@ function draw(layer, rings, mark) {
 // Yards from the nearest water; negative is in it.
 export const pondOut = (x, y) => -read(wets, x, y);
 export const levelAt = (x, y) => PONDS[lake[clamp(Math.round(y) - RY, 0, RH - 1) * RW + clamp(Math.round(x) - RX, 0, RW - 1)] - 1]?.level ?? -99;
+// The nearest bit of each pond to a spot, looking no more than about 50 degrees either side of dir.
+export function waterFrom(p, dir) {
+  const best = PONDS.map(() => null);
+  for (let j = 0; j < RH; j += 2) for (let i = 0; i < RW; i += 2) {
+    const id = lake[j * RW + i]; if (!id || wets[j * RW + i] <= 0) continue; const x = RX + i, y = RY + j, d = Math.hypot(x - p.x, y - p.y), a = Math.atan2(x - p.x, y - p.y) - dir;
+    if ((!best[id - 1] || d < best[id - 1].d) && Math.cos(a) > 0.62 && x > BOX.x0 && x < BOX.x1 && y < BOX.y1) best[id - 1] = { x, y, d };
+  }
+  return best.filter(Boolean);
+}
 export const greenIn = (x, y) => read(own, x, y);
 export const greensIn = (x, y) => Math.max(read(own, x, y), read(others, x, y)); // every green in view, for drawing
 export const bunkerIn = (x, y) => read(sand, x, y);

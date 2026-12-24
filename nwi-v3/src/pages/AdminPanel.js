@@ -13,6 +13,7 @@ import CloseOut from "./CloseOut";
 import GolfAdmin from "./GolfAdmin";
 import MenuAdmin from "./MenuAdmin";
 import RoundsAdmin from "./RoundsAdmin";
+import { catchUp, potOf as layerOf, readPool, settle, takeOut } from "../lib/pool";
 import PickPlayers from "../components/PickPlayers";
 import { withPlayers } from "../lib/pairing";
 import TeamsAdmin from "./TeamsAdmin";
@@ -1343,32 +1344,10 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
   const [editingWinner, setEditingWinner]   = useState(null);
   const [editWinnerForm, setEditWinnerForm] = useState({});
 
-  const yearEntries = (ledger?.yearEntries || []).sort((a,b)=>b.year-a.year);
   const winners     = ledger?.winners || [];
-
-  // ── Vesting-by-tenure model ─────────────────────────────────────────────────
-  // Each year is a "layer" worth (players opted in that year × that year's buy-in).
-  // Acing wins the FULL layer of every year you opted into that is still outstanding;
-  // those years are then consumed and can never be won again. Years you sat out roll
-  // forward for someone who was in them. No catch-up — you simply can't win years you
-  // weren't part of, and you can join any year for that year's buy-in.
-  const layerOf   = (e) => (e?.optedIn||[]).length * Number(e?.buyIn||0);
-  const consumedYears = new Set(winners.flatMap(w => (w.yearsWon||[]).map(Number)));
-  const isConsumed = (yr) => consumedYears.has(Number(yr));
-
-  const totalContributed = yearEntries.reduce((s,e)=>s+layerOf(e), 0);
-  const totalPaidOut     = winners.reduce((s,w)=>s+Number(w.amount||0), 0);
-  const runningTotal     = totalContributed - totalPaidOut; // == sum of outstanding layers
-
-  // Money a player would take if they aced now: full OUTSTANDING layers for every year
-  // they opted into (optionally capped at an ace year).
-  const couldWin = (name, upToYear=Infinity) => yearEntries
-    .filter(e => (e.optedIn||[]).includes(name) && !isConsumed(e.year) && Number(e.year) <= Number(upToYear))
-    .reduce((s,e)=>s+layerOf(e), 0);
-  // What a player has personally put in across the years they opted into.
-  const boughtIn = (name) => yearEntries
-    .filter(e => (e.optedIn||[]).includes(name))
-    .reduce((s,e)=>s+Number(e.buyIn||0), 0);
+  const pool        = readPool(ledger?.yearEntries, winners, currentYear);
+  const { years: yearEntries, isWon: yearIsWon, couldWin, boughtIn, put: totalContributed, paid: totalPaidOut, total: runningTotal } = pool;
+  const behind      = [...roster].filter(p=>pool.skipped(p.name).length).sort((a,b)=>boughtIn(b.name)-boughtIn(a.name)||a.name.localeCompare(b.name));
 
   const sortedRoster = [...roster].sort((a,b)=>a.name.localeCompare(b.name));
 
@@ -1387,36 +1366,22 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
     return [...rest, updated].sort((a,b)=>b.year-a.year);
   };
 
-  // Replays recorded wins (in order) against the CURRENT year data so each winner's
-  // consumed years + payout always reflect the latest opt-ins. This keeps the pool
-  // total, could-win, and player-card amounts consistent no matter what an admin
-  // edits — including toggling players in/out of a year that was already won.
-  const reconcileWinners = (entries, wins) => {
-    const consumed = new Set();
-    return (wins||[]).map(w => {
-      const yearsWon = entries
-        .filter(e => (e.optedIn||[]).includes(w.name) && !consumed.has(Number(e.year)) && Number(e.year) <= Number(w.year) && ((e.optedIn||[]).length * Number(e.buyIn||0)) > 0)
-        .map(e => Number(e.year));
-      yearsWon.forEach(y => consumed.add(y));
-      const amount = yearsWon.reduce((s,y)=>s+layerOf(entries.find(x=>Number(x.year)===y)),0);
-      return { ...w, yearsWon, amount };
-    });
-  };
-
   // Single commit path: whatever changed (years or winners), re-reconcile the wins
   // against the resulting year data and persist both together.
   const commit = async ({ entries = yearEntries, wins = winners }) => {
-    await saveLedger({ yearEntries: entries, winners: reconcileWinners(entries, wins) });
+    await saveLedger({ yearEntries: entries, winners: settle(entries, wins) });
   };
-
-  // Informational only now (no locking) — flags which years a recorded win consumed.
-  const yearIsWon = (yr) => isConsumed(yr);
 
   const togglePlayer = async (name, year) => {
     const entry = yearEntries.find(e=>String(e.year)===String(year)) || { year:Number(year), buyIn:0, optedIn:[], contributions:0 };
-    const optedIn = entry.optedIn||[];
-    const newOptedIn = optedIn.includes(name) ? optedIn.filter(n=>n!==name) : [...optedIn, name];
-    await commit({ entries: upsertYearEntry(year, { optedIn: newOptedIn }) });
+    const next = (entry.optedIn||[]).includes(name) ? takeOut(entry, name) : { ...entry, optedIn:[...(entry.optedIn||[]), name] };
+    await commit({ entries: [...yearEntries.filter(e=>String(e.year)!==String(year)), { ...next, contributions:layerOf(next) }].sort((a,b)=>b.year-a.year) });
+  };
+
+  // Late buy-ins for years a player skipped.
+  const buySkipped = async (name, years) => {
+    await commit({ entries: catchUp(yearEntries, name, years, new Date().toISOString()) });
+    showToast(`${name} is in for ${years.join(" and ")}`, false, () => commit({ entries: yearEntries }));
   };
 
   const addYear = async () => {
@@ -1430,7 +1395,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
     if (!winnerName.trim()) return showToast("Select a winner", true);
     const take = couldWin(winnerName, Number(winnerYear));
     if (take <= 0) return showToast(`${winnerName} has no outstanding pool to win`, true);
-    const winnerInput = { name:winnerName.trim(), year:Number(winnerYear), date:winnerDate ? new Date(winnerDate).toISOString() : null };
+    const winnerInput = { name:winnerName.trim(), year:Number(winnerYear), date:winnerDate ? new Date(winnerDate).toISOString() : null, at:new Date().toISOString() };
     await commit({ wins:[...winners, winnerInput] });
     setWinnerName(""); setWinnerDate(""); setShowWinner(false);
     showToast(`🎉 ${winnerName} wins $${Math.round(take)}!`);
@@ -1498,7 +1463,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                         <div style={{ flex:1 }}>
                           <div style={{ fontSize:14, fontWeight:600 }}>{p.name}</div>
                         </div>
-                        {inPool&&<div style={{ fontSize:13, color:"var(--good)" }}>${entry.buyIn||0}/yr</div>}
+                        {inPool&&<div style={{ fontSize:13, color:"var(--good)" }}>${entry.buyIn||0}{(entry.late||[]).some(l=>l.name===p.name)?" late":""}</div>}
                         <button onClick={()=>togglePlayer(p.name, entry.year)}
                           style={{ padding:"4px 12px", borderRadius:8, border:`1px solid ${inPool?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.12)"}`, background:inPool?"rgba(var(--good-rgb),0.12)":"none", color:inPool?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }}>
                           {inPool?"✓ In":"Out"}
@@ -1517,6 +1482,25 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
           </Panel>
         );
       })}
+
+      {behind.length>0&&(
+        <Panel title="Catch up on skipped years" note={`${behind.length} ${behind.length===1?"player":"players"} skipped at least one`}>
+          <div style={{ fontSize:15, color:"var(--soft)", marginBottom:10 }}>Tap a year once they've paid for it. Their money goes into that year's pot, and they can win it. If they don't buy it, they can't.</div>
+          {behind.map(p=>{
+            const years = pool.skipped(p.name);
+            return (
+              <div key={p.id||p.name} style={{ padding:"10px 0", borderTop:"1px solid rgba(var(--ink-rgb),0.08)" }}>
+                <div style={{ fontSize:16, fontWeight:700 }}>{p.name}</div>
+                <div style={{ fontSize:15, color:"var(--soft)", marginBottom:6 }}>Could win ${couldWin(p.name)} now, ${couldWin(p.name)+pool.adds(p.name)} caught up</div>
+                <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
+                  {years.map(e=><button key={e.year} type="button" style={s.btnGhost} onClick={()=>buySkipped(p.name,[e.year])}>{e.year}: ${e.buyIn}</button>)}
+                  {years.length>1&&<button type="button" style={s.btnGhost} onClick={()=>buySkipped(p.name,years.map(e=>e.year))}>All: ${pool.owes(p.name)}</button>}
+                </div>
+              </div>
+            );
+          })}
+        </Panel>
+      )}
 
       {/* Player standings — bought in vs. potential winnings */}
       {standings.length>0&&(
