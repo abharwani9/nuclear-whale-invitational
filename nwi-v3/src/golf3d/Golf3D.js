@@ -182,7 +182,10 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
         if (s.shot.whiff) { if (s.clock > 1.2) { s.clock = 0; landed(); } }
         else {
           world.ballAt(p, s.putting ? 0 : Math.min(k, path.length - 1), path); if (!s.putting && s.clock > 1.15) world.hideMan();
-          if (s.putting) world.view("address", { from: { x: s.from.x + (p.x - s.from.x) * 0.55, y: s.from.y + (p.y - s.from.y) * 0.55 }, aim: s.aim, putting: true, dt });
+          if (s.putting) { // the camera follows the ball, easing right to go around the golfer
+            const gone = dist(p, s.from) * 0.55, around = 0.6 * clamp((gone - 0.4) / 1.6, 0, 1); if (gone > 2.3) world.hideMan();
+            world.view("address", { from: { x: s.from.x + (p.x - s.from.x) * 0.55 + Math.cos(s.aim) * around, y: s.from.y + (p.y - s.from.y) * 0.55 - Math.sin(s.aim) * around }, aim: s.aim, putting: true, dt });
+          }
           else if (s.clock > 0.45) { const left = dist(p, s.shot.final); if (left > 6) { const want = Math.atan2(s.shot.final.x - p.x, s.shot.final.y - p.y); s.heading += Math.atan2(Math.sin(want - s.heading), Math.cos(want - s.heading)) * Math.min(1, dt * 1.5); } world.view("flight", { p, heading: s.heading, back: clamp(5 + s.clock * 6, 5, clamp(dist(s.from, s.shot.final) * 0.12, 6, 17)), dt }); }
           if (i >= path.length - 1) { s.clock = 0; landed(); }
         }
@@ -213,7 +216,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     <div ref={box} style={{ position: "relative", flex: 1, overflow: "hidden", userSelect: "none", WebkitUserSelect: "none" }}>
       <canvas ref={canvas} aria-label="3D golf hole" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", touchAction: "none", display: "block" }}/>
       <div style={{ position: "absolute", left: 10, right: 10, top: 10, display: "flex", gap: 8, pointerEvents: "none" }}>
-        <div style={{ ...panel, padding: "6px 12px", lineHeight: 1.15, minWidth: 0, borderLeft: `4px solid ${team.color}` }}><div style={{ fontSize: 18, fontWeight: 900, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{golfer.name}</div><div style={{ fontSize: 15 }}><b style={{ color: "#ffd700" }}>{total}</b> · {ui.stage === "done" ? `${ui.strokes} ${ui.strokes === 1 ? "shot" : "shots"}` : `Shot ${ui.strokes + (ui.stage === "flight" || ui.stage === "strike" ? 0 : 1)}`}</div></div>
+        <div style={{ ...panel, padding: "6px 12px", lineHeight: 1.15, minWidth: 0, borderLeft: `4px solid ${team.color}` }}><div style={{ fontSize: 18, fontWeight: 900, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{golfer.name}</div><div style={{ fontSize: 15 }}><b style={{ color: "#ffd700" }}>{total}</b> · {ui.stage === "done" ? `${ui.strokes} ${ui.strokes === 1 ? "shot" : "shots"}` : `Shot ${ui.strokes + 1}`}</div></div>
         <div style={{ ...panel, padding: "6px 10px", lineHeight: 1.15, flex: 1, whiteSpace: "nowrap" }}><div style={{ fontSize: 18, fontWeight: 900 }}>{away}{Math.abs(rise) > 1 && <span style={{ fontSize: 14, fontWeight: 600, opacity: 0.85 }} aria-label={`${Math.abs(rise)} feet ${rise > 0 ? "uphill" : "downhill"}`}> {rise > 0 ? "↑" : "↓"}{Math.abs(rise)} ft</span>}</div><div style={{ fontSize: 14, opacity: 0.8 }}>Hole {HOLE.number}, par {HOLE.par}</div></div>
         <div style={{ ...panel, padding: "6px 10px", textAlign: "center", lineHeight: 1.15 }}><div aria-hidden="true" style={{ fontSize: 19, fontWeight: 900, transform: `rotate(${ui.windTo || 0}rad)` }}>↑</div><div style={{ fontSize: 14, whiteSpace: "nowrap" }}>{wind.mph} mph</div></div>
         <button aria-label="Leave and save the round" onClick={onExit} style={{ ...button, width: 48, pointerEvents: "auto" }}>✕</button>
