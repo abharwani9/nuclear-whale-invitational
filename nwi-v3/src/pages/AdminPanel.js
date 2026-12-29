@@ -231,7 +231,7 @@ export default function AdminPanel({ onBack }) {
           </section>
         ))}
         {section==="home" && <button style={{ ...s.btnGhost, width:"100%", minHeight:48, fontSize:16, color:"var(--text)" }} onClick={signOutAdmin}>Sign out of admin</button>}
-        {!waiting && section==="score"        && <ScoreEntry rounds={rounds} competitions={competitions} meta={meta} T={T} showToast={showToast} onSetUp={()=>go("rounds")}/>}
+        {!waiting && section==="score"        && <ScoreEntry rounds={rounds} roster={roster} competitions={competitions} meta={meta} T={T} showToast={showToast} onSetUp={()=>go("rounds")}/>}
 
         {!waiting && section==="roster"       && <RosterSection roster={roster} drafts={drafts} T={T} showToast={showToast}/>}
         {!waiting && section==="draft"        && <TeamsAdmin roster={roster} drafts={drafts} rounds={rounds} history={history} meta={meta} T={T} showToast={showToast}/>}

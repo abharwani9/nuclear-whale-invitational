@@ -34,14 +34,20 @@ export function withPlayers(m, picked) {
   return sameTeams(m, picked) ? next : withResult(next, null);
 }
 
-// A round's matches by match type, in the order the types are listed. A 9-9-18 scramble is one entry with three rows.
+// A round's matches in saved order. The three rows of one 9-9-18 scramble are one entry.
+export function entriesOf(matchups) {
+  const entries = [];
+  (matchups || []).forEach((m, index) => {
+    const group = m.scrambleGroup && entries.find(e => e.group === m.scrambleGroup);
+    if (group) group.rows.push({ m, index });
+    else entries.push({ group: m.scrambleGroup || null, key: m.scrambleGroup || m.id || `i${index}`, name: m.competitionName || "", rows: [{ m, index }] });
+  });
+  return entries;
+}
+// The same entries by match type, in the order the types are listed.
 export function byFormat(matchups, competitions) {
   const order = [...(competitions || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map(c => c.name), out = {};
-  (matchups || []).forEach((m, index) => {
-    const name = m.competitionName || "", entries = (out[name] ||= []), group = m.scrambleGroup && entries.find(e => e.group === m.scrambleGroup);
-    if (group) group.rows.push({ m, index });
-    else entries.push({ group: m.scrambleGroup || null, key: m.scrambleGroup || m.id || `i${index}`, rows: [{ m, index }] });
-  });
+  entriesOf(matchups).forEach(e => { (out[e.name] ||= []).push(e); });
   const place = (n) => { const i = order.indexOf(n); return i < 0 ? 999 : i; };
   return Object.keys(out).sort((a, b) => place(a) - place(b)).map(name => ({ name, entries: out[name] }));
 }

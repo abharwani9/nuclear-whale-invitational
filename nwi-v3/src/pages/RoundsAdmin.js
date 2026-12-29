@@ -1,12 +1,14 @@
 // src/pages/RoundsAdmin.js
-// Rounds, the match types played in each, and who plays who. Results are entered in Enter Scores.
-import { Fragment, useEffect, useState } from "react";
+// Rounds, the match types played in each, who plays who, and who won.
+import { useEffect, useRef, useState } from "react";
 import { firestore } from "../firebase/hooks";
 import Panel from "../components/Panel";
 import PickPlayers from "../components/PickPlayers";
+import MatchCard, { Faces } from "../components/MatchCard";
 import { confirmAction } from "../components/ConfirmDialog";
 import { newMatchupId, useMatchups } from "../lib/useMatchups";
-import { cleanAssignments, matchPlayers, matchSides, names, resultLabel, showPts } from "../lib/teams";
+import { matchupPoints } from "../lib/scoring";
+import { cleanAssignments, matchSides, names, showPts } from "../lib/teams";
 import { SCRAMBLE_PARTS, byFormat, newRows, pickedTeams, sameTeams, stillFree, uneven, usedIn, withPlayers } from "../lib/pairing";
 
 const btn = { minHeight: 42, padding: "6px 14px", borderRadius: 10, border: "1px solid rgba(var(--ink-rgb),0.2)", background: "rgba(var(--ink-rgb),0.05)", color: "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" };
@@ -23,42 +25,21 @@ const allPicks = () => { try { return JSON.parse(sessionStorage.getItem(PICKS)) 
 const keepPicks = (key, picked) => { try { sessionStorage.setItem(PICKS, JSON.stringify({ ...allPicks(), [key]: picked })); } catch (e) { /* storage is blocked */ } };
 const done = (e) => e.rows.every(r => r.m.winner);
 
-function Choices({ label, options, value, onPick }) {
-  return (
-    <div role="group" aria-label={label} style={{ display: "inline-flex", borderRadius: 10, border: "1px solid rgba(var(--ink-rgb),0.2)", overflow: "hidden" }}>
-      {options.map(([id, text]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)} style={{ ...btn, minHeight: 40, border: "none", borderRadius: 0, background: value === id ? "rgba(var(--gold-rgb),0.24)" : "none", color: value === id ? "var(--text)" : "var(--soft)" }}>{text}</button>)}
-    </div>
-  );
-}
-
 // Saves when you leave the box, so typing "2.5" isn't cut short.
 function Points({ label, value, placeholder, onSave }) {
   const [text, setText] = useState(value ?? "");
   useEffect(() => { setText(value ?? ""); }, [value]);
   const commit = () => { const next = text === "" ? "" : Number(text); if (Number.isNaN(next)) setText(value ?? ""); else if (next !== (value ?? "")) onSave(next); };
-  return <label style={{ ...hint, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>{label}<input inputMode="decimal" value={text} placeholder={placeholder} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} style={{ ...field, fontWeight: 700, width: 58, minHeight: 38, padding: "4px 6px", textAlign: "center" }}/></label>;
+  return <label style={{ ...hint, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>{label}<input inputMode="decimal" value={text} placeholder={placeholder} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} style={{ ...field, fontWeight: 700, width: 46, minHeight: 38, padding: "4px 6px", textAlign: "center" }}/></label>;
 }
 
-// One finished line. Tap it to change the players.
-function MatchLine({ entry, T, onOpen }) {
-  const m = entry.rows[0].m, ids = matchSides(m), res = entry.rows.length > 1 ? null : resultLabel(m, T), scored = entry.rows.filter(r => r.m.winner).length;
-  const right = res ? (m.winner ? res : null) : scored ? { text: `${scored} of ${entry.rows.length} scored`, color: "var(--soft)" } : null;
-  return (
-    <button type="button" onClick={onOpen} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 44, padding: "6px 2px", border: "none", borderBottom: "1px solid rgba(var(--ink-rgb),0.1)", background: "none", color: "var(--text)", fontFamily: "inherit", fontSize: 16, lineHeight: 1.2, textAlign: "left", cursor: "pointer" }}>
-      <span style={{ flex: 1, minWidth: 0 }}>{matchPlayers(m).length ? ids.map((id, i) => <Fragment key={id}>{i > 0 && <span style={{ color: "var(--dim)" }}> v </span>}<b style={{ color: T.of(id).color }}>{names(m[id]).join(" & ") || "?"}</b></Fragment>) : "No players yet"}</span>
-      {right && <span style={{ fontSize: 16, fontWeight: 700, color: right.color, whiteSpace: "nowrap" }}>{right.text}</span>}
-      <span style={{ fontSize: 16, fontWeight: 700, color: "var(--dim)" }}>Edit</span>
-    </button>
-  );
-}
-
-function EditMatch({ entry, T, namesFor, onSave, onDelete, onClose }) {
+function EditMatch({ entry, T, roster, namesFor, onSave, onDelete, onClose }) {
   const m = entry.rows[0].m, ids = matchSides(m);
   const [picked, setPicked] = useState(() => Object.fromEntries(ids.map(id => [id, names(m[id])])));
   const on = pickedTeams(picked);
   return (
     <div style={{ margin: "6px 0 10px", padding: 10, borderRadius: 12, border: "2px solid rgba(var(--gold-rgb),0.5)" }}>
-      <PickPlayers T={T} namesFor={namesFor} picked={picked} onChange={setPicked} size={Math.max(2, ...ids.map(id => names(m[id]).length))} teams={T.count}/>
+      <PickPlayers T={T} namesFor={namesFor} picked={picked} onChange={setPicked} size={Math.max(2, ...ids.map(id => names(m[id]).length))} teams={T.count} roster={roster}/>
       <div style={{ ...row, marginTop: 10 }}>
         <button type="button" style={{ ...fire, opacity: on.length < 2 ? 0.5 : 1 }} disabled={on.length < 2} onClick={() => onSave(picked)}>Save</button>
         <button type="button" style={btn} onClick={onClose}>Cancel</button>
@@ -69,7 +50,8 @@ function EditMatch({ entry, T, namesFor, onSave, onDelete, onClose }) {
   );
 }
 
-function Format({ round, name, comp, entries, others, T, namesFor, meta, api, showToast }) {
+// Every match of one type, then the players to tap for the next one.
+function Format({ round, name, comp, entries, others, T, roster, namesFor, competitions, meta, api, showToast }) {
   const key = `${round.id}|${name}`, [tapped, setTapped] = useState(() => allPicks()[key] || {});
   const [twice, setTwice] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -100,59 +82,74 @@ function Format({ round, name, comp, entries, others, T, namesFor, meta, api, sh
     setEditing(null); change(entry, () => null);
   };
 
-  const finished = entries.filter(done).length;
-  const waiting = !entries.length ? "Tap players to start" : left.length ? `Not in yet: ${left.length > 3 ? `${left.length} players` : left.join(", ")}` : "Everyone's in";
   return (
-    <Panel id={`format-${round.id}-${name}`} startOpen={!entries.length} title={`${comp?.icon || "🏅"} ${name || "No match type"}`} note={[entries.length > 0 && `${plural(entries.length)}${finished ? `, ${finished} finished` : ""}`, waiting].filter(Boolean).join(" · ")}>
+    <div>
+      <div style={{ ...row, gap: 10, margin: "10px 0" }}>{parts.map(([label, usual]) => { const v = worth(label); return <Points key={label} label={label === "18-Holes" ? "18 Holes" : label || "Points each"} value={v ?? ""} placeholder={v === null ? "mix" : showPts(usual)} onSave={n => setWorth(label, n)}/>; })}</div>
+
       {entries.map(e => editing === e.key
-        ? <EditMatch key={e.key} entry={e} T={T} namesFor={namesFor} onSave={next => save(e, next)} onDelete={() => remove(e)} onClose={() => setEditing(null)}/>
-        : <MatchLine key={e.key} entry={e} T={T} onOpen={() => setEditing(e.key)}/>)}
+        ? <EditMatch key={e.key} entry={e} T={T} roster={roster} namesFor={namesFor} onSave={next => save(e, next)} onDelete={() => remove(e)} onClose={() => setEditing(null)}/>
+        : <MatchCard key={e.key} rows={e.rows} T={T} roster={roster} title={`Match ${entries.indexOf(e) + 1}`} ptsOf={m => matchupPoints(m, competitions, meta)} onScore={(index, ...result) => api.setWinner(round, index, ...result)} onEdit={() => setEditing(e.key)}/>)}
 
       {!entries.length && others.map(o => <button key={o.name} type="button" style={{ ...btn, width: "100%", marginBottom: 8 }} onClick={() => add(o.entries.map(e => e.rows[0].m))}>Use the same matches as {o.name}</button>)}
 
       {!editing && (left.length > 0 || twice) && <>
-        <div style={{ ...hint, margin: "10px 0 6px" }}>Tap who's playing, up to two from each team.</div>
-        <PickPlayers T={T} namesFor={namesFor} picked={picked} onChange={setPicked} size={2} teams={T.count} used={twice ? undefined : used}/>
-        <div style={{ ...row, minHeight: 44, marginTop: 8 }}>
-          {sides.length > 0 && <span style={{ flex: "1 0 100%", fontSize: 16, lineHeight: 1.3 }}>{sides.map((id, i) => <Fragment key={id}>{i > 0 && <span style={{ color: "var(--dim)" }}> v </span>}<b style={{ color: T.of(id).color }}>{names(picked[id]).join(" & ")}</b></Fragment>)}{sides.length > 1 && uneven(picked) && <span style={hint}> (uneven sides)</span>}</span>}
-          <button type="button" style={{ ...fire, flex: 1, opacity: sides.length < 2 ? 0.45 : 1 }} disabled={sides.length < 2} onClick={addPicked}>Add match</button>
-          {sides.length > 0 && <button type="button" style={btn} onClick={() => setPicked({})}>Clear</button>}
-        </div>
+        <div style={{ fontSize: 17, fontWeight: 800, margin: "14px 0 6px" }}>{entries.length ? "Next match" : "Tap who's playing"}</div>
+        {sides.length > 0 && <div style={{ padding: 12, marginBottom: 10, borderRadius: 12, border: "2px solid rgba(var(--gold-rgb),0.5)" }}>
+          <Faces m={picked} ids={sides.length > 1 ? sides : [sides[0], null]} T={T} roster={roster} open="Tap the other team"/>
+          {sides.length > 1 && uneven(picked) && <div style={{ ...hint, color: "var(--gold)", marginTop: 8 }}>Uneven sides</div>}
+          <div style={{ ...row, marginTop: 10 }}>
+            <button type="button" style={{ ...fire, flex: 1, opacity: sides.length < 2 ? 0.45 : 1 }} disabled={sides.length < 2} onClick={addPicked}>Add match</button>
+            <button type="button" style={btn} onClick={() => setPicked({})}>Clear</button>
+          </div>
+        </div>}
+        <PickPlayers T={T} namesFor={namesFor} picked={picked} onChange={setPicked} size={2} teams={T.count} used={twice ? undefined : used} roster={roster}/>
       </>}
-      <div style={{ ...row, justifyContent: "space-between" }}>
-        {used.size > 0 && !twice && !editing && <button type="button" style={link} onClick={() => setTwice(true)}>Let someone play twice</button>}
-        <span style={{ ...row, gap: 12 }}>{parts.map(([label, usual]) => { const v = worth(label); return <Points key={label} label={label || "Points"} value={v ?? ""} placeholder={v === null ? "mix" : showPts(usual)} onSave={n => setWorth(label, n)}/>; })}</span>
-      </div>
-    </Panel>
+      {!editing && entries.length > 0 && !left.length && !twice && <div style={hint}>Everyone's in.</div>}
+      {used.size > 0 && !twice && !editing && <button type="button" style={link} onClick={() => setTwice(true)}>Let someone play twice</button>}
+    </div>
   );
 }
 
-function Round({ round, rounds, competitions, T, namesFor, meta, api, onEdit, onMove, showToast }) {
+// Rename, move and delete, kept out of the way until asked for.
+function Tools({ what, name, first, last, onRename, onMove, onDelete }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" style={{ ...link, color: "var(--soft)" }} onClick={() => setOpen(true)}>{what} options</button>;
+  return (
+    <div style={{ ...row, margin: "4px 0" }}>
+      <button type="button" style={btn} onClick={onRename}>Rename</button>
+      <button type="button" style={btn} disabled={first} aria-label={`Move ${name} up`} onClick={() => onMove(-1)}>↑</button>
+      <button type="button" style={btn} disabled={last} aria-label={`Move ${name} down`} onClick={() => onMove(1)}>↓</button>
+      <button type="button" style={{ ...danger, marginLeft: "auto" }} onClick={onDelete}>Delete</button>
+    </div>
+  );
+}
+
+function Round({ round, rounds, competitions, T, roster, namesFor, meta, api, onEdit, onMove, showToast }) {
   const list = api.getMatchups(round), formats = byFormat(list, competitions);
-  const [added, setAdded] = useState([]);
+  const [chosen, setChosen] = useState(null), [more, setMore] = useState(false);
   const main = competitions.filter(c => c.section !== "side").sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const usual = !formats.length && round.competitionName && main.some(c => c.name === round.competitionName) ? [round.competitionName] : [];
-  const empty = [...new Set([...usual, ...added])].filter(n => !formats.some(f => f.name === n));
-  const free = main.filter(c => !formats.some(f => f.name === c.name) && !empty.includes(c.name));
+  const usual = main.some(c => c.name === round.competitionName) ? round.competitionName : null;
+  const known = (n) => formats.some(f => f.name === n) || main.some(c => c.name === n);
+  const type = chosen !== null && known(chosen) ? chosen : formats.length ? formats[0].name : usual;
   const total = formats.reduce((n, f) => n + f.entries.length, 0), finished = formats.reduce((n, f) => n + f.entries.filter(done).length, 0);
-  const shared = { round, T, namesFor, meta, api, showToast }, at = rounds.findIndex(r => r.id === round.id);
+  const inUse = [...formats.map(f => f.name), ...(type !== null && !formats.some(f => f.name === type) ? [type] : [])], free = main.map(c => c.name).filter(n => !inUse.includes(n)), all = !formats.length || more;
+  const at = rounds.findIndex(r => r.id === round.id), iconOf = (n) => competitions.find(c => c.name === n)?.icon || "🏅";
+  const chip = (n) => { const on = n === type, count = formats.find(f => f.name === n)?.entries.length; return <button key={n} type="button" aria-pressed={on} onClick={() => { setChosen(n); setMore(false); }} style={{ ...btn, border: `2px solid ${on ? "var(--gold)" : "rgba(var(--ink-rgb),0.16)"}`, background: on ? "rgba(var(--gold-rgb),0.18)" : "none" }}>{iconOf(n)} {n || "No match type"}{count ? <span style={{ color: "var(--soft)" }}> · {count}</span> : ""}</button>; };
 
   const remove = async () => {
     if (await confirmAction({ title: `Delete ${round.name}?`, message: total ? `Its ${plural(total)} and any results go with it. This can't be undone.` : undefined, confirm: "Delete round" })) await firestore.delete("rounds", round.id);
   };
   return (
     <Panel id={`round-${round.id}`} startOpen={!total} title={round.name} note={[round.day, total ? `${plural(total)}${finished ? `, ${finished} finished` : ""}` : "No matches yet"].filter(Boolean).join(" · ")}>
-      {[...formats, ...empty.map(name => ({ name, entries: [] }))].map(f => <Format key={f.name} {...shared} name={f.name} entries={f.entries} comp={competitions.find(c => c.name === f.name)} others={formats.filter(o => o.name !== f.name && o.name)}/>)}
-      {free.length > 0 && <>
-        <div style={{ fontSize: 16, fontWeight: 800, margin: "10px 0 6px" }}>{formats.length || empty.length ? "Add another match type" : "What are they playing?"}</div>
-        <div style={row}>{free.map(c => <button key={c.id} type="button" style={btn} onClick={() => setAdded(l => [...l, c.name])}>{c.icon || "🏅"} {c.name}</button>)}</div>
-      </>}
+      {main.length > 0 && !formats.length && <div style={{ fontSize: 17, fontWeight: 800, margin: "4px 0 6px" }}>What are they playing?</div>}
+      <div role="group" aria-label="Match type" style={row}>
+        {(formats.length ? [...inUse, ...(all ? free : [])] : main.map(c => c.name)).map(chip)}
+        {formats.length > 0 && !more && free.length > 0 && <button type="button" style={link} onClick={() => setMore(true)}>+ Match type</button>}
+      </div>
       {!main.length && <div style={hint}>Add your match types under Competitions first.</div>}
-      <div style={{ ...row, marginTop: 14, paddingTop: 10, borderTop: "1px solid rgba(var(--ink-rgb),0.1)" }}>
-        <button type="button" style={btn} onClick={onEdit}>Rename</button>
-        <button type="button" style={btn} disabled={at === 0} aria-label={`Move ${round.name} up`} onClick={() => onMove(at, -1)}>↑</button>
-        <button type="button" style={btn} disabled={at === rounds.length - 1} aria-label={`Move ${round.name} down`} onClick={() => onMove(at, 1)}>↓</button>
-        <button type="button" style={{ ...danger, marginLeft: "auto" }} onClick={remove}>Delete round</button>
+      {type !== null && <Format key={type} round={round} T={T} roster={roster} namesFor={namesFor} competitions={competitions} meta={meta} api={api} showToast={showToast} name={type} entries={formats.find(f => f.name === type)?.entries || []} comp={competitions.find(c => c.name === type)} others={formats.filter(o => o.name !== type && o.name)}/>}
+      <div style={{ marginTop: 10, paddingTop: 4, borderTop: "1px solid rgba(var(--ink-rgb),0.1)" }}>
+        <Tools what="Round" name={round.name} first={at === 0} last={at === rounds.length - 1} onRename={onEdit} onMove={by => onMove(at, by)} onDelete={remove}/>
       </div>
     </Panel>
   );
@@ -165,6 +162,8 @@ export default function RoundsAdmin({ rounds, roster, drafts, competitions, meta
   const [form, setForm] = useState(null), [editing, setEditing] = useState(null), f = form || blank;
   const year = meta?.year || new Date().getFullYear(), team = cleanAssignments(drafts.find(d => String(d.year) === String(year))?.assignments, T);
   const namesFor = (id) => roster.filter(p => team[p.name] === id).map(p => p.name).sort();
+  const box = useRef(null), title = `${editing ? "Rename" : "Add"} ${f.kind === "round" ? "round" : "divider"}`;
+  useEffect(() => { if (editing) box.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [editing]);
   const set = (next) => setForm({ ...f, ...next }), close = () => { setForm(null); setEditing(null); };
 
   const save = async () => {
@@ -182,7 +181,7 @@ export default function RoundsAdmin({ rounds, roster, drafts, competitions, meta
     try { for (let k = 0; k < next.length; k++) if (next[k].order !== k * 10) await firestore.update("rounds", next[k].id, { order: k * 10 }); } catch (e) { showToast(e.message, true); }
   };
   const edit = (r) => { setEditing(r.id); setForm(r.type === "segment" ? { kind: "heading", name: r.label || "", day: "" } : { kind: "round", name: r.name || "", day: r.day || "Day 1" }); };
-  const drop = async (r) => { if (await confirmAction({ title: `Delete "${r.label}"?`, message: "The rounds under it stay.", confirm: "Delete heading" })) await firestore.delete("rounds", r.id); };
+  const drop = async (r) => { if (await confirmAction({ title: `Delete "${r.label}"?`, message: "The rounds under it stay.", confirm: "Delete divider" })) await firestore.delete("rounds", r.id); };
 
   return (
     <div>
@@ -191,24 +190,29 @@ export default function RoundsAdmin({ rounds, roster, drafts, competitions, meta
       {sorted.map((r, i) => r.type === "segment" ? (
         <div key={r.id} style={{ ...row, margin: "16px 0 8px" }}>
           <div style={{ flex: 1, fontSize: 18, fontWeight: 800 }}>{r.label}</div>
-          <button type="button" style={btn} onClick={() => edit(r)}>Rename</button>
-          <button type="button" style={btn} disabled={i === 0} aria-label={`Move ${r.label} up`} onClick={() => move(i, -1)}>↑</button>
-          <button type="button" style={btn} disabled={i === sorted.length - 1} aria-label={`Move ${r.label} down`} onClick={() => move(i, 1)}>↓</button>
-          <button type="button" style={danger} aria-label={`Delete ${r.label}`} onClick={() => drop(r)}>✕</button>
+          <Tools what="Divider" name={r.label} first={i === 0} last={i === sorted.length - 1} onRename={() => edit(r)} onMove={by => move(i, by)} onDelete={() => drop(r)}/>
         </div>
-      ) : <Round key={r.id} round={r} rounds={sorted} competitions={competitions} T={T} namesFor={namesFor} meta={meta} api={api} showToast={showToast} onMove={move} onEdit={() => edit(r)}/>)}
+      ) : <Round key={r.id} round={r} rounds={sorted} competitions={competitions} T={T} roster={roster} namesFor={namesFor} meta={meta} api={api} showToast={showToast} onMove={move} onEdit={() => edit(r)}/>)}
 
-      <Panel title={editing ? "Rename" : "Add a round"} note={editing ? undefined : "Or a heading, such as Day 1"} open={!!editing} startOpen={!real.length}>
-        {!editing && <div style={{ marginBottom: 10 }}><Choices label="What to add" options={[["round", "Round"], ["heading", "Heading"]]} value={f.kind} onPick={kind => set({ kind })}/></div>}
-        <div style={{ display: "grid", gridTemplateColumns: f.kind === "round" ? "1fr 1fr" : "1fr", gap: 8 }}>
-          <input aria-label="Name" style={field} value={f.name} placeholder={f.kind === "round" ? suggested : "Day 1 morning"} onChange={e => set({ name: e.target.value })}/>
-          {f.kind === "round" && <select aria-label="Day" style={field} value={f.day} onChange={e => set({ day: e.target.value })}>{[...new Set(["Day 1", "Day 2", "Day 3", f.day])].map(d => <option key={d}>{d}</option>)}</select>}
+      {form ? (
+        <div ref={box} role="group" aria-label={title} style={{ padding: 14, marginTop: 14, borderRadius: 12, background: "var(--card)", border: "2px solid rgba(var(--gold-rgb),0.5)" }}>
+          <div style={{ fontSize: 17, fontWeight: 800 }}>{title}</div>
+          <div style={{ ...hint, margin: "2px 0 10px" }}>{f.kind === "round" ? "A round holds the matches." : "Just a label between rounds, such as Day 1 morning. It has no matches."}</div>
+          <div style={{ display: "grid", gridTemplateColumns: f.kind === "round" ? "1fr 1fr" : "1fr", gap: 8 }}>
+            <input aria-label="Name" style={field} value={f.name} placeholder={f.kind === "round" ? suggested : "Day 1 morning"} onChange={e => set({ name: e.target.value })}/>
+            {f.kind === "round" && <select aria-label="Day" style={field} value={f.day} onChange={e => set({ day: e.target.value })}>{[...new Set(["Day 1", "Day 2", "Day 3", f.day])].map(d => <option key={d}>{d}</option>)}</select>}
+          </div>
+          <div style={{ ...row, marginTop: 10 }}>
+            <button type="button" style={fire} onClick={save}>{editing ? "Save" : title}</button>
+            <button type="button" style={btn} onClick={close}>Cancel</button>
+          </div>
         </div>
-        <div style={{ ...row, marginTop: 10 }}>
-          <button type="button" style={fire} onClick={save}>{editing ? "Save" : f.kind === "round" ? "Add round" : "Add heading"}</button>
-          {editing && <button type="button" style={btn} onClick={close}>Cancel</button>}
+      ) : (
+        <div style={{ ...row, gap: 14, marginTop: 14 }}>
+          <button type="button" style={{ ...fire, flex: 1 }} onClick={() => setForm(blank)}>+ Add {suggested}</button>
+          <button type="button" style={{ ...link, color: "var(--soft)" }} onClick={() => setForm({ kind: "heading", name: "", day: "" })}>Add a divider</button>
         </div>
-      </Panel>
+      )}
     </div>
   );
 }
