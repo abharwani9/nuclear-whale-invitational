@@ -2,6 +2,7 @@
 import { useState, useRef } from "react";
 import { useCollection, firestore } from "../firebase/hooks";
 import { uploadToCloudinary } from "../cloudinary/config";
+import { notice } from "../components/ConfirmDialog";
 
 function PublicVideoUpload() {
   const [uploading, setUploading] = useState(false);
@@ -28,7 +29,7 @@ function PublicVideoUpload() {
       setName("");
       setTimeout(() => setDone(false), 3000);
     } catch(e) {
-      alert("Upload failed: " + e.message);
+      notice("Upload failed: " + e.message);
     }
     setUploading(false);
     setProgress(0);
@@ -57,7 +58,7 @@ function PublicVideoUpload() {
             : null}
           <button disabled={!file||uploading} onClick={handleUpload}
             style={{ width:"100%", padding:"10px", background:file&&!uploading?"linear-gradient(135deg,#15803d,#22c55e)":"rgba(var(--ink-rgb),0.06)", border:"none", borderRadius:8, color:file&&!uploading?"#000":"var(--dim)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:file&&!uploading?"pointer":"default" }}>
-            {uploading?`Uploading ${progress}%...`:"Upload Video"}
+            {uploading?`Uploading ${progress}%...`:"Upload video"}
           </button>
         </>}
     </div>
@@ -246,7 +247,7 @@ function PublicPhotoUpload() {
   const handleFile = (e) => {
     const f = e.target.files[0];
     if (!f) return;
-    if (f.size > 20*1024*1024) { alert("File too large — max 20MB"); return; }
+    if (f.size > 20*1024*1024) { notice("File too large — max 20MB"); return; }
     setFile(f); setPreview(URL.createObjectURL(f)); setDone(false);
   };
 
@@ -266,7 +267,7 @@ function PublicPhotoUpload() {
       if (fileRef.current) fileRef.current.value = "";
     } catch(e) {
       const msg = e.message.includes("YOUR_CLOUD") ? "Cloudinary not configured yet — contact admin" : "Upload failed: " + e.message;
-      alert(msg); setProgress(null);
+      notice(msg); setProgress(null);
     }
     setUploading(false);
   };
@@ -302,11 +303,11 @@ function PublicPhotoUpload() {
             <>
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:8 }}>
                 <div>
-                  <div style={{ fontSize:15, color:"var(--soft)", marginBottom:4 }}>YOUR NAME (optional)</div>
+                  <div style={{ fontSize:15, color:"var(--soft)", marginBottom:4 }}>Your name (optional)</div>
                   <input style={iStyle} value={uploaderName} onChange={e=>setUploaderName(e.target.value)} placeholder="e.g. Mike T."/>
                 </div>
                 <div>
-                  <div style={{ fontSize:15, color:"var(--soft)", marginBottom:4 }}>CAPTION (optional)</div>
+                  <div style={{ fontSize:15, color:"var(--soft)", marginBottom:4 }}>Caption (optional)</div>
                   <input style={iStyle} value={caption} onChange={e=>setCaption(e.target.value)} placeholder="What's this?"/>
                 </div>
               </div>
@@ -341,7 +342,7 @@ function PublicLinkUpload() {
   const [done, setDone]     = useState(false);
 
   const save = async () => {
-    if (!url.trim()) return alert("Please enter a URL");
+    if (!url.trim()) return notice("Paste a link first");
     setSaving(true);
     try {
       await firestore.add("media", {
@@ -352,7 +353,7 @@ function PublicLinkUpload() {
         uploadedAt: new Date().toISOString(),
       });
       setUrl(""); setName(""); setIcon("🔗"); setDone(true);
-    } catch(e) { alert("Error: " + e.message); }
+    } catch(e) { notice("Error: " + e.message); }
     setSaving(false);
   };
 
@@ -376,7 +377,7 @@ function PublicLinkUpload() {
           </div>
           <div style={{ display:"grid", gridTemplateColumns:"1fr auto", gap:8, marginBottom:12 }}>
             <div>
-              <div style={{ fontSize:15, color:"var(--soft)", marginBottom:4 }}>LABEL (optional)</div>
+              <div style={{ fontSize:15, color:"var(--soft)", marginBottom:4 }}>Label (optional)</div>
               <input style={iStyle} value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Nukes Theme Song"/>
             </div>
             <div>
@@ -386,7 +387,7 @@ function PublicLinkUpload() {
           </div>
           <button onClick={save} disabled={saving}
             style={{ width:"100%", padding:"11px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:saving?"not-allowed":"pointer", opacity:saving?0.7:1 }}>
-            {saving ? "Saving..." : "+ Add Link"}
+            {saving ? "Saving..." : "Add link"}
           </button>
         </>
       )}

@@ -1,7 +1,8 @@
 // src/pages/MenuAdmin.js
 import { useState } from "react";
 import { firestore } from "../firebase/hooks";
-import { BAR_MAX, menuFor, menuPhase, page, shift, swapList } from "../lib/menu";
+import { BAR_MAX, menuFor, menuPhase, page, swapList } from "../lib/menu";
+import Sortable, { SortHint } from "../components/Sortable";
 
 const PHASES = [
   { id: "before", label: "Before the tournament" },
@@ -28,19 +29,18 @@ export default function MenuAdmin({ meta, showToast }) {
     setNote(menu.bar.includes(id) ? "The bottom bar needs at least one page." : `The bottom bar holds ${BAR_MAX}. Move one to More first.`);
   };
 
-  const row = (id, i, list, inBar) => (
-    <li key={id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 0", borderBottom: "1px solid rgba(var(--ink-rgb),0.07)" }}>
+  const row = (inBar) => (id, i, handle) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 0", background: "var(--bg)", borderBottom: "1px solid rgba(var(--ink-rgb),0.07)" }}>
+      {handle}
       <span aria-hidden="true" style={{ fontSize: 20, width: 28 }}>{page(id).icon}</span>
       <span style={{ flex: 1, fontSize: 16, fontWeight: 700, lineHeight: 1.1 }}>{page(id).label}</span>
-      <button style={{ ...small, opacity: i === 0 ? 0.3 : 1 }} disabled={i === 0} aria-label={`Move ${page(id).label} up`} onClick={() => save(shift(menu, id, -1))}>▲</button>
-      <button style={{ ...small, opacity: i === list.length - 1 ? 0.3 : 1 }} disabled={i === list.length - 1} aria-label={`Move ${page(id).label} down`} onClick={() => save(shift(menu, id, 1))}>▼</button>
       <button style={{ ...small, minWidth: 84 }} aria-label={inBar ? `Move ${page(id).label} to More` : `Add ${page(id).label} to the bottom bar`} onClick={() => swap(id)}>{inBar ? "To More" : "To bar"}</button>
-    </li>
+    </div>
   );
   const list = (title, ids, inBar) => (
     <section style={{ marginBottom: 20 }}>
       <h2 style={{ fontSize: 18, fontWeight: 800 }}>{title}</h2>
-      <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>{ids.map((id, i) => row(id, i, ids, inBar))}</ul>
+      <Sortable key={`${phase}-${inBar}`} items={ids} keyOf={id => id} nameOf={id => page(id).label} onSave={next => save({ ...menu, [inBar ? "bar" : "more"]: next })}>{row(inBar)}</Sortable>
     </section>
   );
 
@@ -60,6 +60,7 @@ export default function MenuAdmin({ meta, showToast }) {
         ))}
       </div>
       <div role="status" style={{ minHeight: 20, marginBottom: 8, fontSize: 16, color: "var(--gold)" }}>{note}</div>
+      <SortHint/>
       {list(`Bottom bar (${menu.bar.length} of ${BAR_MAX})`, menu.bar, true)}
       {list("Under More", menu.more, false)}
     </div>

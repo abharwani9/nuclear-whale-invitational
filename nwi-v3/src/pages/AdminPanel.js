@@ -23,6 +23,7 @@ import Panel, { FoldRow } from "../components/Panel";
 import Loading from "../components/Loading";
 import { PRACTICE } from "../firebase/practice";
 import { confirmAction } from "../components/ConfirmDialog";
+import Sortable, { SortHint } from "../components/Sortable";
 import { TEAM_IDS, emptySides, isResult, matchPlayers, matchSides, names, resultOptions, showPts, teamsForYear, tint, winnerOf, withResult, yearPoints } from "../lib/teams";
 import { MatchSides, Score, TeamMark } from "../components/Teams";
 
@@ -36,82 +37,8 @@ function ResultButtons({ m, T, onPick, clear = false }) {
   );
 }
 
-// ── DRAG-TO-REORDER HOOK ─────────────────────────────────────────────────────
-// Saves all item orders to Firebase in one batch when drag ends
-async function saveOrder(items, collection) {
-  for (let i = 0; i < items.length; i++) {
-    await firestore.update(collection, items[i].id, { order: i * 10 });
-  }
-}
-
-function useDragList(initialItems) {
-  const [items, setItems] = useState(initialItems);
-  const dragIdx = useRef(null);
-  const [dragOver, setDragOver] = useState(null);
-
-  // Keep in sync with Firebase updates (sync on any data change, not just ID changes)
-  useEffect(() => { setItems(initialItems); }, [JSON.stringify(initialItems)]);
-
-  const onDragStart = (i) => { dragIdx.current = i; };
-  const onDragEnter = (i) => {
-    if (dragIdx.current === null || dragIdx.current === i) return;
-    setItems(prev => {
-      const arr = [...prev];
-      const [moved] = arr.splice(dragIdx.current, 1);
-      arr.splice(i, 0, moved);
-      dragIdx.current = i;
-      return arr;
-    });
-    setDragOver(i);
-  };
-  const onDragEnd = async (collection) => {
-    dragIdx.current = null;
-    setDragOver(null);
-    await saveOrder(items, collection);
-  };
-
-  // Touch support for mobile drag-to-reorder.
-  // Only begin a drag when the touch starts on an element explicitly marked as a
-  // drag handle (data-drag-handle). Touches on selects/buttons/inputs are ignored
-  // so their native behavior (opening a dropdown, tapping a button) works normally.
-  const dragActive = useRef(false);
-  const onTouchStart = (i) => (e) => {
-    const handle = e.target.closest?.('[data-drag-handle]');
-    if (!handle) { dragActive.current = false; return; }
-    dragActive.current = true;
-    dragIdx.current = i;
-    setDragOver(i);
-  };
-  const onTouchMove = (i) => (e) => {
-    if (!dragActive.current) return; // not dragging — let the tap through
-    e.preventDefault();
-    const touch = e.touches[0];
-    const el = document.elementFromPoint(touch.clientX, touch.clientY);
-    const row = el?.closest('[data-drag-idx]');
-    if (!row) return;
-    const newIdx = parseInt(row.getAttribute('data-drag-idx'), 10);
-    if (!isNaN(newIdx) && newIdx !== dragIdx.current) {
-      setItems(prev => {
-        const arr = [...prev];
-        const [moved] = arr.splice(dragIdx.current, 1);
-        arr.splice(newIdx, 0, moved);
-        dragIdx.current = newIdx;
-        return arr;
-      });
-      setDragOver(newIdx);
-    }
-  };
-  const onTouchEnd = async (collection) => {
-    if (!dragActive.current) return;
-    dragActive.current = false;
-    dragIdx.current = null;
-    setDragOver(null);
-    await saveOrder(items, collection);
-  };
-
-  return { items, dragOver, onDragStart, onDragEnter, onDragEnd, onTouchStart, onTouchMove, onTouchEnd };
-}
-
+// Saves a list's new order, touching only what moved.
+const saveOrder = (items, collection) => Promise.all(items.map((x, i) => x.order === i * 10 ? null : firestore.update(collection, x.id, { order: i * 10 })));
 const s = {
   label:    { fontSize:15, color:"var(--soft)", marginBottom:6 },
   input:    { background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:16, padding:"9px 12px", width:"100%", outline:"none" },
@@ -124,7 +51,7 @@ const s = {
   btnDanger:{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:16, cursor:"pointer" },
   row:      { display:"flex", gap:8, alignItems:"center" },
   grid2:    { display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 },
-  sectionTitle: { fontSize:18, fontWeight:800, marginBottom:16 },
+  sectionTitle: { fontSize:22, fontWeight:800, marginBottom:12 },
 };
 
 const GROUPS = [
@@ -389,7 +316,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
 
   return (
     <div>
-      <div style={s.sectionTitle}>👤 Master Roster</div>
+      <h1 style={s.sectionTitle}>Players</h1>
       <div style={{ fontSize:16, color:"var(--soft)", marginBottom:16 }}>
         All players who have ever played. Team assignments are done in <strong style={{ color:"var(--text)" }}>Draft / Teams</strong> per year.
       </div>
@@ -408,7 +335,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
             {/* Cropper modal */}
             {cropSrc&&(
               <div data-theme="dark" style={{ color:"#f1f5f9", position:"fixed", inset:0, background:"rgba(0,0,0,0.92)", zIndex:300, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:20 }}>
-                <div style={{ fontSize:16, color:"var(--soft)", marginBottom:12 }}>DRAG TO REPOSITION · SCROLL TO ZOOM</div>
+                <div style={{ fontSize:16, color:"var(--soft)", marginBottom:12 }}>Drag to reposition. Scroll to zoom.</div>
                 <div style={{ position:"relative", touchAction:"none" }}
                   onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
                   onTouchStart={e=>onMouseDown(e.touches[0])} onTouchMove={e=>onMouseMove(e.touches[0])} onTouchEnd={onMouseUp}
@@ -460,13 +387,13 @@ function RosterSection({ roster, drafts, T, showToast }) {
           <div style={{ marginTop:10 }}><div style={s.label}>Strengths</div><input style={s.input} value={form.strengths} onChange={e=>setForm(f=>({...f,strengths:e.target.value}))} placeholder="e.g. Long drive, putting"/></div>
           <div style={{ marginTop:10 }}><div style={s.label}>Weaknesses</div><input style={s.input} value={form.weaknesses} onChange={e=>setForm(f=>({...f,weaknesses:e.target.value}))} placeholder="e.g. Sand traps"/></div>
         </div>
-        <div style={{ marginTop:10 }}><div style={s.label}>Best Part of Golf Game</div><input style={s.input} value={form.bestPartOfGame||""} onChange={e=>setForm(f=>({...f,bestPartOfGame:e.target.value}))} placeholder="e.g. Short game, reading greens"/></div>
+        <div style={{ marginTop:10 }}><div style={s.label}>Best part of golf game</div><input style={s.input} value={form.bestPartOfGame||""} onChange={e=>setForm(f=>({...f,bestPartOfGame:e.target.value}))} placeholder="e.g. Short game, reading greens"/></div>
         <div ref={builderTop} style={{ marginTop:16, border:"1px solid rgba(var(--ink-rgb),0.14)", borderRadius:12, scrollMarginTop:80 }}>
           <FoldRow open={building} onToggle={()=>setBuilding(b=>!b)} title="3D player settings" note="Their golfer's look, powerup and hidden traits"/>
           {building&&<div style={{ padding:"2px 12px 12px" }}><PlayerBuilder key={(editing||"new")+startAt} name={form.name} photo={form.photoURL} golf={form.golf} start={startAt} team={T.of(shirtTeam(form.name, drafts, T.list.map(t=>t.id)))} onChange={golf=>setForm(f=>({...f,golf}))}/></div>}
         </div>
         <div style={{ ...s.row, marginTop:14 }}>
-          <button style={s.btnFire} onClick={save}>{editing?"Save Changes":"Add to Roster"}</button>
+          <button style={s.btnFire} onClick={save}>{editing?"Save":"Add to Roster"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);setBuilding(false);}}>Cancel</button>}
         </div>
       </Panel>
@@ -543,7 +470,7 @@ function SchedDayList({ items, showToast, setEditing, setForm }) {
           <span style={{ color:"var(--amber)", fontWeight:700, minWidth:70, fontSize:16 }}>{fmtTime(item.time)}</span>
           <div style={{ flex:1 }}><div>{item.event}</div>{item.course&&<div style={{ fontSize:15, color:"var(--soft)" }}>📍 {item.course}</div>}</div>
           <button style={{ padding:"8px 14px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:16, fontWeight:600, cursor:"pointer" }} onClick={()=>{setEditing(item.id);setForm({day:item.day,time:to24h(item.time),event:item.event,icon:item.icon||"",course:item.course||""});}}>Edit</button>
-          <button style={{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:16, cursor:"pointer" }} onClick={async()=>{await firestore.delete("schedule",item.id);}}>✕</button>
+          <button style={{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:16, cursor:"pointer" }} onClick={async()=>{if(await confirmAction({ title:`Delete ${item.event}?`, confirm:"Delete event" }))await firestore.delete("schedule",item.id);}}>✕</button>
         </div>
       ))}
     </>
@@ -562,7 +489,6 @@ function ScheduleSection({ schedule, meta, showToast }) {
   const [editingDayValue, setEditingDayValue] = useState("");
   const [form, setForm] = useState({ day:days[0]||"Day 1", time:"", event:"", icon:"⛳", course:"" });
   const [editing, setEditing] = useState(null);
-  const [dragOver, setDragOver] = useState(null);
 
   // Accommodations state
   const [accomm, setAccomm] = useState({ address:"", link:"", notes:"" });
@@ -590,17 +516,6 @@ function ScheduleSection({ schedule, meta, showToast }) {
 
   // Keep days in sync with schedule data
   const allCurrentDays = [...new Set([...days, ...schedule.map(i=>i.day)])];
-
-  // Move a day earlier/later in the order (persists to meta.scheduleDays, which
-  // drives the order everywhere including the public schedule).
-  const moveDay = async (day, dir) => {
-    const arr = [...allCurrentDays];
-    const idx = arr.indexOf(day);
-    const target = idx + dir;
-    if (idx < 0 || target < 0 || target >= arr.length) return;
-    [arr[idx], arr[target]] = [arr[target], arr[idx]];
-    await saveDays(arr);
-  };
 
   const save = async () => {
     if (!form.event||!form.time) return showToast("Time and event required",true);
@@ -644,24 +559,9 @@ function ScheduleSection({ schedule, meta, showToast }) {
     return h*60+min;
   };
 
-  // Drag reorder for schedule items
-  const handleDragStart = (e, id) => { e.dataTransfer.setData("scheduleId", id); };
-  const handleDrop = async (e, targetId) => {
-    const srcId = e.dataTransfer.getData("scheduleId");
-    if (!srcId||srcId===targetId) { setDragOver(null); return; }
-    // Swap times
-    const src = schedule.find(i=>i.id===srcId);
-    const tgt = schedule.find(i=>i.id===targetId);
-    if (src&&tgt) {
-      await firestore.update("schedule",srcId,{time:tgt.time});
-      await firestore.update("schedule",targetId,{time:src.time});
-    }
-    setDragOver(null);
-  };
-
   return (
     <div>
-      <div style={s.sectionTitle}>📅 Schedule</div>
+      <h1 style={s.sectionTitle}>Schedule</h1>
 
       {/* Accommodations */}
       <div style={{ marginBottom:24 }}>
@@ -687,42 +587,37 @@ function ScheduleSection({ schedule, meta, showToast }) {
           <button style={{ ...s.btnFire, marginTop:12 }} onClick={async()=>{
             await firestore.update("meta","tournament",{accommodation:accomm});
             showToast("Accommodations saved!");
-          }}>Save Accommodations</button>
+          }}>Save accommodations</button>
         </div>
       </div>
 
       {/* Day management */}
       <div style={{ ...s.card, marginBottom:14 }}>
         <div style={{ fontSize:16, fontWeight:700, color:"var(--dim)", marginBottom:4 }}>Days</div>
-        <div style={{ fontSize:15, color:"var(--soft)", marginBottom:10 }}>Use ◀ ▶ to set the order days appear in the app.</div>
-        <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:10 }}>
-          {allCurrentDays.map(day=>(
-            <div key={day} style={{ display:"flex", alignItems:"center", gap:4 }}>
+        {allCurrentDays.length>1&&<SortHint/>}
+        <div style={{ marginBottom:10 }}>
+          <Sortable items={allCurrentDays} keyOf={d=>d} nameOf={d=>d} onSave={saveDays}>{(day,i,handle)=>(
+            <div style={{ display:"flex", alignItems:"center", gap:6, minHeight:48, background:"var(--card)", borderBottom:"1px solid rgba(var(--ink-rgb),0.1)" }}>
+              {handle}
               {editingDayName===day
-                ? <input autoFocus style={{ ...s.input, width:120, fontSize:16, padding:"4px 8px" }} value={editingDayValue} onChange={e=>setEditingDayValue(e.target.value)}
+                ? <input autoFocus aria-label="Day name" style={{ ...s.input, flex:1, fontSize:16, padding:"4px 8px" }} value={editingDayValue} onChange={e=>setEditingDayValue(e.target.value)}
                     onKeyDown={e=>{ if(e.key==="Enter") renameDay(day,editingDayValue); if(e.key==="Escape") setEditingDayName(null); }}
                     onBlur={()=>renameDay(day,editingDayValue)}/>
-                : <div style={{ display:"flex", alignItems:"center", gap:4, padding:"4px 10px", background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:20 }}>
-                    <button onClick={()=>moveDay(day,-1)} title="Move earlier" style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:16, padding:"0 2px 0 0" }}>◀</button>
-                    <span style={{ fontSize:16, color:"var(--soft)" }}>{day}</span>
-                    <button onClick={()=>moveDay(day,1)} title="Move later" style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:16, padding:"0 0 0 2px" }}>▶</button>
-                    <button onClick={()=>{setEditingDayName(day);setEditingDayValue(day);}} style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:15, padding:"0 0 0 2px" }}>✏️</button>
-                    <button onClick={async()=>{
-                      const hasItems=schedule.some(i=>i.day===day);
-                      if(hasItems&&!(await confirmAction({ title:`Delete "${day}" and all its events?`, confirm:"Delete day" }))) return;
-                      if(hasItems) { for(const i of schedule.filter(x=>x.day===day)) await firestore.delete("schedule",i.id); }
-                      const newDays2 = days.filter(d2=>d2!==day);
-                      await saveDays(newDays2);
-                      showToast(`"${day}" deleted`);
-                    }} style={{ background:"none", border:"none", color:"rgba(255,85,85,0.5)", cursor:"pointer", fontSize:15, padding:"0 0 0 2px" }}>✕</button>
-                  </div>
-              }
+                : <span style={{ flex:1, fontSize:16, fontWeight:700 }}>{day}</span>}
+              <button style={s.btnGhost} onClick={()=>{setEditingDayName(day);setEditingDayValue(day);}}>Edit</button>
+              <button aria-label={`Delete ${day}`} style={s.btnDanger} onClick={async()=>{
+                const hasItems=schedule.some(i=>i.day===day);
+                if(!(await confirmAction({ title:hasItems?`Delete "${day}" and all its events?`:`Delete "${day}"?`, confirm:"Delete day" }))) return;
+                if(hasItems) { for(const i of schedule.filter(x=>x.day===day)) await firestore.delete("schedule",i.id); }
+                await saveDays(days.filter(d2=>d2!==day));
+                showToast(`"${day}" deleted`);
+              }}>✕</button>
             </div>
-          ))}
+          )}</Sortable>
         </div>
         <div style={{ display:"flex", gap:8 }}>
           <input style={{ flex:1, ...s.input, fontSize:16 }} value={customDay} onChange={e=>setCustomDay(e.target.value)} placeholder="Add day (e.g. Friday, Saturday...)" onKeyDown={e=>e.key==="Enter"&&addCustomDay()}/>
-          <button style={s.btnFire} onClick={addCustomDay}>+ Add Day</button>
+          <button style={s.btnFire} onClick={addCustomDay}>Add day</button>
         </div>
       </div>
 
@@ -746,7 +641,7 @@ function ScheduleSection({ schedule, meta, showToast }) {
         </div>
       </Panel>
 
-      {/* Events grouped by day, sorted by time, draggable */}
+      {/* Events grouped by day, sorted by time */}
       {allCurrentDays.map(day=>{
         const items = schedule.filter(i=>i.day===day).sort((a,b)=>parseTime(a.time)-parseTime(b.time));
         if(!items.length) return null;
@@ -790,44 +685,24 @@ function CompetitionsSection({ competitions, showToast }) {
     } catch(e) { showToast("Error: "+e.message, true); }
   };
 
-  const CompCard = ({c}) => (
-    <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--card)",border:"1px solid rgba(var(--ink-rgb),0.07)",borderRadius:8,marginBottom:6}}>
+  const card = (c, i, handle) => (
+    <div style={{display:"flex",alignItems:"center",gap:8,padding:handle?"8px 10px 8px 2px":"10px 12px",background:"var(--panel)",border:"1px solid rgba(var(--ink-rgb),0.07)",borderRadius:8,marginBottom:6}}>
+      {handle}
       <span style={{fontSize:20}}>{c.icon||"🏅"}</span>
       <div style={{flex:1}}>
         <div style={{fontSize:16,fontWeight:700}}>{c.name}</div>
         <div style={{display:"flex",gap:8,marginTop:3}}>
           {c.isScramble&&<span style={{fontSize:15,color:"var(--gold)",background:"rgba(var(--gold-rgb),0.1)",padding:"1px 6px",borderRadius:4}}>🏌️ Scramble</span>}
-          <span style={{fontSize:15,color:c.section==="side"?"var(--dim)":"rgba(var(--good-rgb),0.7)",background:c.section==="side"?"rgba(var(--ink-rgb),0.04)":"rgba(var(--good-rgb),0.08)",padding:"1px 6px",borderRadius:4}}>{c.section==="side"?"Side":"Main Event"}</span>
         </div>
       </div>
-      <button style={{...s.btnGhost,padding:"2px 6px",fontSize:16}} onClick={async()=>{
-        const effSec=(s)=>s==="side"?"side":"main";
-        const list=[...competitions].sort((a,b)=>(a.order??0)-(b.order??0)).filter(x=>effSec(x.section)===effSec(c.section));
-        const ci=list.findIndex(x=>x.id===c.id);
-        if(ci<=0) return;
-        const aId=list[ci].id, bId=list[ci-1].id;
-        const aOrd=ci*10, bOrd=(ci-1)*10;
-        await firestore.update("competitions",aId,{order:bOrd});
-        await firestore.update("competitions",bId,{order:aOrd});
-      }}>↑</button>
-      <button style={{...s.btnGhost,padding:"2px 6px",fontSize:16}} onClick={async()=>{
-        const effSec=(s)=>s==="side"?"side":"main";
-        const list=[...competitions].sort((a,b)=>(a.order??0)-(b.order??0)).filter(x=>effSec(x.section)===effSec(c.section));
-        const ci=list.findIndex(x=>x.id===c.id);
-        if(ci>=list.length-1) return;
-        const aId=list[ci].id, bId=list[ci+1].id;
-        const aOrd=(ci+1)*10, bOrd=ci*10;
-        await firestore.update("competitions",aId,{order:aOrd});
-        await firestore.update("competitions",bId,{order:bOrd});
-      }}>↓</button>
-      <button style={s.btnGhost} onClick={()=>{setEditing(c.id);setForm({name:c.name||"",icon:c.icon||"🏅",desc:c.desc||"",section:c.section||"main",isScramble:c.isScramble||false});}}>✏️</button>
+      <button style={s.btnGhost} onClick={()=>{setEditing(c.id);setForm({name:c.name||"",icon:c.icon||"🏅",desc:c.desc||"",section:c.section||"main",isScramble:c.isScramble||false});}}>Edit</button>
       <button style={s.btnDanger} onClick={async()=>{if(await confirmAction({ title:`Delete ${c.name}?`, confirm:"Delete" }))await firestore.delete("competitions",c.id);}}>✕</button>
     </div>
   );
 
   return (
     <div>
-      <div style={s.sectionTitle}>🎯 Competitions</div>
+      <h1 style={s.sectionTitle}>Competitions</h1>
 
       {/* Form */}
       <Panel title={editing?"Edit competition":"Add a competition"} open={!!editing}>
@@ -844,7 +719,7 @@ function CompetitionsSection({ competitions, showToast }) {
         <div style={{display:"flex",gap:12,marginTop:10,flexWrap:"wrap"}}>
           <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
             <input type="radio" checked={form.section==="main"} onChange={()=>setForm(f=>({...f,section:"main"}))}/>
-            <span style={{color:"rgba(var(--good-rgb),0.8)"}}>Main Event</span>
+            <span style={{color:"rgba(var(--good-rgb),0.8)"}}>Main event</span>
           </label>
           <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
             <input type="radio" checked={form.section==="side"} onChange={()=>setForm(f=>({...f,section:"side"}))}/>
@@ -852,7 +727,7 @@ function CompetitionsSection({ competitions, showToast }) {
           </label>
           <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
             <input type="checkbox" checked={form.isScramble||false} onChange={e=>setForm(f=>({...f,isScramble:e.target.checked}))}/>
-            <span style={{color:"var(--gold)"}}>🏌️ Is Scramble (F9/B9/18H)</span>
+            <span style={{color:"var(--gold)"}}>🏌️ Scramble with Front 9, Back 9 and 18 Holes results</span>
           </label>
         </div>
         <div style={{display:"flex",gap:8,marginTop:12}}>
@@ -863,16 +738,16 @@ function CompetitionsSection({ competitions, showToast }) {
 
       {/* Main Events */}
       <div style={{marginBottom:20}}>
-        <div style={{fontSize:16,fontWeight:700,color:"rgba(var(--good-rgb),0.7)",marginBottom:8}}>⭐ Main Events</div>
+        <div style={{fontSize:16,fontWeight:700,color:"rgba(var(--good-rgb),0.7)",marginBottom:8}}>Main events</div>
         {mainComps.length===0&&<div style={{fontSize:16,color:"var(--dim)"}}>No main events yet</div>}
-        {mainComps.map(c=><CompCard key={c.id} c={c}/>)}
+        {mainComps.length>1&&<SortHint/>}<Sortable items={mainComps} keyOf={c=>c.id} nameOf={c=>c.name} onSave={l=>saveOrder(l,"competitions")}>{card}</Sortable>
       </div>
 
       {/* Side Competitions */}
       <div>
-        <div style={{fontSize:16,fontWeight:700,color:"var(--dim)",marginBottom:8}}>🎪 Side Competitions</div>
+        <div style={{fontSize:16,fontWeight:700,color:"var(--dim)",marginBottom:8}}>Side competitions</div>
         {sideComps.length===0&&<div style={{fontSize:16,color:"var(--dim)"}}>No side competitions yet</div>}
-        {sideComps.map(c=><CompCard key={c.id} c={c}/>)}
+        {sideComps.length>1&&<SortHint/>}<Sortable items={sideComps} keyOf={c=>c.id} nameOf={c=>c.name} onSave={l=>saveOrder(l,"competitions")}>{card}</Sortable>
       </div>
     </div>
   );
@@ -898,7 +773,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
 
   return (
     <div>
-      <div style={s.sectionTitle}>📜 Tournament History</div>
+      <h1 style={s.sectionTitle}>History</h1>
 
       <CloseOut history={history} rounds={rounds} competitions={competitions} meta={meta} T={teamsForYear(meta?.year, meta, history)} showToast={showToast}/>
 
@@ -928,7 +803,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
         </div>
         <div style={{ marginTop:10 }}><div style={s.label}>Notes / Recap</div><textarea rows={2} value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} placeholder="Memorable moments..."/></div>
         <div style={{ ...s.row, marginTop:14 }}>
-          <button style={s.btnFire} onClick={save}>{editing?"Save Changes":"Add Year"}</button>
+          <button style={s.btnFire} onClick={save}>{editing?"Save":"Add year"}</button>
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
       </Panel>
@@ -1035,36 +910,16 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
     await firestore.update("history", year.id, { matches: newMatches });
   };
 
-  // Drag reorder — local state, save on drag end
+  // Shown at once, before the save comes back
   const [localMatches, setLocalMatches] = useState(year.matches||[]);
   useEffect(()=>{ setLocalMatches(year.matches||[]); }, [JSON.stringify(year.matches)]);
-  const matchDragIdx = useRef(null);
-  const [matchDragOver, setMatchDragOver] = useState(null);
-
-  const matchDragStart = (i) => { matchDragIdx.current = i; };
-  const matchDragEnter = (i) => {
-    if (matchDragIdx.current===null||matchDragIdx.current===i) return;
-    setLocalMatches(prev=>{
-      const arr=[...prev];
-      const [moved]=arr.splice(matchDragIdx.current,1);
-      arr.splice(i,0,moved);
-      matchDragIdx.current=i;
-      return arr;
-    });
-    setMatchDragOver(i);
-  };
-  const matchDragEnd = async () => {
-    matchDragIdx.current=null; setMatchDragOver(null);
-    await saveAll(localMatches);
-  };
-
   // Add subheading (stored as a special match entry with type:"heading")
   const addHeading = async () => {
     if (!newHeading.trim()) return;
     const arr = [...localMatches, { type:"heading", label:newHeading.trim() }];
     setLocalMatches(arr);
     await saveAll(arr);
-    setNewHeading(""); setAddingHeading(false); showToast("Subheading added!");
+    setNewHeading(""); setAddingHeading(false); showToast("Divider added");
   };
 
   const addMatch = async () => {
@@ -1119,7 +974,7 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
         </div>
       </div>
       <div style={{ display:"flex", gap:6, marginTop:10, flexWrap:"wrap", alignItems:"center" }}>
-        <div style={{ fontSize:15, color:"var(--soft)" }}>WINNER:</div>
+        <div style={{ fontSize:15, color:"var(--soft)" }}>Winner</div>
         <ResultButtons m={vals} T={T} onPick={(w,tied)=>setVals(v=>withResult(v,w,tied))}/>
       </div>
       <div style={{ ...s.row, marginTop:12 }}>
@@ -1142,20 +997,20 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
               setLocalMatches([]);
               await saveAll([]);
               showToast("All results cleared");
-            }}>🗑️ Clear All</button>
+            }}>Clear all</button>
           )}
-          <button style={{ ...s.btnGhost, fontSize:15, padding:"5px 10px" }} onClick={()=>setAddingHeading(a=>!a)}>+ Subheading</button>
-          <button style={{ ...s.btnFire, fontSize:15, padding:"5px 12px" }} onClick={()=>setAdding(true)}>+ Add Match</button>
+          <button style={{ ...s.btnGhost, fontSize:15, padding:"5px 10px" }} onClick={()=>setAddingHeading(a=>!a)}>Add a divider</button>
+          <button style={{ ...s.btnFire, fontSize:15, padding:"5px 12px" }} onClick={()=>setAdding(true)}>Add match</button>
         </div>}
       </div>
 
-      {adding&&MatchForm({ vals:form, setVals:setForm, onSave:addMatch, onCancel:()=>{setAdding(false);setForm(blankMatch);}, saveLabel:"Save Match" })}
+      {adding&&MatchForm({ vals:form, setVals:setForm, onSave:addMatch, onCancel:()=>{setAdding(false);setForm(blankMatch);}, saveLabel:"Save match" })}
 
       {/* Add subheading UI */}
       {addingHeading&&(
         <div style={{ display:"flex", gap:8, marginBottom:10 }}>
           <input autoFocus style={{ flex:1, background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.15)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:16, padding:"8px 10px", outline:"none" }}
-            value={newHeading} onChange={e=>setNewHeading(e.target.value)} placeholder="Subheading (e.g. Round 1, Day 1...)"
+            value={newHeading} onChange={e=>setNewHeading(e.target.value)} placeholder="Divider, such as Day 1"
             onKeyDown={e=>{ if(e.key==="Enter") addHeading(); if(e.key==="Escape") setAddingHeading(false); }}/>
           <button style={s.btnFire} onClick={addHeading}>Add</button>
           <button style={s.btnGhost} onClick={()=>setAddingHeading(false)}>Cancel</button>
@@ -1163,37 +1018,34 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
       )}
 
       {(year.matches||[]).length===0&&!adding&&(
-        <div style={{ fontSize:16, color:"var(--faint)", textAlign:"center", padding:"16px 0" }}>No matches yet — tap + Add Match</div>
+        <div style={{ fontSize:16, color:"var(--faint)", textAlign:"center", padding:"16px 0" }}>No matches yet — tap Add match</div>
       )}
 
-      <div style={{ fontSize:15, color:"var(--soft)", marginBottom:8 }}>⠿ Drag to reorder matches and subheadings</div>
-      {localMatches.map((m,mi)=>(
-        <div key={mi} draggable
-          onDragStart={()=>matchDragStart(mi)}
-          onDragEnter={()=>matchDragEnter(mi)}
-          onDragEnd={matchDragEnd}
-          onDragOver={e=>e.preventDefault()}>
+      {localMatches.length>1&&<SortHint/>}
+      <Sortable items={localMatches} keyOf={(m,mi)=>mi} nameOf={m=>m.type==="heading"?m.label:matchPlayers(m).join(", ")||"match"} onSave={arr=>{ setEditingMi(null); setEditForm(null); setLocalMatches(arr); return saveAll(arr); }}>{(m,mi,handle)=>(
+        <div>
           {/* Subheading */}
           {m.type==="heading"&&(
             <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:14, marginBottom:6 }}>
+              {handle}
               <div style={{ fontSize:16, fontWeight:800, color:"var(--soft)" }}>{m.label}</div>
               <div style={{ flex:1, height:1, background:"rgba(var(--ink-rgb),0.1)" }}/>
-              <button style={{ ...s.btnDanger, padding:"2px 8px", fontSize:15 }} onClick={()=>{ const arr=localMatches.filter((_,i)=>i!==mi); setLocalMatches(arr); saveAll(arr); }}>✕</button>
+              <button style={{ ...s.btnDanger, padding:"2px 8px", fontSize:15 }} aria-label={`Delete ${m.label}`} onClick={async()=>{ if(!(await confirmAction({ title:`Delete "${m.label}"?`, message:"The matches under it stay.", confirm:"Delete divider" }))) return; const arr=localMatches.filter((_,i)=>i!==mi); setLocalMatches(arr); saveAll(arr); }}>✕</button>
             </div>
           )}
           {m.type!=="heading"&&editingMi===mi&&editForm
-            ? MatchForm({ vals:editForm, setVals:setEditForm, onSave:saveEdit, onCancel:()=>{setEditingMi(null);setEditForm(null);}, saveLabel:"Save Changes" })
+            ? MatchForm({ vals:editForm, setVals:setEditForm, onSave:saveEdit, onCancel:()=>{setEditingMi(null);setEditForm(null);}, saveLabel:"Save" })
             : m.type!=="heading"&&(
-              <div style={{ background:matchDragOver===mi?"rgba(var(--ink-rgb),0.08)":"rgba(var(--ink-rgb),0.03)", border:`1px solid ${matchDragOver===mi?"rgba(var(--ink-rgb),0.3)":m.winner==="tie"?"rgba(var(--gold-rgb),0.15)":m.winner?tint(T.of(m.winner).color,0.2):"rgba(var(--ink-rgb),0.06)"}`, borderRadius:10, padding:"11px 12px", marginBottom:8, display:"flex", gap:8, alignItems:"flex-start", cursor:"grab" }}>
-                <span data-drag-handle style={{ color:"var(--dim)", fontSize:20, paddingTop:4, cursor:"grab", flexShrink:0, padding:"4px 8px", touchAction:"none" }}>⠿</span>
+              <div style={{ background:"var(--panel)", border:`1px solid ${m.winner==="tie"?"rgba(var(--gold-rgb),0.15)":m.winner?tint(T.of(m.winner).color,0.2):"rgba(var(--ink-rgb),0.06)"}`, borderRadius:10, padding:"11px 10px 11px 4px", marginBottom:8, display:"flex", gap:4, alignItems:"flex-start" }}>
+                {handle}
                 <div style={{ flex:1 }}>
                   <MatchSides m={m} T={T} style={{ marginBottom:8 }}/>
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     {m.roundName&&<span style={{ fontSize:15, padding:"2px 8px", borderRadius:20, background:"rgba(var(--ink-rgb),0.06)", color:"var(--dim)" }}>🏅 {m.roundName}</span>}
-                    {m.pointsWorth>0&&<span style={{ fontSize:15, padding:"2px 8px", borderRadius:20, background:"rgba(var(--gold-rgb),0.08)", color:"var(--gold)" }}>{m.pointsWorth}pts</span>}
+                    {m.pointsWorth>0&&<span style={{ fontSize:15, padding:"2px 8px", borderRadius:20, background:"rgba(var(--gold-rgb),0.08)", color:"var(--gold)" }}>{m.pointsWorth} pts</span>}
                     <div style={{ marginLeft:"auto", display:"flex", flexWrap:"wrap", gap:5, alignItems:"center" }}>
                       <ResultButtons m={m} T={T} onPick={(w,tied)=>updateWinnerOnly(mi,w,tied)}/>
-                      <button style={{ ...s.btnGhost, padding:"3px 10px", fontSize:15 }} onClick={()=>startEdit(mi)}>✏️ Edit</button>
+                      <button style={{ ...s.btnGhost, padding:"3px 10px", fontSize:15 }} onClick={()=>startEdit(mi)}>Edit</button>
                       <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:15 }} onClick={()=>remove(mi)}>✕</button>
                     </div>
                   </div>
@@ -1202,7 +1054,7 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
             )
           }
         </div>
-      ))}
+      )}</Sortable>
     </div>
   );
 }
@@ -1217,17 +1069,18 @@ function SuperlativesEditor({ year, allPlayers, showToast }) {
     setTitle(""); setPlayer(""); showToast("Award added!");
   };
   const remove = async (si) => {
+    if (!(await confirmAction({ title:`Remove ${year.superlatives[si].title}?`, confirm:"Remove award" }))) return;
     await firestore.update("history",year.id,{superlatives:(year.superlatives||[]).filter((_,i)=>i!==si)});
   };
 
   return (
     <div>
       <div style={{ fontSize:16, fontWeight:700, color:"var(--dim)", marginBottom:12 }}>
-        🏅 Superlatives / Awards
+        🏅 Awards
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr auto", gap:8, marginBottom:10, alignItems:"end" }}>
         <div>
-          <div style={s.label}>Award Name</div>
+          <div style={s.label}>Award name</div>
           <input style={{ ...s.input, fontSize:16 }} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. MVP, Most Improved"/>
         </div>
         <div>
@@ -1240,7 +1093,7 @@ function SuperlativesEditor({ year, allPlayers, showToast }) {
             : <input style={{ ...s.input, fontSize:16 }} value={player} onChange={e=>setPlayer(e.target.value)} placeholder="Player name"/>
           }
         </div>
-        <button style={{ ...s.btnFire, padding:"9px 14px" }} onClick={add}>+ Add</button>
+        <button style={{ ...s.btnFire, padding:"9px 14px" }} onClick={add}>Add</button>
       </div>
       <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
         {(year.superlatives||[]).map((sup,si)=>(
@@ -1260,9 +1113,7 @@ function RulesSection({ rules, showToast }) {
   const blank = { title:"", body:"", order:rules.length+1 };
   const [form, setForm]     = useState(blank);
   const [editing, setEditing] = useState(null);
-  const sortedRules = [...rules].sort((a,b)=>(a.order||0)-(b.order||0));
-  const { items:dragRules, dragOver:dragOverRule, onDragStart:ruleDragStart, onDragEnter:ruleDragEnter, onDragEnd:ruleDragEnd, onTouchStart:ruleTouchStart, onTouchMove:ruleTouchMove, onTouchEnd:ruleTouchEnd } = useDragList(sortedRules);
-  const sorted = dragRules;
+  const sorted = [...rules].sort((a,b)=>(a.order||0)-(b.order||0));
 
   const save = async () => {
     if (!form.title||!form.body) return showToast("Title and body required",true);
@@ -1276,8 +1127,7 @@ function RulesSection({ rules, showToast }) {
 
   return (
     <div>
-      <div style={s.sectionTitle}>📋 Rules</div>
-      <div style={{ fontSize:16, color:"var(--soft)", marginBottom:14 }}>Use ▲▼ to reorder</div>
+      <h1 style={s.sectionTitle}>Rules</h1>
       <Panel title={editing?"Edit rule":"Add a rule"} open={!!editing}>
         <div><div style={s.label}>Title</div><input style={{...s.input,marginBottom:10}} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/></div>
         <div><div style={s.label}>Body</div><textarea rows={3} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))}/></div>
@@ -1286,25 +1136,16 @@ function RulesSection({ rules, showToast }) {
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
       </Panel>
-      <div style={{ fontSize:15, color:"var(--soft)", marginBottom:8 }}>⠿ Drag to reorder</div>
-      {sorted.map((r,ri)=>(
-        <div key={r.id} draggable
-          data-drag-idx={ri}
-          onDragStart={()=>ruleDragStart(ri)}
-          onDragEnter={()=>ruleDragEnter(ri)}
-          onDragEnd={()=>ruleDragEnd("rules")}
-          onTouchStart={ruleTouchStart(ri)}
-          onTouchMove={ruleTouchMove(ri)}
-          onTouchEnd={()=>ruleTouchEnd("rules")}
-          onDragOver={e=>e.preventDefault()}
-          style={{ ...s.card, padding:"12px 14px", cursor:"grab", opacity:dragOverRule===ri?0.5:1, borderColor:dragOverRule===ri?"rgba(var(--ink-rgb),0.4)":"rgba(var(--ink-rgb),0.08)" }}>
+      {sorted.length>1&&<SortHint/>}
+      <Sortable items={sorted} keyOf={r=>r.id} nameOf={r=>r.title} onSave={l=>saveOrder(l,"rules")}>{(r,ri,handle)=>(
+        <div style={{ ...s.card, background:"var(--panel)", padding:handle?"8px 14px 12px 6px":"12px 14px" }}>
           <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:5 }}>
-            <span data-drag-handle style={{ color:"var(--dim)", fontSize:20, cursor:"grab", padding:"4px 8px", touchAction:"none" }}>⠿</span>
+            {handle}
             <div style={{ flex:1, fontWeight:700 }}>{r.title}</div>
             <button style={s.btnGhost} onClick={()=>{setEditing(r.id);setForm({title:r.title,body:r.body,order:r.order});}}>Edit</button>
-            <button style={s.btnDanger} onClick={async()=>{await firestore.delete("rules",r.id);}}>✕</button>
+            <button style={s.btnDanger} aria-label={`Delete ${r.title}`} onClick={async()=>{if(await confirmAction({ title:`Delete "${r.title}"?`, message:"This can't be undone.", confirm:"Delete rule" }))await firestore.delete("rules",r.id);}}>✕</button>
           </div>
-          <div style={{ fontSize:16, color:"var(--soft)", lineHeight:1.4 }}>
+          <div style={{ fontSize:16, color:"var(--soft)", lineHeight:1.4, paddingLeft:handle?8:0 }}>
             {(r.body||"").split("\n").map((line,li)=>{
               const isBullet = line.trimStart().startsWith("-") || line.trimStart().startsWith("•");
               const text = isBullet ? line.trimStart().replace(/^[-•]\s*/,"") : line;
@@ -1318,7 +1159,7 @@ function RulesSection({ rules, showToast }) {
             })}
           </div>
         </div>
-      ))}
+      )}</Sortable>
     </div>
   );
 }
@@ -1411,7 +1252,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
 
   return (
     <div>
-      <div style={s.sectionTitle}>⛳ Hole-in-One Pool</div>
+      <h1 style={s.sectionTitle}>Hole-in-One Pool</h1>
 
       {/* Editable description */}
       <Panel title="Pool description">
@@ -1424,7 +1265,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
         <button style={{ ...s.btnFire, marginTop:8 }} onClick={async()=>{
           await firestore.update("meta","tournament",{holePoolDescription:poolDesc});
           showToast("Description saved!");
-        }}>Save Description</button>
+        }}>Save description</button>
       </Panel>
 
       {/* Running total */}
@@ -1440,7 +1281,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={editYear||""} onChange={e=>setEditYear(e.target.value)} placeholder={String(currentYear-1)}/></div>
           <div><div style={s.label}>Buy-In Per Player ($)</div><input style={s.input} type="number" step="1" value={editBuyIn} onChange={e=>setEditBuyIn(e.target.value)} placeholder="e.g. 20"/></div>
         </div>
-        <button style={{ ...s.btnFire, marginTop:12 }} onClick={addYear}>Save Year</button>
+        <button style={{ ...s.btnFire, marginTop:12 }} onClick={addYear}>Save year</button>
       </Panel>
 
       {/* Per-year opt-in toggles — collapsible */}
@@ -1612,7 +1453,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                       <div style={{ fontSize:15, color:"var(--soft)" }}>{w.year}{w.date?` · ${new Date(w.date).toLocaleDateString()}`:""}{(w.yearsWon||[]).length>0?` · won ${(w.yearsWon||[]).length} year${(w.yearsWon||[]).length>1?"s":""}`:""}</div>
                     </div>
                     <div style={{ fontSize:18, fontWeight:900, color:"var(--gold)" }}>${Math.round(w.amount||0)}</div>
-                    <button style={{ ...s.btnGhost, padding:"3px 8px", fontSize:15 }} onClick={()=>{setEditingWinner(realIdx);setEditWinnerForm({name:w.name,year:w.year,date:w.date?new Date(w.date).toISOString().split("T")[0]:""});}}>✏️</button>
+                    <button style={{ ...s.btnGhost, padding:"3px 8px", fontSize:15 }} onClick={()=>{setEditingWinner(realIdx);setEditWinnerForm({name:w.name,year:w.year,date:w.date?new Date(w.date).toISOString().split("T")[0]:""});}}>Edit</button>
                     <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:15 }} onClick={async()=>{
                       if(await confirmAction({ title:"Remove this winner?", message:"Its years go back into the pool.", confirm:"Remove winner" })) {
                         await commit({ wins: winners.filter((_,i2)=>i2!==realIdx) });
@@ -1788,7 +1629,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
 
   return (
     <div>
-      <div style={s.sectionTitle}>{{ settings:"⚙️ Settings", voting:"🏅 Voting", notifications:"🔔 Notifications" }[view]}</div>
+      <h1 style={s.sectionTitle}>{{ settings:"Settings", voting:"Voting", notifications:"Notifications" }[view]}</h1>
       {view==="settings"&&<>
       <Panel title="Tournament" note="Year, date, location and course" startOpen>
         <div style={s.grid2}>
@@ -1832,7 +1673,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
           </div>
         ) : (
           <label style={{ ...s.btnFire, cursor:uploadingImg?"default":"pointer", display:"inline-block", opacity:uploadingImg?0.6:1 }}>
-            {uploadingImg?"Uploading...":"Upload Image"}
+            {uploadingImg?"Uploading...":"Upload image"}
             <input type="file" accept="image/*" style={{ display:"none" }} disabled={uploadingImg} onChange={handleItsTimeUpload}/>
           </label>
         )}
@@ -1862,8 +1703,8 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
         <div>
           <div style={{ fontSize:15, color:"var(--soft)", marginBottom:10, lineHeight:1.4 }}>
             <strong style={{color:"var(--dim)"}}>HCP %</strong> — how much of the handicap difference applies to this format (100% = full strokes, 75% = common for 4-ball).&nbsp;
-            <strong style={{color:"var(--dim)"}}>Pts</strong> — default points awarded per win in this competition.&nbsp;
-            <strong style={{color:"var(--dim)"}}>Team?</strong> — whether this is a team format (affects odds model).
+            <strong style={{color:"var(--dim)"}}>Points</strong> — default points awarded per win in this competition.&nbsp;
+            <strong style={{color:"var(--dim)"}}>Team</strong> — whether this is a team format (affects odds model).
           </div>
           {(competitions||[]).length === 0 ? (
             <div style={{ fontSize:16, color:"var(--soft)" }}>No competitions set up yet — add them in the Competitions tab</div>
@@ -1876,56 +1717,36 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
             ];
             return (
             <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-              {/* Column headers */}
-              <div style={{ display:"flex", alignItems:"center", gap:8, padding:"0 12px" }}>
-                <div style={{ width:20 }}/>
-                <div style={{ flex:1 }}/>
-                <div style={{ width:75, textAlign:"center", fontSize:15, color:"var(--soft)" }}>HCP %</div>
-                <div style={{ width:84, textAlign:"center", fontSize:15, color:"var(--soft)" }}>Pts/Win</div>
-                <div style={{ width:60, textAlign:"center", fontSize:15, color:"var(--soft)" }}>Team?</div>
-              </div>
-              {orderedComps.map((c,ci) => {
+              {orderedComps.length>1&&<SortHint/>}
+              <Sortable items={orderedComps} keyOf={c=>c.id} nameOf={c=>c.name} onSave={l=>firestore.update("meta","tournament",{ compSettingsOrder:l.map(x=>x.id) })}>{(c,ci,handle) => {
                 const key = `hcpAllowance_${c.id}`;
                 const teamKey = `teamFormat_${c.id}`;
                 const ptsKey = `compPts_${c.id}`;
                 const val = form[key] ?? (meta?.hcpAllowances?.[c.id] || "");
                 const isTeam = form[teamKey] ?? (meta?.teamFormats?.[c.id] || false);
                 const ptsVal = form[ptsKey] ?? (meta?.compPts?.[c.id] || "");
-                const moveComp = async (fromIdx, toIdx) => {
-                  const newOrder = [...orderedComps];
-                  const [moved] = newOrder.splice(fromIdx, 1);
-                  newOrder.splice(toIdx, 0, moved);
-                  const orderIds = newOrder.map(x=>x.id);
-                  await firestore.update("meta","tournament",{ compSettingsOrder: orderIds });
-                };
                 return (
-                  <div key={c.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 12px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.07)", borderRadius:8 }}>
-                    <div style={{ display:"flex", flexDirection:"column", gap:1 }}>
-                      <button onClick={()=>ci>0&&moveComp(ci,ci-1)} disabled={ci===0}
-                        style={{ background:"none", border:"none", color:ci===0?"var(--faint)":"var(--dim)", cursor:ci===0?"default":"pointer", fontSize:15, lineHeight:1, padding:"1px 3px" }}>▲</button>
-                      <button onClick={()=>ci<orderedComps.length-1&&moveComp(ci,ci+1)} disabled={ci===orderedComps.length-1}
-                        style={{ background:"none", border:"none", color:ci===orderedComps.length-1?"var(--faint)":"var(--dim)", cursor:ci===orderedComps.length-1?"default":"pointer", fontSize:15, lineHeight:1, padding:"1px 3px" }}>▼</button>
-                    </div>
-                    <div style={{ flex:1, fontSize:16, fontWeight:600 }}>{c.icon||"🏅"} {c.name}</div>
-                    <div style={{ display:"flex", alignItems:"center", gap:4 }}>
-                      <input style={{ ...s.input, width:55, textAlign:"center" }} type="number" step="5" min="0" max="100"
+                  <div style={{ padding:"4px 10px 10px", marginBottom:6, background:"var(--panel)", border:"1px solid rgba(var(--ink-rgb),0.13)", borderRadius:10 }}>
+                    <div style={{ display:"flex", alignItems:"center", gap:4, minHeight:44, marginLeft:handle?-8:0, fontSize:16, fontWeight:700 }}>{handle}{c.icon||"🏅"} {c.name}</div>
+                    <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8 }}>
+                    <label style={{ display:"flex", alignItems:"center", gap:5, fontSize:16, color:"var(--soft)" }}>HCP %
+                      <input style={{ ...s.input, width:55, padding:"8px 4px", textAlign:"center" }} type="number" step="5" min="0" max="100"
                         value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}
                         placeholder="100"/>
-                      <span style={{ fontSize:15, color:"var(--soft)" }}>%</span>
-                    </div>
-                    <div style={{ display:"flex", alignItems:"center", gap:4 }}>
-                      <input style={{ ...s.input, width:64, textAlign:"center" }} type="text" inputMode="decimal"
+                    </label>
+                    <label style={{ display:"flex", alignItems:"center", gap:5, fontSize:16, color:"var(--soft)" }}>Points
+                      <input style={{ ...s.input, width:50, padding:"8px 4px", textAlign:"center" }} type="text" inputMode="decimal"
                         value={ptsVal} onChange={e=>setForm(f=>({...f,[ptsKey]:e.target.value}))}
                         placeholder="2"/>
-                      <span style={{ fontSize:15, color:"var(--soft)" }}>pts</span>
-                    </div>
-                    <button style={{ padding:"4px 10px", borderRadius:6, border:`1px solid ${isTeam?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.15)"}`, background:isTeam?"rgba(var(--good-rgb),0.15)":"rgba(var(--ink-rgb),0.05)", color:isTeam?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}
+                    </label>
+                    <button aria-pressed={!!isTeam} style={{ minHeight:40, padding:"4px 10px", borderRadius:8, border:`1px solid ${isTeam?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.15)"}`, background:isTeam?"rgba(var(--good-rgb),0.15)":"rgba(var(--ink-rgb),0.05)", color:isTeam?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}
                       onClick={()=>setForm(f=>({...f,[teamKey]:!isTeam}))}>
-                      {isTeam?"✓ Team":"Team?"}
+                      {isTeam?"✓ Team":"Team"}
                     </button>
+                    </div>
                   </div>
                 );
-              })}
+              }}</Sortable>
             </div>
             );
           })()}
@@ -1971,13 +1792,13 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
             ))}
           </div>
           <button style={{ ...s.btnGhost, marginBottom:12 }}
-            onClick={()=>setForm(f=>({...f,superlativeCategories:[...(f.superlativeCategories||[]),""]}))}>+ Add Category</button>
+            onClick={()=>setForm(f=>({...f,superlativeCategories:[...(f.superlativeCategories||[]),""]}))}>Add category</button>
           <button style={{ ...s.btnFire, width:"100%" }} onClick={async()=>{
             const cats = (form.superlativeCategories||[]).map(s=>s.trim()).filter(Boolean);
             await firestore.update("meta","tournament",{ superlativeCategories:cats });
             setForm(f=>({...f,superlativeCategories:cats}));
             showToast("Superlatives saved!");
-          }}>Save Superlatives</button>
+          }}>Save superlatives</button>
         </div>
       </div>
 

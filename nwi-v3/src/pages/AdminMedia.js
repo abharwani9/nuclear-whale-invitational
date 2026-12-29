@@ -120,7 +120,7 @@ export default function AdminMedia({ showToast }) {
       </div>
 
       <div style={s.card}>
-        <div style={{ fontSize:16, fontWeight:700, color:"var(--good)", marginBottom:14 }}>⬆ {mediaTab==="link"?"Add External Link":`Upload ${TYPE_LABELS[mediaTab]}`}</div>
+        <div style={{ fontSize:16, fontWeight:700, color:"var(--good)", marginBottom:14 }}>⬆ {mediaTab==="link"?"Add a link":`Upload ${TYPE_LABELS[mediaTab]}`}</div>
 
         {mediaTab==="link" ? (
           /* Link form */
@@ -132,7 +132,7 @@ export default function AdminMedia({ showToast }) {
               <div><div style={s.label}>Icon (emoji, optional)</div><input style={s.input} value={form.icon} onChange={e=>setForm(f=>({...f,icon:e.target.value}))} placeholder="🎵"/></div>
             </div>
             <div><div style={s.label}>Description (optional)</div><input style={s.input} value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="What is this link?"/></div>
-            <button style={{...s.btnFire,marginTop:14}} onClick={addLink}>+ Add Link</button>
+            <button style={{...s.btnFire,marginTop:14}} onClick={addLink}>Add link</button>
           </div>
         ) : (
           /* File upload form */
@@ -187,7 +187,7 @@ export default function AdminMedia({ showToast }) {
                 <div style={{ fontSize:15, color:"var(--text)", textAlign:"center" }}>{item.name}</div>
                 <button style={{...s.btnDanger,fontSize:15,padding:"3px 8px"}} onClick={()=>deleteMedia(item)} disabled={deleting===item.id}>{deleting===item.id?"...":"✕ Remove"}</button>
               </div>
-              {item.uploader!=="admin"&&<div style={{ position:"absolute", top:4, right:4, fontSize:15, background:"rgba(0,170,255,0.85)", color:"#fff", padding:"2px 5px", borderRadius:10, fontWeight:700 }}>PLAYER</div>}
+              {item.uploader!=="admin"&&<div style={{ position:"absolute", top:4, right:4, fontSize:15, background:"rgba(0,170,255,0.85)", color:"#fff", padding:"2px 5px", borderRadius:10, fontWeight:700 }}>Player</div>}
             </div>
           ))}
         </div>

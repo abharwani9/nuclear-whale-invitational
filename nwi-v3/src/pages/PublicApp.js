@@ -18,6 +18,7 @@ import { projectScore } from "../lib/projection";
 import { TEAM_IDS, addMatch, blankStats, cleanAssignments, hasClinched, isEliminated, leader, matchPlayers, matchSides, names, outcome, resultLabel, showPts, sideOf, teamTotals, teamsForYear, tidyStats, tint, winnerOf, wonTitle, yearPoints } from "../lib/teams";
 import { menuFor, menuPhase, page } from "../lib/menu";
 import { PRACTICE } from "../firebase/practice";
+import { notice } from "../components/ConfirmDialog";
 
 // Format a stored time for display. Accepts 24h "14:30" (from <input type=time>)
 // or legacy "2:30 PM" strings and always returns a friendly 12-hour label.
@@ -141,13 +142,13 @@ function SuperlativesTab({ meta, roster, drafts }) {
 
   const handleSubmit = async () => {
     const allAnswered = categories.every(c => selections[c]);
-    if (!allAnswered) { alert("Please vote in every category before submitting."); return; }
+    if (!allAnswered) { notice("Please vote in every category before submitting."); return; }
     setSubmitting(true);
     const { firestore } = await import("../firebase/hooks");
     try {
       await firestore.set("votes", deviceId, { votes: selections, submittedAt: new Date().toISOString(), deviceId });
       setSubmitted(true);
-    } catch(e) { alert("Your votes didn't save. Check your connection and that voting is still open, then try again."); }
+    } catch(e) { notice("Your votes didn't save. Check your connection and that voting is still open, then try again."); }
     setSubmitting(false);
   };
 
@@ -811,7 +812,7 @@ export default function PublicApp({ onGoAdmin }) {
                         {totalPtsAvail>0&&(
                           <div style={{ marginTop:12 }}>
                             {clinchedTeam===t.id ? (
-                              <div style={{ fontSize:16, fontWeight:700, color:"var(--good)" }}>🏆 CLINCHED!</div>
+                              <div style={{ fontSize:16, fontWeight:700, color:"var(--good)" }}>🏆 Clinched!</div>
                             ) : totals.left===0&&place===1 ? (
                               <div style={{ fontSize:16, fontWeight:700, color:"var(--gold)" }}>🤝 Tied for first</div>
                             ) : isEliminated(totals,t.id,teamIds) ? (
@@ -1294,7 +1295,7 @@ export default function PublicApp({ onGoAdmin }) {
                                         <div key={mmi} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"5px 8px", background:rowBg, borderRadius:6, marginBottom:3 }}>
                                           <span style={{ fontSize:15, color:"var(--soft)", fontWeight:600 }}>{lbl}</span>
                                           <span style={{ fontSize:15, fontWeight:700, color:res.color }}>{res.text}</span>
-                                          <span style={{ fontSize:15, color:"var(--soft)" }}>{pts}pts</span>
+                                          <span style={{ fontSize:15, color:"var(--soft)" }}>{pts} pts</span>
                                         </div>
                                       );
                                     })}

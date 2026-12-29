@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { firestore } from "../firebase/hooks";
 import Panel from "../components/Panel";
+import Sortable, { SortHint } from "../components/Sortable";
 import PickPlayers from "../components/PickPlayers";
 import MatchCard, { Faces } from "../components/MatchCard";
 import { confirmAction } from "../components/ConfirmDialog";
@@ -110,21 +111,19 @@ function Format({ round, name, comp, entries, others, T, roster, namesFor, compe
   );
 }
 
-// Rename, move and delete, kept out of the way until asked for.
-function Tools({ what, name, first, last, onRename, onMove, onDelete }) {
+// Rename and delete, kept out of the way until asked for.
+function Tools({ what, onRename, onDelete }) {
   const [open, setOpen] = useState(false);
   if (!open) return <button type="button" style={{ ...link, color: "var(--soft)" }} onClick={() => setOpen(true)}>{what} options</button>;
   return (
     <div style={{ ...row, margin: "4px 0" }}>
       <button type="button" style={btn} onClick={onRename}>Rename</button>
-      <button type="button" style={btn} disabled={first} aria-label={`Move ${name} up`} onClick={() => onMove(-1)}>↑</button>
-      <button type="button" style={btn} disabled={last} aria-label={`Move ${name} down`} onClick={() => onMove(1)}>↓</button>
       <button type="button" style={{ ...danger, marginLeft: "auto" }} onClick={onDelete}>Delete</button>
     </div>
   );
 }
 
-function Round({ round, rounds, competitions, T, roster, namesFor, meta, api, onEdit, onMove, showToast }) {
+function Round({ round, competitions, T, roster, namesFor, meta, api, onEdit, showToast }) {
   const list = api.getMatchups(round), formats = byFormat(list, competitions);
   const [chosen, setChosen] = useState(null), [more, setMore] = useState(false);
   const main = competitions.filter(c => c.section !== "side").sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -133,7 +132,7 @@ function Round({ round, rounds, competitions, T, roster, namesFor, meta, api, on
   const type = chosen !== null && known(chosen) ? chosen : formats.length ? formats[0].name : usual;
   const total = formats.reduce((n, f) => n + f.entries.length, 0), finished = formats.reduce((n, f) => n + f.entries.filter(done).length, 0);
   const inUse = [...formats.map(f => f.name), ...(type !== null && !formats.some(f => f.name === type) ? [type] : [])], free = main.map(c => c.name).filter(n => !inUse.includes(n)), all = !formats.length || more;
-  const at = rounds.findIndex(r => r.id === round.id), iconOf = (n) => competitions.find(c => c.name === n)?.icon || "🏅";
+  const iconOf = (n) => competitions.find(c => c.name === n)?.icon || "🏅";
   const chip = (n) => { const on = n === type, count = formats.find(f => f.name === n)?.entries.length; return <button key={n} type="button" aria-pressed={on} onClick={() => { setChosen(n); setMore(false); }} style={{ ...btn, border: `2px solid ${on ? "var(--gold)" : "rgba(var(--ink-rgb),0.16)"}`, background: on ? "rgba(var(--gold-rgb),0.18)" : "none" }}>{iconOf(n)} {n || "No match type"}{count ? <span style={{ color: "var(--soft)" }}> · {count}</span> : ""}</button>; };
 
   const remove = async () => {
@@ -149,7 +148,7 @@ function Round({ round, rounds, competitions, T, roster, namesFor, meta, api, on
       {!main.length && <div style={hint}>Add your match types under Competitions first.</div>}
       {type !== null && <Format key={type} round={round} T={T} roster={roster} namesFor={namesFor} competitions={competitions} meta={meta} api={api} showToast={showToast} name={type} entries={formats.find(f => f.name === type)?.entries || []} comp={competitions.find(c => c.name === type)} others={formats.filter(o => o.name !== type && o.name)}/>}
       <div style={{ marginTop: 10, paddingTop: 4, borderTop: "1px solid rgba(var(--ink-rgb),0.1)" }}>
-        <Tools what="Round" name={round.name} first={at === 0} last={at === rounds.length - 1} onRename={onEdit} onMove={by => onMove(at, by)} onDelete={remove}/>
+        <Tools what="Round" onRename={onEdit} onDelete={remove}/>
       </div>
     </Panel>
   );
@@ -176,10 +175,8 @@ export default function RoundsAdmin({ rounds, roster, drafts, competitions, meta
       showToast(editing ? "Saved" : `${name} added`); close();
     } catch (e) { showToast(e.message, true); }
   };
-  const move = async (i, by) => {
-    const next = [...sorted]; [next[i], next[i + by]] = [next[i + by], next[i]];
-    try { for (let k = 0; k < next.length; k++) if (next[k].order !== k * 10) await firestore.update("rounds", next[k].id, { order: k * 10 }); } catch (e) { showToast(e.message, true); }
-  };
+  const [sorting, setSorting] = useState(false);
+  const reorder = async (next) => { try { await Promise.all(next.map((r, i) => r.order === i * 10 ? null : firestore.update("rounds", r.id, { order: i * 10 }))); } catch (e) { showToast(e.message, true); } };
   const edit = (r) => { setEditing(r.id); setForm(r.type === "segment" ? { kind: "heading", name: r.label || "", day: "" } : { kind: "round", name: r.name || "", day: r.day || "Day 1" }); };
   const drop = async (r) => { if (await confirmAction({ title: `Delete "${r.label}"?`, message: "The rounds under it stay.", confirm: "Delete divider" })) await firestore.delete("rounds", r.id); };
 
@@ -187,14 +184,21 @@ export default function RoundsAdmin({ rounds, roster, drafts, competitions, meta
     <div>
       <h1 style={{ fontSize: 22, fontWeight: 800, marginBottom: 12 }}>Rounds and matchups</h1>
       {!T.list.some(t => namesFor(t.id).length) && <div style={{ ...hint, marginBottom: 12, color: "var(--gold)" }}>Nobody is on a team yet. Put players on teams under Teams first.</div>}
-      {sorted.map((r, i) => r.type === "segment" ? (
+      {sorting && <div style={{ marginBottom: 14 }}>
+        <SortHint/>
+        <Sortable items={sorted} keyOf={r => r.id} nameOf={r => r.name || r.label} onSave={reorder}>{(r, i, handle) => (
+          <div style={{ ...row, flexWrap: "nowrap", minHeight: 50, padding: "2px 12px 2px 4px", marginBottom: 6, borderRadius: 10, background: "var(--panel)", border: "1px solid rgba(var(--ink-rgb),0.13)", fontSize: 16, fontWeight: 700 }}>{handle}<span style={{ flex: 1 }}>{r.name || r.label}</span><span style={{ color: "var(--soft)" }}>{r.type === "segment" ? "Divider" : r.day}</span></div>
+        )}</Sortable>
+        <button type="button" style={{ ...fire, width: "100%" }} onClick={() => setSorting(false)}>Done</button>
+      </div>}
+      {!sorting && sorted.map(r => r.type === "segment" ? (
         <div key={r.id} style={{ ...row, margin: "16px 0 8px" }}>
           <div style={{ flex: 1, fontSize: 18, fontWeight: 800 }}>{r.label}</div>
-          <Tools what="Divider" name={r.label} first={i === 0} last={i === sorted.length - 1} onRename={() => edit(r)} onMove={by => move(i, by)} onDelete={() => drop(r)}/>
+          <Tools what="Divider" onRename={() => edit(r)} onDelete={() => drop(r)}/>
         </div>
-      ) : <Round key={r.id} round={r} rounds={sorted} competitions={competitions} T={T} roster={roster} namesFor={namesFor} meta={meta} api={api} showToast={showToast} onMove={move} onEdit={() => edit(r)}/>)}
+      ) : <Round key={r.id} round={r} competitions={competitions} T={T} roster={roster} namesFor={namesFor} meta={meta} api={api} showToast={showToast} onEdit={() => edit(r)}/>)}
 
-      {form ? (
+      {sorting ? null : form ? (
         <div ref={box} role="group" aria-label={title} style={{ padding: 14, marginTop: 14, borderRadius: 12, background: "var(--card)", border: "2px solid rgba(var(--gold-rgb),0.5)" }}>
           <div style={{ fontSize: 17, fontWeight: 800 }}>{title}</div>
           <div style={{ ...hint, margin: "2px 0 10px" }}>{f.kind === "round" ? "A round holds the matches." : "Just a label between rounds, such as Day 1 morning. It has no matches."}</div>
@@ -211,6 +215,7 @@ export default function RoundsAdmin({ rounds, roster, drafts, competitions, meta
         <div style={{ ...row, gap: 14, marginTop: 14 }}>
           <button type="button" style={{ ...fire, flex: 1 }} onClick={() => setForm(blank)}>+ Add {suggested}</button>
           <button type="button" style={{ ...link, color: "var(--soft)" }} onClick={() => setForm({ kind: "heading", name: "", day: "" })}>Add a divider</button>
+          {sorted.length > 1 && <button type="button" style={{ ...link, color: "var(--soft)" }} onClick={() => setSorting(true)}>Reorder</button>}
         </div>
       )}
     </div>
