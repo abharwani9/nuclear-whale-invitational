@@ -1,5 +1,5 @@
 // src/pages/PublicApp.js
-import { useState, useRef, useEffect, useMemo, Component } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { preload, useCollection, useDocument } from "../firebase/hooks";
 import Loading from "../components/Loading";
 import Panel from "../components/Panel";
@@ -9,6 +9,7 @@ import { bellWasOn, rememberBell, saveSignUp, savedSignUp, signUpDevice } from "
 import { messaging, getToken, onMessage, VAPID_KEY } from "../firebase/config";
 import MediaGallery from "./MediaGallery";
 import GolfTab from "./GolfTab";
+import ErrorBoundary from "../components/ErrorBoundary";
 import { justLeft, savedRound } from "../lib/golfsave";
 import MatchupsTab from "./MatchupsTab";
 import MockDraftTab from "./MockDraftTab";
@@ -64,22 +65,6 @@ function Confetti({ color }) {
       `}</style>
     </div>
   );
-}
-
-class ErrorBoundary extends Component {
-  constructor(props) { super(props); this.state = { error:null }; }
-  static getDerivedStateFromError(e) { return { error:e }; }
-  render() {
-    if (this.state.error) return (
-      <div style={{color:"var(--bad)",padding:20,fontFamily:"inherit",background:"var(--bg)",minHeight:"100vh"}}>
-        <h2 style={{marginBottom:10}}>App Error</h2>
-        <pre style={{whiteSpace:"pre-wrap",fontSize:16}}>{this.state.error?.message}</pre>
-        <pre style={{whiteSpace:"pre-wrap",fontSize:15,color:"var(--dim)",marginTop:10}}>{this.state.error?.stack}</pre>
-        <button onClick={()=>window.location.reload()} style={{marginTop:16,padding:"8px 16px",background:"#ff4500",border:"none",borderRadius:8,color:"#fff",cursor:"pointer"}}>Reload</button>
-      </div>
-    );
-    return this.props.children;
-  }
 }
 
 function BottomNav({ menu, tab, onSelect }) {

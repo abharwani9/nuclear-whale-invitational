@@ -1,6 +1,6 @@
 // src/golf3d/quirks.js
 // What powerups, traits and drinks do to a round. The round (r) is plain data, so it can be saved after every shot.
-import { HOLE, clamp, pathAt } from "./hole";
+import { HOLE, clamp, pathAt, surfaceAt } from "./hole";
 import { CLUBS, cleanLie, holeInOne, pathBounce, skillsFor, skipWater, stopAt, swing } from "./physics";
 import { POWERUPS } from "../lib/perks";
 
@@ -9,6 +9,12 @@ export const CART_PASSES = 0.38; // how often the cart girl drives past
 const CHIP_IN = 0.13; // a round has about 15 shots from close range, so this averages two chip-ins
 export const HUGE = 360; // yards to expect from Glamour Muscles
 export const scaresGoose = (perks) => perks.power === "quickdraw" || perks.traits.includes("holster");
+// Where the ball ends up once the goose is gone: always short grass. With none in reach, no goose turns up.
+export function gooseSpot(from) {
+  const mown = (p) => p && ["fairway", "fringe"].includes(surfaceAt(p.x, p.y)), to = cleanLie(from, 40); if (!mown(to)) return null;
+  const d = Math.hypot(to.x - from.x, to.y - from.y) || 1, deeper = { x: to.x + (to.x - from.x) / d * 2, y: to.y + (to.y - from.y) / d * 2 };
+  return mown(deeper) ? deeper : to; // clear of the edge, so it looks as good as it is
+}
 
 // About how many strokes a round each powerup and trait saves (minus) or costs, measured by playing thousands of holes.
 const WORTH = { vibes: 20, slicer: 5, bigdawg: 1, hungover: 1, rough: 2, bad: 2, tiger: -5, quickdraw: -2, chipin: -3, nodriver: -2, consistent: -11 };

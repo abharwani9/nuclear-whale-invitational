@@ -1,8 +1,8 @@
 /** @jest-environment node */
-import { HOLE, loadMap, seeded, setHole } from "./hole";
+import { HOLE, loadMap, seeded, setHole, surfaceAt } from "./hole";
 import { CLUBS, skillsFor, swing } from "./physics";
 import { lookOf } from "./looks";
-import { caddie, cartComes, cartVisit, drink, endHole, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, scaresGoose, skillsOf, startHole, takeShot } from "./quirks";
+import { caddie, cartComes, cartVisit, drink, endHole, gooseSpot, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, scaresGoose, skillsOf, startHole, takeShot } from "./quirks";
 import { perksOf } from "../lib/perks";
 
 const skills = skillsFor(20), wind = { x: 0, y: 0 }, club = id => CLUBS.find(c => c.id === id), tee = { x: 0, y: 0 }, far = (a, b = tee) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -33,6 +33,13 @@ test("a ball in the water can be played from a surfboard", () => {
     const next = swing({ from: shot.final, lie: "water", club: club("7I"), aim: Math.atan2(HOLE.pin.x - shot.final.x, HOLE.pin.y - shot.final.y), power: 1, miss: 0, skills, wind, random: () => 0.5 }); tried++;
     if (far(next.final, shot.final) < 20) short++; // under a sea cliff or behind a tree
   } } expect(tried).toBeGreaterThan(10); expect(short / tried).toBeLessThan(0.15);
+});
+test("the goose always leaves the ball on short grass, on every course, without moving it up the hole", () => {
+  const random = seeded(4); let rough = 0, moved = 0;
+  for (const place of ["owls", "lochmere", "pebble", "augusta", "standrews", "geneva", "wintonbury"]) for (let n = 1; n <= 18; n++) { setHole(place, n); for (let k = 0; k < 4; k++) {
+    const from = hit(begin("quickdraw"), { aim: random() * 0.5 - 0.25, power: 0.4 + random() * 0.6 }, k + 1).shot.final; if (surfaceAt(from.x, from.y) !== "rough") continue; rough++;
+    const to = gooseSpot(from); if (!to) continue; moved++; expect(["fairway", "fringe"]).toContain(surfaceAt(to.x, to.y)); expect(far(HOLE.pin, from) - far(HOLE.pin, to)).toBeLessThan(9);
+  } } expect(rough).toBeGreaterThan(30); expect(moved / rough).toBeGreaterThan(0.6);
 });
 test("Vibes are either decent or terrible", () => {
   const miss = { Good: [], Bad: [] }; for (let i = 0; i < 60; i++) { const { shot, notes } = hit(begin("vibes"), {}, i + 1); miss[notes[0][0].split(" ")[0]].push(Math.abs(shot.final.x)); }

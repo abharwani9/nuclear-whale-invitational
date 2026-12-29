@@ -692,7 +692,7 @@ function CompetitionsSection({ competitions, showToast }) {
       <div style={{flex:1}}>
         <div style={{fontSize:16,fontWeight:700}}>{c.name}</div>
         <div style={{display:"flex",gap:8,marginTop:3}}>
-          {c.isScramble&&<span style={{fontSize:15,color:"var(--gold)",background:"rgba(var(--gold-rgb),0.1)",padding:"1px 6px",borderRadius:4}}>🏌️ Scramble</span>}
+          {c.isScramble&&<span style={{fontSize:15,color:"var(--gold)",background:"rgba(var(--gold-rgb),0.1)",padding:"1px 6px",borderRadius:4}}>3 winners</span>}
         </div>
       </div>
       <button style={s.btnGhost} onClick={()=>{setEditing(c.id);setForm({name:c.name||"",icon:c.icon||"🏅",desc:c.desc||"",section:c.section||"main",isScramble:c.isScramble||false});}}>Edit</button>
@@ -725,10 +725,14 @@ function CompetitionsSection({ competitions, showToast }) {
             <input type="radio" checked={form.section==="side"} onChange={()=>setForm(f=>({...f,section:"side"}))}/>
             <span style={{color:"var(--dim)"}}>Side Competition</span>
           </label>
-          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
-            <input type="checkbox" checked={form.isScramble||false} onChange={e=>setForm(f=>({...f,isScramble:e.target.checked}))}/>
-            <span style={{color:"var(--gold)"}}>🏌️ Scramble with Front 9, Back 9 and 18 Holes results</span>
-          </label>
+          <div role="group" aria-label="Winners in each match">
+            <div style={{fontSize:16,fontWeight:700,marginBottom:6}}>Winners in each match</div>
+            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+              {[[false,"1 winner","One result per match"],[true,"3 winners","Front 9, Back 9 and 18 Holes"]].map(([on,name,note])=>{ const picked=!!form.isScramble===on; return (
+                <button key={name} type="button" aria-pressed={picked} onClick={()=>setForm(f=>({...f,isScramble:on}))} style={{minHeight:60,padding:"8px 10px",borderRadius:10,textAlign:"left",cursor:"pointer",fontFamily:"inherit",fontSize:16,color:"var(--text)",border:`2px solid ${picked?"var(--gold)":"rgba(var(--ink-rgb),0.16)"}`,background:picked?"rgba(var(--gold-rgb),0.14)":"none"}}><b>{name}</b><span style={{display:"block",fontSize:15,color:"var(--soft)"}}>{note}</span></button>
+              ); })}
+            </div>
+          </div>
         </div>
         <div style={{display:"flex",gap:8,marginTop:12}}>
           <button style={s.btnPrimary} onClick={save}>{editing?"Save":"Add"}</button>

@@ -2,6 +2,7 @@
 // The hole being played, cut from the real map of the course. loadMap() fetches a course, setHole() lays out
 // one hole, and everything else reads its shape. Units are yards. x is right, y is toward the green, height is up.
 import { COURSES } from "./courses";
+import { part } from "../lib/part";
 import JSMath from "./math";
 
 const Math = JSMath; // kept close by: looking it up is slow in the test runner, and this code does it millions of times
@@ -25,7 +26,7 @@ export function addMap(id, m) {
   map.house = (m.house || []).map(([kind, tall, r]) => ({ kind, tall: tall / 10, ring: unpack(r) })); map.road = (m.road || []).map(([wide, r]) => ({ wide: wide / 2, line: unpack(r) })); map.lot = (m.lot || []).map(unpack);
   MAPS[id] = map;
 }
-export async function loadMap(id) { if (!MAPS[id]) { const file = await import(`./maps/${id}.json`); addMap(id, file.default || file); } }
+export async function loadMap(id) { if (!MAPS[id]) { const file = await part(() => import(`./maps/${id}.json`)); addMap(id, file.default || file); } }
 
 // Smooth ground height anywhere on the course, in course coordinates.
 function landAt(map, x, y) {

@@ -1,19 +1,21 @@
 // src/pages/GolfTab.js
 // Play a Round: pick a course and a golfer, play in 3D, then post the score or don't.
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCollection, firestore } from "../firebase/hooks";
 import { TeamMark } from "../components/Teams";
 import { PLACES, ROUNDS, buildGolfers, leaderboard, makeRound, netToPar, teamRace } from "../lib/golf";
 import { POWERUPS } from "../lib/perks";
 import { tint } from "../lib/teams";
 import { dropRound, justLeft, keepRound, savedRound } from "../lib/golfsave";
+import { part } from "../lib/part";
+import { notice as tell } from "../components/ConfirmDialog";
 import Loading from "../components/Loading";
 import PostRound from "../components/PostRound";
 import { FoldRow } from "../components/Panel";
 
 // The 3D toolkit is large, so it only loads when someone tees off.
-const Golf3D = lazy(() => import("../golf3d/Golf3D"));
-const rules = () => Promise.all([import("../golf3d/quirks"), import("../golf3d/courses")]);
+const game = () => part(() => import("../golf3d/Golf3D"));
+const rules = () => part(() => Promise.all([import("../golf3d/quirks"), import("../golf3d/courses")]));
 const UNSAVED = "nwi_golf_unsaved";
 const SETUP = "nwi_golf_setup";
 const FINISHED = "nwi_golf_finished"; // a finished round still waiting for a yes or no
@@ -55,6 +57,14 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = overflow; };
   }, [playing]);
+
+  const [Golf3D, setGame] = useState(null);
+  useEffect(() => {
+    if (!playing || Golf3D) return;
+    let here = true;
+    game().then(m => here && setGame(() => m.default), () => { if (here) { keepRound(savedRound(), false); setPlaying(false); tell("Couldn't load the game", "Check your connection and tap Resume. Your round is saved."); } });
+    return () => { here = false; };
+  }, [playing, Golf3D]);
 
   const save = async (round) => {
     try {
@@ -185,9 +195,9 @@ export default function GolfTab({ T, roster, drafts, history, stats, year }) {
         </div>
       ))}
 
-      {playing && round && inRound && <Suspense fallback={<div style={{ position: "fixed", inset: 0, zIndex: 2500, background: "var(--bg)" }}><Loading text="Building the course…"/></div>}>
-        <Golf3D golfer={inRound} round={round} T={T} onSave={() => keepRound(round, true)} onDone={finish} onExit={leave}/>
-      </Suspense>}
+      {playing && round && inRound && (Golf3D
+        ? <Golf3D golfer={inRound} round={round} T={T} onSave={() => keepRound(round, true)} onDone={finish} onExit={leave}/>
+        : <div style={{ position: "fixed", inset: 0, zIndex: 2500, background: "var(--bg)" }}><Loading text="Building the course…"/></div>)}
       {finished && <PostRound round={finished} onPost={post} onSkip={() => setFinished(null)}/>}
     </div>
   );

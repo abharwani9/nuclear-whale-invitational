@@ -4,6 +4,7 @@ import PublicApp from "./pages/PublicApp";
 import AdminPanel from "./pages/AdminPanel";
 import AdminSignIn from "./pages/AdminSignIn";
 import ConfirmHost from "./components/ConfirmDialog";
+import ErrorBoundary from "./components/ErrorBoundary";
 import PracticeBar from "./components/PracticeBar";
 import { useAdmin } from "./firebase/useAdmin";
 import { FreshOnly } from "./firebase/hooks";
@@ -31,7 +32,7 @@ export default function App() {
       {page === "public" && <PublicApp onGoAdmin={goAdmin}/>}
       {/* The admin page only loads its data once the right account is signed in. */}
       {page === "admin" && (isAdmin
-        ? <FreshOnly.Provider value={true}><AdminPanel onBack={onBack}/></FreshOnly.Provider>
+        ? <FreshOnly.Provider value={true}><ErrorBoundary><AdminPanel onBack={onBack}/></ErrorBoundary></FreshOnly.Provider>
         : <AdminSignIn checking={checking} user={user} onBack={onBack}/>)}
     </>
   );

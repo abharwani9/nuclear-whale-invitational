@@ -6,7 +6,7 @@ import { BOX, BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, floatAt, heig
 import { lookOf } from "./looks";
 import { loadBody } from "./person";
 import { CLUBS, LIE, dropSpot, pickClub, powerToPin, preview, reach, readPutt, smartLine, downhillRush } from "./physics";
-import { CART_LINES, CHEER, HUGE, MENUS, RAGE, TRASH, betterLie, caddie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, scaresGoose, skillsOf, spend, startHole, takeShot } from "./quirks";
+import { CART_LINES, CHEER, HUGE, MENUS, RAGE, TRASH, betterLie, caddie, cartComes, cartVisit, drink, endHole, gooseSpot, mayPickUp, nearestClub, pickUpScore, powerButton, scaresGoose, skillsOf, spend, startHole, takeShot } from "./quirks";
 import { createScene } from "./scene";
 import { shotsBack, toPar } from "../lib/golf";
 
@@ -118,7 +118,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       if (c.kind === "rage") { man.act("rage", t); cam({ far: 2.7, up: 1.8 }); }
       if (c.kind === "hug") { man.act("hug", t); cam({ far: 3, off: 1.45, up: 1.6, mid: 1.1 }); }
       if (c.kind === "limp") { const v = Math.min(1, u * 1.15); c.x = c.a.x + (s.from.x - c.a.x) * v * 0.94; c.y = c.a.y + (s.from.y - c.a.y) * v * 0.94; world.stand(c.x, c.y, c.dir); man.act("limp", v < 1 ? t : 0); cam({ far: 4.2, off: 0.9 }); }
-      if (c.kind === "bang") { man.act("bang", t); if (t > 0.95 && !c.shot) { c.shot = true; sound("bang"); say("BANG! (into the air)", "The goose on the ball is gone. Clean lie.", 1700); } const v = Math.max(0, t - 1.05); world.prop("goose").put(s.from.x + 0.5 + v * 1.6, s.from.y + 0.4 - v * 0.8, v * v * 2.2, t); c.x = s.from.x - Math.sin(c.dir) * 1.1; c.y = s.from.y - Math.cos(c.dir) * 1.1; cam({ far: 5.6, off: 1.15, up: 2, mid: 1.25 }); }
+      if (c.kind === "bang") { man.act("bang", t); if (t > 0.95 && !c.shot) { c.shot = true; sound("bang"); say("BANG! (into the air)", "The goose is gone, and the ball hops onto the short grass.", 1700); } const v = Math.max(0, t - 1.05); world.prop("goose").put(s.from.x + 0.5 + v * 1.6, s.from.y + 0.4 - v * 0.8, v * v * 2.2, t); if (t > 1.05) { const k = Math.min(1, v / 1.1), x = s.from.x + (c.to.x - s.from.x) * k, y = s.from.y + (c.to.y - s.from.y) * k; world.ballAt({ x, y, z: up(x, y) + Math.sin(k * Math.PI) * 1.6 }); } c.x = s.from.x - Math.sin(c.dir) * 1.1; c.y = s.from.y - Math.cos(c.dir) * 1.1; cam({ far: 5.6, off: 1.15, up: 2, mid: 1.25 }); }
       if (c.kind === "whip") { const a = t * 3.6, k = 3.2, x = s.from.x + Math.cos(a) * k, y = s.from.y + Math.sin(a) * k; world.prop("cart").put(x, y, -a, t); world.seat(world.prop("cart")); man.act("drive", t); c.x = s.from.x; c.y = s.from.y; cam({ far: 9, off: 0.7, up: 3.4, mid: 0.6 }); }
       if (c.kind === "kick") { man.act("kick", t); if (t > 0.42) { const v = Math.min(1, (t - 0.42) / 0.45); world.ballAt({ x: s.from.x + (c.to.x - s.from.x) * v, y: s.from.y + (c.to.y - s.from.y) * v, z: up(s.from.x + (c.to.x - s.from.x) * v, s.from.y + (c.to.y - s.from.y) * v) }); } cam({ far: 3.6, off: 1, up: 1.4, mid: 0.6 }); }
       if (c.kind === "nap") { man.act("nap", t); cam({ far: 5.2, off: 1.5, up: 1.9, mid: 0.3 }); }
@@ -181,7 +181,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
         const past = shot.kind ? (Math.abs(s.miss) < 0.35 ? "Just bad luck." : s.miss > 0 ? "Struck late." : "Struck early.") : Math.abs(s.miss) > 0.55 && !s.putting && !s.hundred ? `Struck ${s.miss > 0 ? "late" : "early"}, so it went ${s.miss > 0 === !look.lefty ? "right" : "left"}.` : "";
         if (!shot.whiff) say({ top: "Topped it!", chunk: "Chunked it!", shank: "SHANK!" }[shot.kind] || LIE[s.lie].label, past || (good && has("trash") && Math.random() < 0.5 ? any(TRASH) : has("bad") && !good ? any(CHEER) : s.lie === "green" ? `${Math.round(left * 3)} feet to the hole` : `${Math.round(dist(old, s.from))} yards. ${Math.round(left)} to go`));
         if (good && has("rage")) act("rage");
-        if (scaresGoose(perks) && s.lie === "rough" && Math.random() < 0.45) { act("bang"); s.lie = "fairway"; }
+        if (scaresGoose(perks) && s.lie === "rough" && Math.random() < 0.45) { const to = gooseSpot(s.from); if (to) act("bang", { to }); }
         if (has("limp") && s.lie === "green") act("limp", { at: old });
       }
       if (s.strokes >= HOLE.par + 6) { s.picked = true; s.queue = []; return finish(false); }
