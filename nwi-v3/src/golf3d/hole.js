@@ -20,8 +20,9 @@ const digit = (c) => (c < 58 ? c - 48 : c < 91 && c > 64 ? c - 55 : c > 96 ? c -
 // Shapes are stored as steps of half a yard from corner to corner, heights as two letters per spot.
 export function addMap(id, m) {
   const land = new Float32Array(m.nx * m.ny); for (let i = 0; i < land.length; i++) land[i] = m.min + (digit(m.land.charCodeAt(i * 2)) * 64 + digit(m.land.charCodeAt(i * 2 + 1))) / 20;
-  const map = { x0: m.x0, y0: m.y0, nx: m.nx, ny: m.ny, land, lines: m.lines, sea: m.sea };
-  KINDS.forEach(k => { map[k] = m[k].map(rings => rings.map(r => { const pts = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; pts.push([x / 2, y / 2]); } return pts; })); });
+  const map = { x0: m.x0, y0: m.y0, nx: m.nx, ny: m.ny, land, lines: m.lines, sea: m.sea, span: m.span || [] }, unpack = (r) => { const pts = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; pts.push([x / 2, y / 2]); } return pts; };
+  KINDS.forEach(k => { map[k] = m[k].map(rings => rings.map(unpack)); });
+  map.house = (m.house || []).map(([kind, tall, r]) => ({ kind, tall: tall / 10, ring: unpack(r) })); map.road = (m.road || []).map(([wide, r]) => ({ wide: wide / 2, line: unpack(r) })); map.lot = (m.lot || []).map(unpack);
   MAPS[id] = map;
 }
 export async function loadMap(id) { if (!MAPS[id]) { const file = await import(`./maps/${id}.json`); addMap(id, file.default || file); } }
@@ -39,6 +40,8 @@ const boxOf = (rings) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const r of rin
 
 /* ---------- the hole ---------- */
 export let HOLE, GREEN, BUNKERS, PONDS, TREES, BOX, THEME, FAR;
+export let HOUSES, ROADS, LOTS, SPANS; // buildings (kind 0 house, 1 clubhouse, 2 large building, 3 shed), roads, car parks and footbridges, from the map
+let NEAR = []; // the buildings a ball could reach
 let ROUTE, PATH, ROLL, TEE, LOW; // LOW is the course height that counts as zero here
 let RX, RY, RW, RH, GX, GY, GW; // the grid of yards this hole is drawn on, and the coarser one for its height
 let fairs, own, others, sand, wets, lake, base; // yards inside each edge (negative is outside), one value per yard
@@ -106,6 +109,9 @@ export function height(x, y) {
 }
 export const floatAt = (x, y) => (surfaceAt(x, y) === "water" ? levelAt(x, y) : height(x, y)); // where a ball sits: on the ground, or floating
 export const topAt = (x, y) => Math.max(height(x, y), pondOut(x, y) < 5 ? levelAt(x, y) : -99); // the ground, or the water over it
+// Height of the highest roof at a spot, or -Infinity in the open. The camera uses it to stay out of buildings.
+export const roofAt = (x, y, by = 1.2) => HOUSES.reduce((top, { box: b, tall, ring }) => x > b[0] - by && x < b[2] + by && y > b[1] - by && y < b[3] + by ? Math.max(top, landHeight(...ring[0]) + tall + 5) : top, -Infinity);
+const inHouse = (x, y, by = 0) => NEAR.some(({ box: b, ring }) => x > b[0] - by && x < b[2] + by && y > b[1] - by && y < b[3] + by && (by > 0 || within([ring], x, y)));
 export function slope(x, y) {
   const e = 0.25;
   return { x: (height(x + e, y) - height(x - e, y)) / (2 * e), y: (height(x, y + e) - height(x, y - e)) / (2 * e) };
@@ -113,7 +119,7 @@ export function slope(x, y) {
 export function surfaceAt(x, y) {
   const green = greenIn(x, y); if (green >= 0) return "green";
   if (pondOut(x, y) < 5 && height(x, y) < levelAt(x, y)) return "water";
-  if (x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1) return "out";
+  if (x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1 || (NEAR.length && inHouse(x, y))) return "out";
   if (bunkerIn(x, y) >= 0) return "bunker";
   if (green >= -2.2) return "fringe";
   if (teeIn(x, y) >= 0) return "tee";
@@ -168,17 +174,25 @@ export function setHole(courseId, number) {
   HOLE.pathSide = way.s; PATH = wide.map((o, i) => { const y = -48 + i * 8; return [y, centerAt(y) + way.s * o]; });
   if (HOLE.id === "owls-6") { let near = 1e9; for (let y = 8; y < 200; y += 2) for (let x = -60; x < 60; x += 2) { const o = pondOut(x, y); if (o < -0.5 && o > -3 && Math.hypot(x, y) < near) { near = Math.hypot(x, y); HOLE.frog = { x, y }; } } }
 
+  const view = ([x, y]) => x > RX - 420 && x < RX + RW + 420 && y > RY - 420 && y < RY + RH + 420;
+  HOUSES = map.house.map(h => { const ring = h.ring.map(local); return { ...h, ring, box: boxOf([ring]) }; }).filter(h => view(h.ring[0]));
+  ROADS = map.road.map(r => ({ ...r, line: r.line.map(local) })).filter(r => r.line.some(view)); LOTS = map.lot.map(r => r.map(local)).filter(r => view(r[0]));
+  SPANS = map.span.map(([x, y, turn, long, kind]) => { const [u, v] = local([x, y]); return { x: u, y: v, turn: turn - Math.atan2(ux, uy), long, kind }; }).filter(s => s.x > BOX.x0 && s.x < BOX.x1 && s.y > BOX.y0 && s.y < BOX.y1);
+  NEAR = HOUSES.filter(({ box: b }) => b[2] > BOX.x0 && b[0] < BOX.x1 && b[3] > BOX.y0 && b[1] < BOX.y1);
   plant(rnd, turned.wood); FAR = { map, turned, world };
   return HOLE;
 }
 
+const onRoad = (x, y) => ROADS.some(({ line, wide }) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], dx = line[i][0] - ax, dy = line[i][1] - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(x - ax - dx * u, y - ay - dy * u) < wide / 2 + 2) return true; } return false; }) || LOTS.some(r => within([r], x, y));
+// The height of the ground anywhere in view, on this hole or past it.
+export function landHeight(x, y) { if (x > RX + 18 && x < RX + RW - 18 && y > RY + 18 && y < RY + RH - 18) return height(x, y); const [wx, wy] = FAR.world(x, y), h = landAt(FAR.map, wx, wy) - LOW; return (THEME.sea ? Math.max(1.3, h) : h) - 0.35; }
 // Trees stand where the map shows woods, with a few more scattered wherever nobody mows.
 function plant(rnd, woods) {
   TREES = []; const area = (BOX.x1 - BOX.x0 + 16) * (BOX.y1 - BOX.y0 + 10), tries = Math.min(9000, area / 14), gap = THEME.links ? 2.6 : 5.4 / THEME.trees, cells = {};
   for (let n = 0; n < tries && TREES.length < 1000; n++) {
     const x = BOX.x0 - 8 + rnd() * (BOX.x1 - BOX.x0 + 16), y = BOX.y0 - 1 + rnd() * (BOX.y1 - BOX.y0 + 10), wooded = woods.some(w => x > w.box[0] && x < w.box[2] && y > w.box[1] && y < w.box[3] && within(w.rings, x, y)), pick = rnd(), side = Math.abs(x - centerAt(y));
     if (!wooded && pick > THEME.stray * 0.5) continue;
-    if (Math.max(fairwayIn(x, y), greensIn(x, y), bunkerIn(x, y)) > (wooded ? -4 : -9) || pondOut(x, y) < 4 || side < (wooded ? 15 : 24) || Math.abs(x - pathAt(y)) < 3.5 || (y < 16 && side < 16)) continue;
+    if (Math.max(fairwayIn(x, y), greensIn(x, y), bunkerIn(x, y)) > (wooded ? -4 : -9) || pondOut(x, y) < 4 || side < (wooded ? 15 : 24) || Math.abs(x - pathAt(y)) < 3.5 || (y < 16 && side < 16) || inHouse(x, y, 3) || onRoad(x, y)) continue;
     const bush = !!THEME.links || (!!THEME.flowers && rnd() < 0.22), pine = !bush && rnd() < THEME.pines, tall = bush ? 1.6 + rnd() * 1.3 : pine ? (THEME.sea ? 8 : 12) + rnd() * 9 : 9 + rnd() * 6;
     const i = Math.floor(x / gap), j = Math.floor(y / gap); if (cells[`${i},${j}`]) continue; cells[`${i},${j}`] = true;
     TREES.push({ x, y, base: height(x, y) - (bush ? tall * 0.35 : 0), tall, bush, wide: tall * (bush ? 0.75 : pine ? 0.2 : 0.3), pine, tint: rnd(), turn: rnd() * 6.3 });
@@ -194,7 +208,7 @@ export function beyond(step = 15, more = 420) {
     const wood = !inner && !water && hit(turned.wood, x, y), kind = water ? "water" : wood ? "wood" : hit(turned.fairway, x, y) ? "fairway" : hit(turned.green, x, y) ? "green" : "rough";
     spots.push([x, y, inner ? h - 9 : h - 0.35, kind]);
     if (inner || x > RX + 20 && x < RX + RW - 20 && y > RY + 20 && y < RY + RH - 20 || kind !== "wood" && !(kind === "rough" && rnd() < THEME.stray * 0.45)) continue;
-    for (let k = 0; k < (kind === "wood" ? 2 : 1); k++) trees.push({ x: x + (rnd() - 0.5) * step, y: y + (rnd() - 0.5) * step, h: h - 0.6, tall: THEME.links ? 2 : 11 + rnd() * 9, pine: rnd() < THEME.pines, tint: rnd() });
+    for (let k = 0; k < (kind === "wood" ? 2 : 1); k++) { const t = { x: x + (rnd() - 0.5) * step, y: y + (rnd() - 0.5) * step, h: h - 0.6, tall: THEME.links ? 2 : 11 + rnd() * 9, pine: rnd() < THEME.pines, tint: rnd() }; if (!HOUSES.some(({ box: b }) => t.x > b[0] - 4 && t.x < b[2] + 4 && t.y > b[1] - 4 && t.y < b[3] + 4)) trees.push(t); }
   }
   return { spots, nx, ny, trees };
 }

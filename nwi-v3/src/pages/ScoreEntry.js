@@ -23,15 +23,15 @@ export default function ScoreEntry({ rounds, competitions, meta, T, showToast, o
   const visible = list.map(g => ({ ...g, rows: g.rows.filter(r => show === "all" || !r.m.winner) })).filter(g => g.rows.length);
   const filter = (id, label) => (
     <button onClick={() => setShow(id)} aria-pressed={show === id}
-      style={{ flex: 1, minHeight: 42, borderRadius: 10, border: `1px solid ${show === id ? "rgba(var(--ink-rgb),0.4)" : "rgba(var(--ink-rgb),0.12)"}`, background: show === id ? "rgba(var(--ink-rgb),0.12)" : "transparent", color: show === id ? "var(--text)" : "var(--soft)", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>{label}</button>
+      style={{ flex: 1, minHeight: 42, borderRadius: 10, border: `1px solid ${show === id ? "rgba(var(--ink-rgb),0.4)" : "rgba(var(--ink-rgb),0.12)"}`, background: show === id ? "rgba(var(--ink-rgb),0.12)" : "transparent", color: show === id ? "var(--text)" : "var(--soft)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>{label}</button>
   );
   const total = (t) => (
     <div key={t.id} style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 14, color: t.color, fontWeight: 700 }}><TeamMark team={t} size={14}/> {t.name}</div>
+      <div style={{ fontSize: 16, color: t.color, fontWeight: 700 }}><TeamMark team={t} size={14}/> {t.name}</div>
       <div style={{ fontSize: 36, fontWeight: 900, lineHeight: 1, color: t.color }}>{showPts(points[t.id])}</div>
     </div>
   );
-  const note = <div key="left" style={{ fontSize: 14, color: "var(--soft)", gridColumn: T.count === 3 ? "1 / -1" : undefined }}>{left}</div>;
+  const note = <div key="left" style={{ fontSize: 16, color: "var(--soft)", gridColumn: T.count === 3 ? "1 / -1" : undefined }}>{left}</div>;
 
   return (
     <div>
@@ -56,7 +56,7 @@ export default function ScoreEntry({ rounds, competitions, meta, T, showToast, o
 
       {visible.map(({ round, rows }) => (
         <section key={round.id} style={{ marginBottom: 22 }}>
-          <h2 style={{ fontSize: 17, fontWeight: 800, marginBottom: 8 }}>{round.name} <span style={{ fontWeight: 600, color: "var(--dim)" }}>{round.day}</span></h2>
+          <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 8 }}>{round.name} <span style={{ fontWeight: 600, color: "var(--dim)" }}>{round.day}</span></h2>
           {rows.map(({ m, index }) => {
             const sides = matchSides(m), three = sides.length > 2;
             const button = (r, partial) => {
@@ -69,7 +69,7 @@ export default function ScoreEntry({ rounds, competitions, meta, T, showToast, o
             const options = resultOptions(m, T);
             return (
               <div key={m.id || index} style={{ background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.09)", borderRadius: 14, padding: 12, marginBottom: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, color: "var(--soft)", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 16, color: "var(--soft)", marginBottom: 8 }}>
                   <span>{[m.competitionName, m.subLabel].filter(Boolean).join(" · ") || "Match"}</span>
                   <span>{showPts(matchupPoints(m, competitions, meta))} pts</span>
                 </div>

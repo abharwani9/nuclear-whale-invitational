@@ -7,7 +7,7 @@ const PHASES = [
   { id: "before", label: "Before the tournament" },
   { id: "during", label: "From tournament day" },
 ];
-const small = { minWidth: 44, minHeight: 44, borderRadius: 8, background: "rgba(var(--ink-rgb),0.06)", border: "1px solid rgba(var(--ink-rgb),0.16)", color: "var(--text)", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" };
+const small = { minWidth: 44, minHeight: 44, borderRadius: 8, background: "rgba(var(--ink-rgb),0.06)", border: "1px solid rgba(var(--ink-rgb),0.16)", color: "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" };
 
 export default function MenuAdmin({ meta, showToast }) {
   const live = menuPhase(meta);
@@ -39,7 +39,7 @@ export default function MenuAdmin({ meta, showToast }) {
   );
   const list = (title, ids, inBar) => (
     <section style={{ marginBottom: 20 }}>
-      <h2 style={{ fontSize: 17, fontWeight: 800 }}>{title}</h2>
+      <h2 style={{ fontSize: 18, fontWeight: 800 }}>{title}</h2>
       <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>{ids.map((id, i) => row(id, i, ids, inBar))}</ul>
     </section>
   );
@@ -55,7 +55,7 @@ export default function MenuAdmin({ meta, showToast }) {
           <button key={p.id} aria-pressed={phase === p.id} onClick={() => { setPhase(p.id); setNote(""); }}
             style={{ ...small, minHeight: 56, padding: "6px 8px", fontSize: 16, background: phase === p.id ? "rgba(var(--gold-rgb),0.14)" : small.background, border: `1px solid ${phase === p.id ? "var(--gold)" : "rgba(var(--ink-rgb),0.16)"}` }}>
             {p.label}
-            {live === p.id && <span style={{ display: "block", fontSize: 14, color: "var(--good)" }}>Showing now</span>}
+            {live === p.id && <span style={{ display: "block", fontSize: 16, color: "var(--good)" }}>Showing now</span>}
           </button>
         ))}
       </div>

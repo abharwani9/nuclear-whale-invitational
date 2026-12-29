@@ -16,7 +16,7 @@ export function FoldRow({ open, onToggle, title, note, icon, size = 17, style })
       {icon}
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: size, fontWeight: 800, lineHeight: 1.2 }}>{title}</span>
-        {note && <span style={{ display: "block", fontSize: 15, color: "var(--soft)", marginTop: 1, lineHeight: 1.3 }}>{note}</span>}
+        {note && <span style={{ display: "block", fontSize: 16, color: "var(--soft)", marginTop: 1, lineHeight: 1.3 }}>{note}</span>}
       </span>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, color: "var(--dim)", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s" }}><path d="M4 6.5l5 5 5-5"/></svg>
     </button>

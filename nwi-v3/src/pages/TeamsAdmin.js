@@ -10,7 +10,7 @@ import { matchPlayers, names, readTeams, teamsConfig, teamsForYear, tint } from 
 
 const btn = { minHeight: 44, padding: "8px 14px", borderRadius: 10, border: "1px solid rgba(var(--ink-rgb),0.2)", background: "rgba(var(--ink-rgb),0.05)", color: "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" };
 const field = { background: "rgba(var(--ink-rgb),0.07)", border: "1px solid rgba(var(--ink-rgb),0.16)", borderRadius: 8, color: "var(--text)", fontFamily: "inherit", fontSize: 16, padding: "9px 12px", minHeight: 44, width: "100%" };
-const soft = { fontSize: 15, color: "var(--soft)" };
+const soft = { fontSize: 16, color: "var(--soft)" };
 
 function TeamCard({ team, onSave, showToast }) {
   const [name, setName] = useState(team.name);
@@ -90,7 +90,7 @@ function YearTeams({ T, year, meta, rounds, sizes, showToast }) {
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
         {[2, 3].map(n => (
           <button key={n} aria-pressed={T.count === n} disabled={!meta} onClick={() => setCount(n)}
-            style={{ ...btn, minHeight: 52, fontSize: 17, background: T.count === n ? "rgba(var(--gold-rgb),0.14)" : btn.background, borderColor: T.count === n ? "var(--gold)" : "rgba(var(--ink-rgb),0.2)" }}>{n === 2 ? "Two teams" : "Three teams"}</button>
+            style={{ ...btn, minHeight: 52, fontSize: 18, background: T.count === n ? "rgba(var(--gold-rgb),0.14)" : btn.background, borderColor: T.count === n ? "var(--gold)" : "rgba(var(--ink-rgb),0.2)" }}>{n === 2 ? "Two teams" : "Three teams"}</button>
         ))}
       </div>
       {T.list.map(t => <TeamCard key={t.id} team={t} onSave={change => saveTeam(t.id, change)} showToast={showToast}/>)}

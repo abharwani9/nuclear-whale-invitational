@@ -21,4 +21,4 @@ const LOOKS = {
 };
 const PLAIN = { skin: "#d9a583", hair: "short", hairColor: "#3d2a1e", hat: "cap" };
 // custom is what admin chose in the player builder. It replaces the built-in look.
-export const lookOf = (name, custom) => { const base = LOOKS[String(name || "").trim().toLowerCase()] || PLAIN; return custom ? { ...base, ...custom } : base; };
+export const lookOf = (name, custom) => { const base = LOOKS[String(name || "").trim().toLowerCase()] || PLAIN; return { ...base, ...(custom || {}), who: String(name || "").trim().toLowerCase() }; }; // who keeps their face their own

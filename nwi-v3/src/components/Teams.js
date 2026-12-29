@@ -24,7 +24,7 @@ export function SideGrid({ ids, vs = "VS", gap = 10, style, children }) {
     <div style={{ display: "grid", gridTemplateColumns: ids.length === 2 ? "1fr auto 1fr" : `repeat(${ids.length},minmax(0,1fr))`, gap: ids.length === 2 ? gap : 6, alignItems: ids.length === 2 ? "center" : "stretch", ...style }}>
       {ids.map((id, i) => (
         <Fragment key={id}>
-          {i === 1 && ids.length === 2 && <div style={{ fontSize: 14, fontWeight: 900, color: "var(--dim)", textAlign: "center" }}>{vs}</div>}
+          {i === 1 && ids.length === 2 && <div style={{ fontSize: 16, fontWeight: 900, color: "var(--dim)", textAlign: "center" }}>{vs}</div>}
           {children(id)}
         </Fragment>
       ))}
@@ -45,13 +45,13 @@ export function MatchSides({ m, T, roster, strong = false, style }) {
             {names(m[id]).map((n, i) => (
               <div key={i} style={{ display: "flex", flexDirection: ids.length > 2 ? "column" : "row", alignItems: "center", justifyContent: "center", gap: ids.length > 2 ? 2 : 6, marginTop: i && roster ? 6 : 0 }}>
                 {roster && <Avatar name={n} roster={roster} size={28} color={team.color}/>}
-                <div style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.25, overflowWrap: "anywhere", color: strong || won ? team.color : "var(--soft)" }}>{n}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, lineHeight: 1.25, overflowWrap: "anywhere", color: strong || won ? team.color : "var(--soft)" }}>{n}</div>
               </div>
             ))}
             {won && (strong
-              ? <div style={{ fontSize: 13, fontWeight: 900, color: "#fff", background: team.color, borderRadius: 12, padding: "2px 10px", marginTop: 6, display: "inline-block" }}>🏆 WIN</div>
-              : <div style={{ fontSize: 13, color: team.color, marginTop: 5 }}>✓ WIN</div>)}
-            {o === "tie" && <div style={{ fontSize: 13, color: "var(--gold)", marginTop: 5 }}>Tie</div>}
+              ? <div style={{ fontSize: 15, fontWeight: 900, color: "#fff", background: team.color, borderRadius: 12, padding: "2px 10px", marginTop: 6, display: "inline-block" }}>🏆 WIN</div>
+              : <div style={{ fontSize: 15, color: team.color, marginTop: 5 }}>✓ WIN</div>)}
+            {o === "tie" && <div style={{ fontSize: 15, color: "var(--gold)", marginTop: 5 }}>Tie</div>}
           </div>
         );
       }}

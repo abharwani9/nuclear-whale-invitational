@@ -27,7 +27,7 @@ import { TEAM_IDS, emptySides, isResult, matchPlayers, matchSides, names, result
 import { MatchSides, Score, TeamMark } from "../components/Teams";
 
 function ResultButtons({ m, T, onPick, clear = false }) {
-  const look = (on, color) => ({ minHeight: 36, padding: "4px 10px", borderRadius: 8, border: `1px solid ${on ? color : "rgba(var(--ink-rgb),0.12)"}`, background: on ? tint(color, 0.18) : "none", color: on ? "var(--text)" : "var(--soft)", fontFamily: "inherit", fontSize: 14, fontWeight: 700, cursor: "pointer" });
+  const look = (on, color) => ({ minHeight: 36, padding: "4px 10px", borderRadius: 8, border: `1px solid ${on ? color : "rgba(var(--ink-rgb),0.12)"}`, background: on ? tint(color, 0.18) : "none", color: on ? "var(--text)" : "var(--soft)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" });
   return (
     <div style={{ display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center" }}>
       {resultOptions(m, T).map(o => { const on = isResult(m, o); return <button key={o.key} aria-pressed={on} onClick={() => onPick(o.winner, o.tied)} style={look(on, o.color)}>{o.label}</button>; })}
@@ -113,15 +113,15 @@ function useDragList(initialItems) {
 }
 
 const s = {
-  label:    { fontSize:13, color:"var(--dim)", marginBottom:6 },
-  input:    { background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:15, padding:"9px 12px", width:"100%", outline:"none" },
-  select:   { background:"var(--field)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:15, padding:"9px 12px", width:"100%", outline:"none" },
+  label:    { fontSize:15, color:"var(--soft)", marginBottom:6 },
+  input:    { background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:16, padding:"9px 12px", width:"100%", outline:"none" },
+  select:   { background:"var(--field)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:16, padding:"9px 12px", width:"100%", outline:"none" },
   card:     { background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.08)", borderRadius:12, padding:"18px 16px", marginBottom:10 },
   btnFire:  { padding:"9px 18px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" },
   btnPrimary:{ padding:"9px 18px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" },
   btnBlue:  { padding:"9px 18px", background:"linear-gradient(135deg,#0066cc,#00ccff)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" },
-  btnGhost: { padding:"8px 14px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer" },
-  btnDanger:{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:14, cursor:"pointer" },
+  btnGhost: { padding:"8px 14px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" },
+  btnDanger:{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:16, cursor:"pointer" },
   row:      { display:"flex", gap:8, alignItems:"center" },
   grid2:    { display:"grid", gridTemplateColumns:"1fr 1fr", gap:10 },
   sectionTitle: { fontSize:18, fontWeight:800, marginBottom:16 },
@@ -195,7 +195,7 @@ export default function AdminPanel({ onBack }) {
       <style>{`
         *{box-sizing:border-box;margin:0;padding:0;}
         button,select,a,input,[role="button"]{touch-action:manipulation;-webkit-tap-highlight-color:transparent;}
-        textarea{background:rgba(var(--ink-rgb),0.07);border:1px solid rgba(var(--ink-rgb),0.12);border-radius:8px;color:var(--text);font-family:'Barlow',sans-serif;font-size:15px;padding:9px 12px;width:100%;resize:vertical;}
+        textarea{background:rgba(var(--ink-rgb),0.07);border:1px solid rgba(var(--ink-rgb),0.12);border-radius:8px;color:var(--text);font-family:inherit;font-size:16px;padding:9px 12px;width:100%;resize:vertical;}
         .tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:92px;padding:12px 14px;border-radius:14px;background:rgba(var(--ink-rgb),0.045);border:1px solid rgba(var(--ink-rgb),0.1);color:var(--text);font-family:inherit;text-align:left;cursor:pointer;}
         .tile:active{background:rgba(var(--ink-rgb),0.1);}
         button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
@@ -206,7 +206,7 @@ export default function AdminPanel({ onBack }) {
           {section!=="home"&&<button style={{ ...s.btnGhost, minHeight:44, fontSize:16, color:"var(--text)" }} onClick={()=>go("home")}>← Menu</button>}
           <div style={{ flex:1, fontSize:19, fontWeight:800 }}>{section==="home"?"Admin":""}</div>
           <button style={{ ...s.btnGhost, minHeight:44, fontSize:16, color:"var(--text)" }} onClick={onBack}>Exit to app</button>
-          {rosterLoaded&&roster.length===0&&<button style={{ ...s.btnGhost, borderColor:"rgba(255,69,0,0.4)", color:"var(--fire)", fontSize:13 }} onClick={handleSeed} disabled={seeding}>{seeding?"Adding...":"Add starter data"}</button>}
+          {rosterLoaded&&roster.length===0&&<button style={{ ...s.btnGhost, borderColor:"rgba(255,69,0,0.4)", color:"var(--fire)", fontSize:15 }} onClick={handleSeed} disabled={seeding}>{seeding?"Adding...":"Add starter data"}</button>}
         </div>
       </div>
 
@@ -218,13 +218,13 @@ export default function AdminPanel({ onBack }) {
         {waiting && section!=="home" && <Loading/>}
         {section==="home" && GROUPS.map(group=>(
           <section key={group.name} style={{ marginBottom:22 }}>
-            <h2 style={{ fontSize:17, fontWeight:800, marginBottom:8 }}>{group.name}</h2>
+            <h2 style={{ fontSize:18, fontWeight:800, marginBottom:8 }}>{group.name}</h2>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(150px,1fr))", gap:8 }}>
               {group.items.map(item=>(
                 <button key={item.id} className="tile" onClick={()=>go(item.id)}>
                   <span aria-hidden="true" style={{ fontSize:22 }}>{item.icon}</span>
-                  <span style={{ fontSize:17, fontWeight:800 }}>{item.label}</span>
-                  <span style={{ fontSize:15, color:"var(--soft)" }}>{item.id==="score"&&matchCount?`${matchCount} to score`:item.hint}</span>
+                  <span style={{ fontSize:18, fontWeight:800 }}>{item.label}</span>
+                  <span style={{ fontSize:16, color:"var(--soft)" }}>{item.id==="score"&&matchCount?`${matchCount} to score`:item.hint}</span>
                 </button>
               ))}
             </div>
@@ -390,7 +390,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
   return (
     <div>
       <div style={s.sectionTitle}>👤 Master Roster</div>
-      <div style={{ fontSize:14, color:"var(--dim)", marginBottom:16, fontFamily:"'Barlow',sans-serif" }}>
+      <div style={{ fontSize:16, color:"var(--soft)", marginBottom:16 }}>
         All players who have ever played. Team assignments are done in <strong style={{ color:"var(--text)" }}>Draft / Teams</strong> per year.
       </div>
 
@@ -408,7 +408,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
             {/* Cropper modal */}
             {cropSrc&&(
               <div data-theme="dark" style={{ color:"#f1f5f9", position:"fixed", inset:0, background:"rgba(0,0,0,0.92)", zIndex:300, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:20 }}>
-                <div style={{ fontSize:14, color:"var(--dim)", marginBottom:12 }}>DRAG TO REPOSITION · SCROLL TO ZOOM</div>
+                <div style={{ fontSize:16, color:"var(--soft)", marginBottom:12 }}>DRAG TO REPOSITION · SCROLL TO ZOOM</div>
                 <div style={{ position:"relative", touchAction:"none" }}
                   onMouseDown={onMouseDown} onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={onMouseUp}
                   onTouchStart={e=>onMouseDown(e.touches[0])} onTouchMove={e=>onMouseMove(e.touches[0])} onTouchEnd={onMouseUp}
@@ -419,7 +419,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
                 {/* Zoom controls */}
                 <div style={{ display:"flex", gap:12, marginTop:16, alignItems:"center" }}>
                   <button onClick={()=>onZoom(-1)} style={{ width:40, height:40, borderRadius:"50%", background:"rgba(var(--ink-rgb),0.1)", border:"1px solid rgba(var(--ink-rgb),0.2)", color:"var(--text)", fontSize:20, cursor:"pointer", fontFamily:"inherit" }}>−</button>
-                  <div style={{ fontSize:14, color:"var(--dim)" }}>Zoom</div>
+                  <div style={{ fontSize:16, color:"var(--soft)" }}>Zoom</div>
                   <button onClick={()=>onZoom(1)} style={{ width:40, height:40, borderRadius:"50%", background:"rgba(var(--ink-rgb),0.1)", border:"1px solid rgba(var(--ink-rgb),0.2)", color:"var(--text)", fontSize:20, cursor:"pointer", fontFamily:"inherit" }}>+</button>
                 </div>
                 {progress!==null&&(
@@ -427,14 +427,14 @@ function RosterSection({ roster, drafts, T, showToast }) {
                     <div style={{ height:4, background:"rgba(var(--ink-rgb),0.1)", borderRadius:2, overflow:"hidden" }}>
                       <div style={{ height:"100%", width:`${progress}%`, background:"#ff4500", borderRadius:2, transition:"width 0.3s" }}/>
                     </div>
-                    <div style={{ fontSize:13, color:"var(--dim)", marginTop:4, textAlign:"center" }}>{progress}% uploading...</div>
+                    <div style={{ fontSize:15, color:"var(--soft)", marginTop:4, textAlign:"center" }}>{progress}% uploading...</div>
                   </div>
                 )}
                 <div style={{ display:"flex", gap:10, marginTop:16 }}>
                   <button style={{ padding:"10px 24px", background:"linear-gradient(135deg,#ff4500,#ff8c00)", border:"none", borderRadius:8, color:"#fff", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }} onClick={uploadCropped} disabled={uploading}>
                     {uploading?"Uploading...":"✓ Use This Photo"}
                   </button>
-                  <button style={{ padding:"10px 20px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:14, cursor:"pointer" }} onClick={()=>{setCropSrc(null);setCropFile(null);}}>
+                  <button style={{ padding:"10px 20px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:16, cursor:"pointer" }} onClick={()=>{setCropSrc(null);setCropFile(null);}}>
                     Cancel
                   </button>
                 </div>
@@ -476,7 +476,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
           {[...roster].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{ const k = perksOf(p.name, p.golf); return (
             <button key={p.id} type="button" onClick={()=>edit(p, true)} style={{ minHeight:52, padding:"8px 12px", borderRadius:10, border:"1px solid rgba(var(--ink-rgb),0.14)", background:"var(--card)", color:"var(--text)", fontFamily:"inherit", textAlign:"left", cursor:"pointer", lineHeight:1.3 }}>
               <b style={{ fontSize:16 }}>{p.name}</b> <span style={{ fontSize:16, color:"var(--gold)" }}>{POWERUPS[k.power]?.name || "No powerup yet"}</span>
-              <span style={{ display:"block", fontSize:15, color:"var(--soft)" }}>{k.traits.length ? k.traits.map(t=>TRAITS[t].name).join(", ") : "No hidden traits"}</span>
+              <span style={{ display:"block", fontSize:16, color:"var(--soft)" }}>{k.traits.length ? k.traits.map(t=>TRAITS[t].name).join(", ") : "No hidden traits"}</span>
             </button>); })}
         </div>
       </Panel>
@@ -490,7 +490,7 @@ function RosterSection({ roster, drafts, T, showToast }) {
             }
             <div style={{ flex:1 }}>
               <div style={{ fontSize:16, fontWeight:700 }}>{p.name}</div>
-              <div style={{ fontSize:13, color:"var(--dim)" }}>HCP {p.handicap}{p.hometown?` · ${p.hometown}`:""}</div>
+              <div style={{ fontSize:15, color:"var(--soft)" }}>HCP {p.handicap}{p.hometown?` · ${p.hometown}`:""}</div>
             </div>
             <div style={s.row}>
               <button style={s.btnGhost} onClick={()=>edit(p)}>Edit</button>
@@ -540,10 +540,10 @@ function SchedDayList({ items, showToast, setEditing, setForm }) {
         <div key={item.id}
           style={{ background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.08)", borderRadius:12, padding:"10px 12px", display:"flex", alignItems:"center", gap:10, marginBottom:6 }}>
           <span style={{ fontSize:16 }}>{item.icon}</span>
-          <span style={{ color:"var(--amber)", fontWeight:700, minWidth:70, fontSize:14 }}>{fmtTime(item.time)}</span>
-          <div style={{ flex:1 }}><div>{item.event}</div>{item.course&&<div style={{ fontSize:13, color:"var(--dim)" }}>📍 {item.course}</div>}</div>
-          <button style={{ padding:"8px 14px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:14, fontWeight:600, cursor:"pointer" }} onClick={()=>{setEditing(item.id);setForm({day:item.day,time:to24h(item.time),event:item.event,icon:item.icon||"",course:item.course||""});}}>Edit</button>
-          <button style={{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:14, cursor:"pointer" }} onClick={async()=>{await firestore.delete("schedule",item.id);}}>✕</button>
+          <span style={{ color:"var(--amber)", fontWeight:700, minWidth:70, fontSize:16 }}>{fmtTime(item.time)}</span>
+          <div style={{ flex:1 }}><div>{item.event}</div>{item.course&&<div style={{ fontSize:15, color:"var(--soft)" }}>📍 {item.course}</div>}</div>
+          <button style={{ padding:"8px 14px", background:"none", border:"1px solid rgba(var(--ink-rgb),0.2)", borderRadius:8, color:"var(--soft)", fontFamily:"inherit", fontSize:16, fontWeight:600, cursor:"pointer" }} onClick={()=>{setEditing(item.id);setForm({day:item.day,time:to24h(item.time),event:item.event,icon:item.icon||"",course:item.course||""});}}>Edit</button>
+          <button style={{ padding:"7px 12px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:16, cursor:"pointer" }} onClick={async()=>{await firestore.delete("schedule",item.id);}}>✕</button>
         </div>
       ))}
     </>
@@ -679,7 +679,7 @@ function ScheduleSection({ schedule, meta, showToast }) {
           </div>
           <div style={{ marginTop:10 }}>
             <div style={s.label}>Notes (check-in time, house code, parking, etc.)</div>
-            <textarea style={{ ...s.input, minHeight:70, resize:"vertical", fontFamily:"inherit", fontSize:14, lineHeight:1.5 }}
+            <textarea style={{ ...s.input, minHeight:70, resize:"vertical", fontFamily:"inherit", fontSize:16, lineHeight:1.4 }}
               value={accomm.notes}
               onChange={e=>setAccomm(a=>({...a,notes:e.target.value}))}
               placeholder="Check-in: 4pm&#10;House code: 1234&#10;Parking in driveway"/>
@@ -693,20 +693,20 @@ function ScheduleSection({ schedule, meta, showToast }) {
 
       {/* Day management */}
       <div style={{ ...s.card, marginBottom:14 }}>
-        <div style={{ fontSize:14, fontWeight:700, color:"var(--dim)", marginBottom:4 }}>Days</div>
-        <div style={{ fontSize:13, color:"var(--dim)", marginBottom:10 }}>Use ◀ ▶ to set the order days appear in the app.</div>
+        <div style={{ fontSize:16, fontWeight:700, color:"var(--dim)", marginBottom:4 }}>Days</div>
+        <div style={{ fontSize:15, color:"var(--soft)", marginBottom:10 }}>Use ◀ ▶ to set the order days appear in the app.</div>
         <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:10 }}>
           {allCurrentDays.map(day=>(
             <div key={day} style={{ display:"flex", alignItems:"center", gap:4 }}>
               {editingDayName===day
-                ? <input autoFocus style={{ ...s.input, width:120, fontSize:14, padding:"4px 8px" }} value={editingDayValue} onChange={e=>setEditingDayValue(e.target.value)}
+                ? <input autoFocus style={{ ...s.input, width:120, fontSize:16, padding:"4px 8px" }} value={editingDayValue} onChange={e=>setEditingDayValue(e.target.value)}
                     onKeyDown={e=>{ if(e.key==="Enter") renameDay(day,editingDayValue); if(e.key==="Escape") setEditingDayName(null); }}
                     onBlur={()=>renameDay(day,editingDayValue)}/>
                 : <div style={{ display:"flex", alignItems:"center", gap:4, padding:"4px 10px", background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:20 }}>
-                    <button onClick={()=>moveDay(day,-1)} title="Move earlier" style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:14, padding:"0 2px 0 0" }}>◀</button>
-                    <span style={{ fontSize:14, color:"var(--soft)" }}>{day}</span>
-                    <button onClick={()=>moveDay(day,1)} title="Move later" style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:14, padding:"0 0 0 2px" }}>▶</button>
-                    <button onClick={()=>{setEditingDayName(day);setEditingDayValue(day);}} style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:13, padding:"0 0 0 2px" }}>✏️</button>
+                    <button onClick={()=>moveDay(day,-1)} title="Move earlier" style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:16, padding:"0 2px 0 0" }}>◀</button>
+                    <span style={{ fontSize:16, color:"var(--soft)" }}>{day}</span>
+                    <button onClick={()=>moveDay(day,1)} title="Move later" style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:16, padding:"0 0 0 2px" }}>▶</button>
+                    <button onClick={()=>{setEditingDayName(day);setEditingDayValue(day);}} style={{ background:"none", border:"none", color:"var(--dim)", cursor:"pointer", fontSize:15, padding:"0 0 0 2px" }}>✏️</button>
                     <button onClick={async()=>{
                       const hasItems=schedule.some(i=>i.day===day);
                       if(hasItems&&!(await confirmAction({ title:`Delete "${day}" and all its events?`, confirm:"Delete day" }))) return;
@@ -714,14 +714,14 @@ function ScheduleSection({ schedule, meta, showToast }) {
                       const newDays2 = days.filter(d2=>d2!==day);
                       await saveDays(newDays2);
                       showToast(`"${day}" deleted`);
-                    }} style={{ background:"none", border:"none", color:"rgba(255,85,85,0.5)", cursor:"pointer", fontSize:13, padding:"0 0 0 2px" }}>✕</button>
+                    }} style={{ background:"none", border:"none", color:"rgba(255,85,85,0.5)", cursor:"pointer", fontSize:15, padding:"0 0 0 2px" }}>✕</button>
                   </div>
               }
             </div>
           ))}
         </div>
         <div style={{ display:"flex", gap:8 }}>
-          <input style={{ flex:1, ...s.input, fontSize:14 }} value={customDay} onChange={e=>setCustomDay(e.target.value)} placeholder="Add day (e.g. Friday, Saturday...)" onKeyDown={e=>e.key==="Enter"&&addCustomDay()}/>
+          <input style={{ flex:1, ...s.input, fontSize:16 }} value={customDay} onChange={e=>setCustomDay(e.target.value)} placeholder="Add day (e.g. Friday, Saturday...)" onKeyDown={e=>e.key==="Enter"&&addCustomDay()}/>
           <button style={s.btnFire} onClick={addCustomDay}>+ Add Day</button>
         </div>
       </div>
@@ -753,8 +753,8 @@ function ScheduleSection({ schedule, meta, showToast }) {
         return (
           <div key={day} style={{ marginBottom:16 }}>
             <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:8 }}>
-              <div style={{ fontSize:14, fontWeight:700, color:"var(--dim)" }}>{day}</div>
-              <div style={{ fontSize:13, color:"var(--dim)" }}>{items.length} event{items.length!==1?"s":""}</div>
+              <div style={{ fontSize:16, fontWeight:700, color:"var(--dim)" }}>{day}</div>
+              <div style={{ fontSize:15, color:"var(--soft)" }}>{items.length} event{items.length!==1?"s":""}</div>
             </div>
             <SchedDayList items={items} showToast={showToast} setEditing={setEditing} setForm={setForm}/>
           </div>
@@ -794,13 +794,13 @@ function CompetitionsSection({ competitions, showToast }) {
     <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",background:"var(--card)",border:"1px solid rgba(var(--ink-rgb),0.07)",borderRadius:8,marginBottom:6}}>
       <span style={{fontSize:20}}>{c.icon||"🏅"}</span>
       <div style={{flex:1}}>
-        <div style={{fontSize:14,fontWeight:700}}>{c.name}</div>
+        <div style={{fontSize:16,fontWeight:700}}>{c.name}</div>
         <div style={{display:"flex",gap:8,marginTop:3}}>
-          {c.isScramble&&<span style={{fontSize:13,color:"var(--gold)",background:"rgba(var(--gold-rgb),0.1)",padding:"1px 6px",borderRadius:4}}>🏌️ Scramble</span>}
-          <span style={{fontSize:13,color:c.section==="side"?"var(--dim)":"rgba(var(--good-rgb),0.7)",background:c.section==="side"?"rgba(var(--ink-rgb),0.04)":"rgba(var(--good-rgb),0.08)",padding:"1px 6px",borderRadius:4}}>{c.section==="side"?"Side":"Main Event"}</span>
+          {c.isScramble&&<span style={{fontSize:15,color:"var(--gold)",background:"rgba(var(--gold-rgb),0.1)",padding:"1px 6px",borderRadius:4}}>🏌️ Scramble</span>}
+          <span style={{fontSize:15,color:c.section==="side"?"var(--dim)":"rgba(var(--good-rgb),0.7)",background:c.section==="side"?"rgba(var(--ink-rgb),0.04)":"rgba(var(--good-rgb),0.08)",padding:"1px 6px",borderRadius:4}}>{c.section==="side"?"Side":"Main Event"}</span>
         </div>
       </div>
-      <button style={{...s.btnGhost,padding:"2px 6px",fontSize:15}} onClick={async()=>{
+      <button style={{...s.btnGhost,padding:"2px 6px",fontSize:16}} onClick={async()=>{
         const effSec=(s)=>s==="side"?"side":"main";
         const list=[...competitions].sort((a,b)=>(a.order??0)-(b.order??0)).filter(x=>effSec(x.section)===effSec(c.section));
         const ci=list.findIndex(x=>x.id===c.id);
@@ -810,7 +810,7 @@ function CompetitionsSection({ competitions, showToast }) {
         await firestore.update("competitions",aId,{order:bOrd});
         await firestore.update("competitions",bId,{order:aOrd});
       }}>↑</button>
-      <button style={{...s.btnGhost,padding:"2px 6px",fontSize:15}} onClick={async()=>{
+      <button style={{...s.btnGhost,padding:"2px 6px",fontSize:16}} onClick={async()=>{
         const effSec=(s)=>s==="side"?"side":"main";
         const list=[...competitions].sort((a,b)=>(a.order??0)-(b.order??0)).filter(x=>effSec(x.section)===effSec(c.section));
         const ci=list.findIndex(x=>x.id===c.id);
@@ -842,15 +842,15 @@ function CompetitionsSection({ competitions, showToast }) {
           </div>
         </div>
         <div style={{display:"flex",gap:12,marginTop:10,flexWrap:"wrap"}}>
-          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:14,cursor:"pointer"}}>
+          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
             <input type="radio" checked={form.section==="main"} onChange={()=>setForm(f=>({...f,section:"main"}))}/>
             <span style={{color:"rgba(var(--good-rgb),0.8)"}}>Main Event</span>
           </label>
-          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:14,cursor:"pointer"}}>
+          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
             <input type="radio" checked={form.section==="side"} onChange={()=>setForm(f=>({...f,section:"side"}))}/>
             <span style={{color:"var(--dim)"}}>Side Competition</span>
           </label>
-          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:14,cursor:"pointer"}}>
+          <label style={{display:"flex",alignItems:"center",gap:6,fontSize:16,cursor:"pointer"}}>
             <input type="checkbox" checked={form.isScramble||false} onChange={e=>setForm(f=>({...f,isScramble:e.target.checked}))}/>
             <span style={{color:"var(--gold)"}}>🏌️ Is Scramble (F9/B9/18H)</span>
           </label>
@@ -863,15 +863,15 @@ function CompetitionsSection({ competitions, showToast }) {
 
       {/* Main Events */}
       <div style={{marginBottom:20}}>
-        <div style={{fontSize:14,fontWeight:700,color:"rgba(var(--good-rgb),0.7)",marginBottom:8}}>⭐ Main Events</div>
-        {mainComps.length===0&&<div style={{fontSize:14,color:"var(--dim)"}}>No main events yet</div>}
+        <div style={{fontSize:16,fontWeight:700,color:"rgba(var(--good-rgb),0.7)",marginBottom:8}}>⭐ Main Events</div>
+        {mainComps.length===0&&<div style={{fontSize:16,color:"var(--dim)"}}>No main events yet</div>}
         {mainComps.map(c=><CompCard key={c.id} c={c}/>)}
       </div>
 
       {/* Side Competitions */}
       <div>
-        <div style={{fontSize:14,fontWeight:700,color:"var(--dim)",marginBottom:8}}>🎪 Side Competitions</div>
-        {sideComps.length===0&&<div style={{fontSize:14,color:"var(--dim)"}}>No side competitions yet</div>}
+        <div style={{fontSize:16,fontWeight:700,color:"var(--dim)",marginBottom:8}}>🎪 Side Competitions</div>
+        {sideComps.length===0&&<div style={{fontSize:16,color:"var(--dim)"}}>No side competitions yet</div>}
         {sideComps.map(c=><CompCard key={c.id} c={c}/>)}
       </div>
     </div>
@@ -951,28 +951,28 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
             note={<><Score points={yearPoints(h)} teams={H.list} show={showPts} gap={3}/>{matchCount>0&&` · ${matchCount} match${matchCount!==1?"es":""}`}{supCount>0&&` · 🏅 ${supCount}`}</>}>
               <div style={{ borderTop:`1px solid ${headerBorder}` }}>
                 <div style={{ ...s.row, padding:"10px 14px", flexWrap:"wrap" }}>
-                  {(h.location||h.course)&&<div style={{ flex:"1 1 100%", fontSize:15, color:"var(--soft)" }}>📍 {[h.course,h.location].filter(Boolean).join(" · ")}</div>}
+                  {(h.location||h.course)&&<div style={{ flex:"1 1 100%", fontSize:16, color:"var(--soft)" }}>📍 {[h.course,h.location].filter(Boolean).join(" · ")}</div>}
                   <button style={s.btnGhost} onClick={()=>{setEditing(h.id);setForm({year:h.year,winner:winnerOf(h)||"",notes:h.notes||"",location:h.location||"",course:h.course||"",...Object.fromEntries(TEAM_IDS.flatMap(id=>[[`${id}_pts`,h[`${id}_pts`]||""],[`${id}_captain`,h[`${id}_captain`]||""]]))});}}>Edit details</button>
                   <button style={{ ...s.btnDanger, marginLeft:"auto" }} onClick={async()=>{if(await confirmAction({ title:`Delete ${h.year} from History?`, message:"All its matches and awards are deleted too. This can't be undone.", confirm:`Delete ${h.year}` }))await firestore.delete("history",h.id);}}>Delete year</button>
                 </div>
 
                 {/* Notes */}
                 {h.notes&&(
-                  <div style={{ padding:"10px 16px", background:"var(--card)", borderBottom:"1px solid rgba(var(--ink-rgb),0.06)", fontSize:14, color:"var(--dim)", fontStyle:"italic" }}>
+                  <div style={{ padding:"10px 16px", background:"var(--card)", borderBottom:"1px solid rgba(var(--ink-rgb),0.06)", fontSize:16, color:"var(--soft)", fontStyle:"italic" }}>
                     {h.notes}
                   </div>
                 )}
 
                 {/* Draft info notice */}
                 {allYearPlayers.length===0&&(
-                  <div style={{ padding:"10px 16px", background:"rgba(var(--gold-rgb),0.06)", borderBottom:"1px solid rgba(var(--gold-rgb),0.1)", fontSize:14, color:"var(--gold)" }}>
+                  <div style={{ padding:"10px 16px", background:"rgba(var(--gold-rgb),0.06)", borderBottom:"1px solid rgba(var(--gold-rgb),0.1)", fontSize:16, color:"var(--gold)" }}>
                     ⚠️ No player list for {h.year} — add one under Teams, Other years, to get player dropdowns
                   </div>
                 )}
 
                 {/* Year in Review admin controls */}
                 <div style={{ padding:"12px 16px", background:"rgba(var(--gold-rgb),0.04)", borderBottom:"1px solid rgba(var(--gold-rgb),0.1)" }}>
-                  <div style={{ fontSize:14, fontWeight:700, color:"var(--gold)", marginBottom:10 }}>🏆 Year in Review</div>
+                  <div style={{ fontSize:16, fontWeight:700, color:"var(--gold)", marginBottom:10 }}>🏆 Year in Review</div>
                   <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                     <button style={{ padding:"7px 14px", background:"rgba(var(--gold-rgb),0.15)", border:"1px solid rgba(var(--gold-rgb),0.3)", borderRadius:8, color:"var(--gold)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }}
                       onClick={async()=>{
@@ -991,7 +991,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
                         showToast("Year in Review deleted.");
                       }}>🗑 Delete</button>}
                   </div>
-                  <div style={{ fontSize:13, color:"var(--dim)", marginTop:8 }}>
+                  <div style={{ fontSize:15, color:"var(--soft)", marginTop:8 }}>
                     {h.reviewData ? `Generated ${new Date(h.reviewData.generated).toLocaleDateString()}` : "Not generated yet"} · {h.reviewUnlocked ? "Visible to players" : "Hidden from players"}
                   </div>
                 </div>
@@ -1119,7 +1119,7 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
         </div>
       </div>
       <div style={{ display:"flex", gap:6, marginTop:10, flexWrap:"wrap", alignItems:"center" }}>
-        <div style={{ fontSize:13, color:"var(--dim)" }}>WINNER:</div>
+        <div style={{ fontSize:15, color:"var(--soft)" }}>WINNER:</div>
         <ResultButtons m={vals} T={T} onPick={(w,tied)=>setVals(v=>withResult(v,w,tied))}/>
       </div>
       <div style={{ ...s.row, marginTop:12 }}>
@@ -1132,20 +1132,20 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12 }}>
-        <div style={{ fontSize:14, fontWeight:700, color:"var(--dim)" }}>
+        <div style={{ fontSize:16, fontWeight:700, color:"var(--dim)" }}>
           ⚔️ Match Results <span style={{ color:"var(--dim)", fontWeight:400 }}>({(year.matches||[]).length})</span>
         </div>
         {!adding&&editingMi===null&&<div style={{ display:"flex", gap:6 }}>
           {(year.matches||[]).length>0&&(
-            <button style={{ ...s.btnDanger, fontSize:13, padding:"5px 10px" }} onClick={async()=>{
+            <button style={{ ...s.btnDanger, fontSize:15, padding:"5px 10px" }} onClick={async()=>{
               if(!(await confirmAction({ title:`Clear all ${(year.matches||[]).length} matches from ${year.year}?`, message:"This can't be undone.", confirm:"Clear all" }))) return;
               setLocalMatches([]);
               await saveAll([]);
               showToast("All results cleared");
             }}>🗑️ Clear All</button>
           )}
-          <button style={{ ...s.btnGhost, fontSize:13, padding:"5px 10px" }} onClick={()=>setAddingHeading(a=>!a)}>+ Subheading</button>
-          <button style={{ ...s.btnFire, fontSize:13, padding:"5px 12px" }} onClick={()=>setAdding(true)}>+ Add Match</button>
+          <button style={{ ...s.btnGhost, fontSize:15, padding:"5px 10px" }} onClick={()=>setAddingHeading(a=>!a)}>+ Subheading</button>
+          <button style={{ ...s.btnFire, fontSize:15, padding:"5px 12px" }} onClick={()=>setAdding(true)}>+ Add Match</button>
         </div>}
       </div>
 
@@ -1154,7 +1154,7 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
       {/* Add subheading UI */}
       {addingHeading&&(
         <div style={{ display:"flex", gap:8, marginBottom:10 }}>
-          <input autoFocus style={{ flex:1, background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.15)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:14, padding:"8px 10px", outline:"none" }}
+          <input autoFocus style={{ flex:1, background:"rgba(var(--ink-rgb),0.07)", border:"1px solid rgba(var(--ink-rgb),0.15)", borderRadius:8, color:"var(--text)", fontFamily:"inherit", fontSize:16, padding:"8px 10px", outline:"none" }}
             value={newHeading} onChange={e=>setNewHeading(e.target.value)} placeholder="Subheading (e.g. Round 1, Day 1...)"
             onKeyDown={e=>{ if(e.key==="Enter") addHeading(); if(e.key==="Escape") setAddingHeading(false); }}/>
           <button style={s.btnFire} onClick={addHeading}>Add</button>
@@ -1163,10 +1163,10 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
       )}
 
       {(year.matches||[]).length===0&&!adding&&(
-        <div style={{ fontSize:14, color:"var(--faint)", textAlign:"center", padding:"16px 0" }}>No matches yet — tap + Add Match</div>
+        <div style={{ fontSize:16, color:"var(--faint)", textAlign:"center", padding:"16px 0" }}>No matches yet — tap + Add Match</div>
       )}
 
-      <div style={{ fontSize:13, color:"var(--dim)", marginBottom:8 }}>⠿ Drag to reorder matches and subheadings</div>
+      <div style={{ fontSize:15, color:"var(--soft)", marginBottom:8 }}>⠿ Drag to reorder matches and subheadings</div>
       {localMatches.map((m,mi)=>(
         <div key={mi} draggable
           onDragStart={()=>matchDragStart(mi)}
@@ -1176,9 +1176,9 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
           {/* Subheading */}
           {m.type==="heading"&&(
             <div style={{ display:"flex", alignItems:"center", gap:8, marginTop:14, marginBottom:6 }}>
-              <div style={{ fontSize:14, fontWeight:800, color:"var(--soft)" }}>{m.label}</div>
+              <div style={{ fontSize:16, fontWeight:800, color:"var(--soft)" }}>{m.label}</div>
               <div style={{ flex:1, height:1, background:"rgba(var(--ink-rgb),0.1)" }}/>
-              <button style={{ ...s.btnDanger, padding:"2px 8px", fontSize:13 }} onClick={()=>{ const arr=localMatches.filter((_,i)=>i!==mi); setLocalMatches(arr); saveAll(arr); }}>✕</button>
+              <button style={{ ...s.btnDanger, padding:"2px 8px", fontSize:15 }} onClick={()=>{ const arr=localMatches.filter((_,i)=>i!==mi); setLocalMatches(arr); saveAll(arr); }}>✕</button>
             </div>
           )}
           {m.type!=="heading"&&editingMi===mi&&editForm
@@ -1189,12 +1189,12 @@ function MatchesEditor({ year, T, namesFor, competitions, showToast }) {
                 <div style={{ flex:1 }}>
                   <MatchSides m={m} T={T} style={{ marginBottom:8 }}/>
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
-                    {m.roundName&&<span style={{ fontSize:13, padding:"2px 8px", borderRadius:20, background:"rgba(var(--ink-rgb),0.06)", color:"var(--dim)" }}>🏅 {m.roundName}</span>}
-                    {m.pointsWorth>0&&<span style={{ fontSize:13, padding:"2px 8px", borderRadius:20, background:"rgba(var(--gold-rgb),0.08)", color:"var(--gold)" }}>{m.pointsWorth}pts</span>}
+                    {m.roundName&&<span style={{ fontSize:15, padding:"2px 8px", borderRadius:20, background:"rgba(var(--ink-rgb),0.06)", color:"var(--dim)" }}>🏅 {m.roundName}</span>}
+                    {m.pointsWorth>0&&<span style={{ fontSize:15, padding:"2px 8px", borderRadius:20, background:"rgba(var(--gold-rgb),0.08)", color:"var(--gold)" }}>{m.pointsWorth}pts</span>}
                     <div style={{ marginLeft:"auto", display:"flex", flexWrap:"wrap", gap:5, alignItems:"center" }}>
                       <ResultButtons m={m} T={T} onPick={(w,tied)=>updateWinnerOnly(mi,w,tied)}/>
-                      <button style={{ ...s.btnGhost, padding:"3px 10px", fontSize:13 }} onClick={()=>startEdit(mi)}>✏️ Edit</button>
-                      <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:13 }} onClick={()=>remove(mi)}>✕</button>
+                      <button style={{ ...s.btnGhost, padding:"3px 10px", fontSize:15 }} onClick={()=>startEdit(mi)}>✏️ Edit</button>
+                      <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:15 }} onClick={()=>remove(mi)}>✕</button>
                     </div>
                   </div>
                 </div>
@@ -1222,22 +1222,22 @@ function SuperlativesEditor({ year, allPlayers, showToast }) {
 
   return (
     <div>
-      <div style={{ fontSize:14, fontWeight:700, color:"var(--dim)", marginBottom:12 }}>
+      <div style={{ fontSize:16, fontWeight:700, color:"var(--dim)", marginBottom:12 }}>
         🏅 Superlatives / Awards
       </div>
       <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr auto", gap:8, marginBottom:10, alignItems:"end" }}>
         <div>
           <div style={s.label}>Award Name</div>
-          <input style={{ ...s.input, fontSize:14 }} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. MVP, Most Improved"/>
+          <input style={{ ...s.input, fontSize:16 }} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. MVP, Most Improved"/>
         </div>
         <div>
           <div style={s.label}>Player</div>
           {allPlayers.length>0
-            ? <select style={{ ...s.select, fontSize:14 }} value={player} onChange={e=>setPlayer(e.target.value)}>
+            ? <select style={{ ...s.select, fontSize:16 }} value={player} onChange={e=>setPlayer(e.target.value)}>
                 <option value="">— Select —</option>
                 {allPlayers.map(n=><option key={n}>{n}</option>)}
               </select>
-            : <input style={{ ...s.input, fontSize:14 }} value={player} onChange={e=>setPlayer(e.target.value)} placeholder="Player name"/>
+            : <input style={{ ...s.input, fontSize:16 }} value={player} onChange={e=>setPlayer(e.target.value)} placeholder="Player name"/>
           }
         </div>
         <button style={{ ...s.btnFire, padding:"9px 14px" }} onClick={add}>+ Add</button>
@@ -1245,11 +1245,11 @@ function SuperlativesEditor({ year, allPlayers, showToast }) {
       <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
         {(year.superlatives||[]).map((sup,si)=>(
           <div key={si} style={{ display:"flex", alignItems:"center", gap:5, padding:"4px 8px 4px 12px", background:"rgba(var(--gold-rgb),0.08)", border:"1px solid rgba(var(--gold-rgb),0.2)", borderRadius:20 }}>
-            <span style={{ fontSize:14 }}>🏅 <strong>{sup.title}:</strong> {sup.player}</span>
-            <button onClick={()=>remove(si)} style={{ background:"none", border:"none", color:"rgba(255,80,80,0.6)", cursor:"pointer", fontSize:15, paddingLeft:4, lineHeight:1 }}>✕</button>
+            <span style={{ fontSize:16 }}>🏅 <strong>{sup.title}:</strong> {sup.player}</span>
+            <button onClick={()=>remove(si)} style={{ background:"none", border:"none", color:"rgba(255,80,80,0.6)", cursor:"pointer", fontSize:16, paddingLeft:4, lineHeight:1 }}>✕</button>
           </div>
         ))}
-        {(year.superlatives||[]).length===0&&<div style={{ fontSize:14, color:"var(--faint)" }}>No awards yet</div>}
+        {(year.superlatives||[]).length===0&&<div style={{ fontSize:16, color:"var(--faint)" }}>No awards yet</div>}
       </div>
     </div>
   );
@@ -1277,7 +1277,7 @@ function RulesSection({ rules, showToast }) {
   return (
     <div>
       <div style={s.sectionTitle}>📋 Rules</div>
-      <div style={{ fontSize:14, color:"var(--dim)", marginBottom:14 }}>Use ▲▼ to reorder</div>
+      <div style={{ fontSize:16, color:"var(--soft)", marginBottom:14 }}>Use ▲▼ to reorder</div>
       <Panel title={editing?"Edit rule":"Add a rule"} open={!!editing}>
         <div><div style={s.label}>Title</div><input style={{...s.input,marginBottom:10}} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))}/></div>
         <div><div style={s.label}>Body</div><textarea rows={3} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))}/></div>
@@ -1286,7 +1286,7 @@ function RulesSection({ rules, showToast }) {
           {editing&&<button style={s.btnGhost} onClick={()=>{setEditing(null);setForm(blank);}}>Cancel</button>}
         </div>
       </Panel>
-      <div style={{ fontSize:13, color:"var(--dim)", marginBottom:8 }}>⠿ Drag to reorder</div>
+      <div style={{ fontSize:15, color:"var(--soft)", marginBottom:8 }}>⠿ Drag to reorder</div>
       {sorted.map((r,ri)=>(
         <div key={r.id} draggable
           data-drag-idx={ri}
@@ -1304,7 +1304,7 @@ function RulesSection({ rules, showToast }) {
             <button style={s.btnGhost} onClick={()=>{setEditing(r.id);setForm({title:r.title,body:r.body,order:r.order});}}>Edit</button>
             <button style={s.btnDanger} onClick={async()=>{await firestore.delete("rules",r.id);}}>✕</button>
           </div>
-          <div style={{ fontSize:14, color:"var(--dim)", lineHeight:1.5, fontFamily:"'Barlow',sans-serif" }}>
+          <div style={{ fontSize:16, color:"var(--soft)", lineHeight:1.4 }}>
             {(r.body||"").split("\n").map((line,li)=>{
               const isBullet = line.trimStart().startsWith("-") || line.trimStart().startsWith("•");
               const text = isBullet ? line.trimStart().replace(/^[-•]\s*/,"") : line;
@@ -1416,7 +1416,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
       {/* Editable description */}
       <Panel title="Pool description">
         <textarea
-          style={{ ...s.input, width:"100%", minHeight:72, resize:"vertical", fontFamily:"inherit", fontSize:14, lineHeight:1.5 }}
+          style={{ ...s.input, width:"100%", minHeight:72, resize:"vertical", fontFamily:"inherit", fontSize:16, lineHeight:1.4 }}
           value={poolDesc}
           onChange={e=>setPoolDesc(e.target.value)}
           placeholder="Describe the pool rules, how it works, etc."
@@ -1429,9 +1429,9 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
 
       {/* Running total */}
       <div style={{ ...s.card, background:"rgba(var(--good-rgb),0.06)", borderColor:"rgba(var(--good-rgb),0.2)", textAlign:"center", marginBottom:16 }}>
-        <div style={{ fontSize:14, color:"var(--dim)", marginBottom:6 }}>💰 Total Pool (Outstanding)</div>
+        <div style={{ fontSize:16, color:"var(--soft)", marginBottom:6 }}>💰 Total Pool (Outstanding)</div>
         <div style={{ fontSize:52, fontWeight:900, color:"var(--good)", lineHeight:1 }}>${Math.round(runningTotal)}</div>
-        <div style={{ fontSize:14, color:"var(--dim)", marginTop:6 }}>${Math.round(totalContributed)} contributed · ${Math.round(totalPaidOut)} paid out</div>
+        <div style={{ fontSize:16, color:"var(--soft)", marginTop:6 }}>${Math.round(totalContributed)} contributed · ${Math.round(totalPaidOut)} paid out</div>
       </div>
 
       {/* Add historical year */}
@@ -1452,8 +1452,8 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
             title={<>{entry.year}{isCurrentYear&&" (this year)"}{won&&<span style={{ color:"var(--gold)", marginLeft:8 }}>🏆 Won</span>}</>}
             note={`$${entry.buyIn||0} each · ${(entry.optedIn||[]).length} players · $${layerOf(entry)}`}>
               <div style={{ marginTop:12 }}>
-                {won&&<div style={{ fontSize:14, color:"var(--gold)", marginBottom:8 }}>🏆 This year was won — editing opt-ins here will recompute the winner's payout.</div>}
-                {!entry.buyIn&&!won&&<div style={{ fontSize:14, color:"var(--gold)", marginBottom:8 }}>⚠️ Set a buy-in amount first</div>}
+                {won&&<div style={{ fontSize:16, color:"var(--gold)", marginBottom:8 }}>🏆 This year was won — editing opt-ins here will recompute the winner's payout.</div>}
+                {!entry.buyIn&&!won&&<div style={{ fontSize:16, color:"var(--gold)", marginBottom:8 }}>⚠️ Set a buy-in amount first</div>}
                 <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
                   {sortedRoster.map(p=>{
                     const inPool = (entry.optedIn||[]).includes(p.name);
@@ -1461,9 +1461,9 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                       <div key={p.id} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", background:inPool?"rgba(var(--good-rgb),0.07)":"rgba(var(--ink-rgb),0.02)", border:`1px solid ${inPool?"rgba(var(--good-rgb),0.2)":"rgba(var(--ink-rgb),0.06)"}`, borderRadius:8 }}>
                         {p.photoURL?<img src={p.photoURL} alt={p.name} style={{ width:28, height:28, borderRadius:"50%", objectFit:"cover" }}/>:<div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(var(--ink-rgb),0.06)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:14 }}>{p.name?.[0]}</div>}
                         <div style={{ flex:1 }}>
-                          <div style={{ fontSize:14, fontWeight:600 }}>{p.name}</div>
+                          <div style={{ fontSize:16, fontWeight:600 }}>{p.name}</div>
                         </div>
-                        {inPool&&<div style={{ fontSize:13, color:"var(--good)" }}>${entry.buyIn||0}{(entry.late||[]).some(l=>l.name===p.name)?" late":""}</div>}
+                        {inPool&&<div style={{ fontSize:15, color:"var(--good)" }}>${entry.buyIn||0}{(entry.late||[]).some(l=>l.name===p.name)?" late":""}</div>}
                         <button onClick={()=>togglePlayer(p.name, entry.year)}
                           style={{ padding:"4px 12px", borderRadius:8, border:`1px solid ${inPool?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.12)"}`, background:inPool?"rgba(var(--good-rgb),0.12)":"none", color:inPool?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }}>
                           {inPool?"✓ In":"Out"}
@@ -1485,13 +1485,13 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
 
       {behind.length>0&&(
         <Panel title="Catch up on skipped years" note={`${behind.length} ${behind.length===1?"player":"players"} skipped at least one`}>
-          <div style={{ fontSize:15, color:"var(--soft)", marginBottom:10 }}>Tap a year once they've paid for it. Their money goes into that year's pot, and they can win it. If they don't buy it, they can't.</div>
+          <div style={{ fontSize:16, color:"var(--soft)", marginBottom:10 }}>Tap a year once they've paid for it. Their money goes into that year's pot, and they can win it. If they don't buy it, they can't.</div>
           {behind.map(p=>{
             const years = pool.skipped(p.name);
             return (
               <div key={p.id||p.name} style={{ padding:"10px 0", borderTop:"1px solid rgba(var(--ink-rgb),0.08)" }}>
                 <div style={{ fontSize:16, fontWeight:700 }}>{p.name}</div>
-                <div style={{ fontSize:15, color:"var(--soft)", marginBottom:6 }}>Could win ${couldWin(p.name)} now, ${couldWin(p.name)+pool.adds(p.name)} caught up</div>
+                <div style={{ fontSize:16, color:"var(--soft)", marginBottom:6 }}>Could win ${couldWin(p.name)} now, ${couldWin(p.name)+pool.adds(p.name)} caught up</div>
                 <div style={{ display:"flex", flexWrap:"wrap", gap:6 }}>
                   {years.map(e=><button key={e.year} type="button" style={s.btnGhost} onClick={()=>buySkipped(p.name,[e.year])}>{e.year}: ${e.buyIn}</button>)}
                   {years.length>1&&<button type="button" style={s.btnGhost} onClick={()=>buySkipped(p.name,years.map(e=>e.year))}>All: ${pool.owes(p.name)}</button>}
@@ -1505,18 +1505,18 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
       {/* Player standings — bought in vs. potential winnings */}
       {standings.length>0&&(
         <Panel title="Player standings" note={`${standings.length} players`}>
-          <div style={{ fontSize:13, color:"var(--dim)", marginBottom:12 }}>What each player has put in, and what they'd win if they aced now (full pot from their opted-in years).</div>
+          <div style={{ fontSize:15, color:"var(--soft)", marginBottom:12 }}>What each player has put in, and what they'd win if they aced now (full pot from their opted-in years).</div>
           <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
             {standings.map(p=>(
               <div key={p.name} style={{ display:"flex", alignItems:"center", gap:10, padding:"8px 10px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.06)", borderRadius:8 }}>
                 {p.photoURL?<img src={p.photoURL} alt={p.name} style={{ width:28, height:28, borderRadius:"50%", objectFit:"cover" }}/>:<div style={{ width:28, height:28, borderRadius:"50%", background:"rgba(var(--ink-rgb),0.06)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, fontSize:14 }}>{p.name?.[0]}</div>}
-                <div style={{ flex:1, fontSize:14, fontWeight:600 }}>{p.name}</div>
+                <div style={{ flex:1, fontSize:16, fontWeight:600 }}>{p.name}</div>
                 <div style={{ textAlign:"right", minWidth:70 }}>
-                  <div style={{ fontSize:13, color:"var(--dim)" }}>in ${p.boughtIn}</div>
+                  <div style={{ fontSize:15, color:"var(--soft)" }}>in ${p.boughtIn}</div>
                 </div>
                 <div style={{ textAlign:"right", minWidth:80 }}>
                   <div style={{ fontSize:16, fontWeight:900, color:"var(--good)" }}>${p.couldWin}</div>
-                  <div style={{ fontSize:13, color:"var(--dim)" }}>could win</div>
+                  <div style={{ fontSize:15, color:"var(--soft)" }}>could win</div>
                 </div>
               </div>
             ))}
@@ -1527,12 +1527,12 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
       {/* Record winner — toggle with year selector */}
       <div style={s.card}>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between" }}>
-          <div style={{ fontSize:15, fontWeight:700, color:"var(--gold)" }}>🏆 Record Hole-in-One Winner</div>
-          <button style={{ ...s.btnGhost, fontSize:13 }} onClick={()=>setShowWinner(w=>!w)}>{showWinner?"Cancel":"Record Winner"}</button>
+          <div style={{ fontSize:16, fontWeight:700, color:"var(--gold)" }}>🏆 Record Hole-in-One Winner</div>
+          <button style={{ ...s.btnGhost, fontSize:15 }} onClick={()=>setShowWinner(w=>!w)}>{showWinner?"Cancel":"Record Winner"}</button>
         </div>
         {showWinner&&(
           <div style={{ marginTop:14 }}>
-            <div style={{ fontSize:14, color:"var(--dim)", marginBottom:12 }}>
+            <div style={{ fontSize:16, color:"var(--soft)", marginBottom:12 }}>
               The winner takes the full pot from every year they opted into (up to the ace year) that hasn't already been won. Those years are then locked.
             </div>
             <div style={s.grid2}>
@@ -1551,7 +1551,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
               </div>
             </div>
             {winnerName&&(
-              <div style={{ fontSize:14, color:"var(--good)", marginTop:8 }}>
+              <div style={{ fontSize:16, color:"var(--good)", marginTop:8 }}>
                 {winnerName} would win <b>${Math.round(previewTake)}</b>{previewTake<runningTotal?` · $${Math.round(runningTotal-previewTake)} rolls over`:" · takes the whole pot"}
               </div>
             )}
@@ -1609,11 +1609,11 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                     <div style={{ fontSize:20 }}>⛳</div>
                     <div style={{ flex:1 }}>
                       <div style={{ fontWeight:700 }}>{w.name}</div>
-                      <div style={{ fontSize:13, color:"var(--dim)" }}>{w.year}{w.date?` · ${new Date(w.date).toLocaleDateString()}`:""}{(w.yearsWon||[]).length>0?` · won ${(w.yearsWon||[]).length} year${(w.yearsWon||[]).length>1?"s":""}`:""}</div>
+                      <div style={{ fontSize:15, color:"var(--soft)" }}>{w.year}{w.date?` · ${new Date(w.date).toLocaleDateString()}`:""}{(w.yearsWon||[]).length>0?` · won ${(w.yearsWon||[]).length} year${(w.yearsWon||[]).length>1?"s":""}`:""}</div>
                     </div>
                     <div style={{ fontSize:18, fontWeight:900, color:"var(--gold)" }}>${Math.round(w.amount||0)}</div>
-                    <button style={{ ...s.btnGhost, padding:"3px 8px", fontSize:13 }} onClick={()=>{setEditingWinner(realIdx);setEditWinnerForm({name:w.name,year:w.year,date:w.date?new Date(w.date).toISOString().split("T")[0]:""});}}>✏️</button>
-                    <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:13 }} onClick={async()=>{
+                    <button style={{ ...s.btnGhost, padding:"3px 8px", fontSize:15 }} onClick={()=>{setEditingWinner(realIdx);setEditWinnerForm({name:w.name,year:w.year,date:w.date?new Date(w.date).toISOString().split("T")[0]:""});}}>✏️</button>
+                    <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:15 }} onClick={async()=>{
                       if(await confirmAction({ title:"Remove this winner?", message:"Its years go back into the pool.", confirm:"Remove winner" })) {
                         await commit({ wins: winners.filter((_,i2)=>i2!==realIdx) });
                         showToast("Removed!");
@@ -1673,12 +1673,12 @@ function LocationAutocomplete({ value, onChange }) {
         onFocus={()=>query.length>=3&&setOpen(true)}
         onBlur={()=>setTimeout(()=>setOpen(false),200)}
         placeholder="e.g. Pebble Beach, CA"/>
-      {loading && <div style={{ position:"absolute", right:10, top:10, fontSize:13, color:"var(--dim)" }}>...</div>}
+      {loading && <div style={{ position:"absolute", right:10, top:10, fontSize:15, color:"var(--soft)" }}>...</div>}
       {open && suggestions.length>0 && (
         <div style={{ position:"absolute", top:"100%", left:0, right:0, zIndex:100, background:"var(--field)", border:"1px solid rgba(var(--ink-rgb),0.15)", borderRadius:8, marginTop:4, overflow:"hidden", boxShadow:"0 8px 24px rgba(0,0,0,0.4)" }}>
           {suggestions.map((s,i)=>(
             <div key={i} onMouseDown={()=>select(s.label)}
-              style={{ padding:"10px 12px", fontSize:14, color:"var(--text)", cursor:"pointer", borderBottom:"1px solid rgba(var(--ink-rgb),0.06)", lineHeight:1.4 }}
+              style={{ padding:"10px 12px", fontSize:16, color:"var(--text)", cursor:"pointer", borderBottom:"1px solid rgba(var(--ink-rgb),0.06)", lineHeight:1.4 }}
               onMouseEnter={e=>e.currentTarget.style.background="rgba(var(--ink-rgb),0.08)"}
               onMouseLeave={e=>e.currentTarget.style.background="none"}>
               📍 {s.label}
@@ -1795,11 +1795,11 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
           <div><div style={s.label}>Year</div><input style={s.input} type="number" value={form.year} onChange={e=>setForm(f=>({...f,year:e.target.value}))}/></div>
           <div><div style={s.label}>Tournament Date</div><input style={{ ...s.input, opacity:form.dateTBD?0.45:1 }} type="date" disabled={form.dateTBD} value={form.date} onChange={e=>setForm(f=>({...f,date:e.target.value}))}/></div>
           <div><div style={s.label}>Countdown Start Time</div><input style={s.input} type="time" value={form.startTime||"10:00"} onChange={e=>setForm(f=>({...f,startTime:e.target.value}))}/></div>
-          <div style={{ display:"flex", alignItems:"flex-end" }}><div style={{ fontSize:14, color:"var(--dim)", lineHeight:1.5 }}>Time is based on each viewer's device timezone</div></div>
+          <div style={{ display:"flex", alignItems:"flex-end" }}><div style={{ fontSize:16, color:"var(--soft)", lineHeight:1.4 }}>Time is based on each viewer's device timezone</div></div>
         </div>
         <label style={{ display:"flex", alignItems:"center", gap:12, minHeight:48, marginTop:10, padding:"8px 12px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.12)", borderRadius:8, cursor:"pointer", fontSize:16, fontWeight:600 }}>
           <input type="checkbox" checked={!!form.dateTBD} onChange={e=>setForm(f=>({...f,dateTBD:e.target.checked}))} style={{ width:22, height:22, accentColor:"#ff4500" }}/>
-          <span>Date not decided yet<span style={{ display:"block", fontSize:14, fontWeight:400, color:"var(--soft)" }}>The Countdown page shows TBD instead of the clock.</span></span>
+          <span>Date not decided yet<span style={{ display:"block", fontSize:16, fontWeight:400, color:"var(--soft)" }}>The Countdown page shows TBD instead of the clock.</span></span>
         </label>
         {form.dateTBD && <div style={{ marginTop:10 }}>
           <div style={s.label}>What to say under TBD</div>
@@ -1818,7 +1818,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
 
       {/* Countdown screen image */}
       <Panel title="Countdown picture" note={meta?.itsTimeImage?"Picture added":"No picture yet"}>
-        <div style={{ fontSize:14, color:"var(--dim)", marginBottom:14 }}>Shown centered below the countdown at all times — both before and after it reaches zero.</div>
+        <div style={{ fontSize:16, color:"var(--soft)", marginBottom:14 }}>Shown centered below the countdown at all times — both before and after it reaches zero.</div>
         {meta?.itsTimeImage ? (
           <div style={{ display:"flex", alignItems:"center", gap:14, flexWrap:"wrap" }}>
             <img src={meta.itsTimeImage} alt="It's time" style={{ maxWidth:180, maxHeight:120, borderRadius:10, border:"1px solid rgba(var(--ink-rgb),0.12)", objectFit:"contain", background:"var(--card)" }}/>
@@ -1842,8 +1842,8 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       <Panel title="Colors and weather">
         <div style={{ marginTop:10, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.07)", borderRadius:8 }}>
           <div>
-            <div style={{ fontSize:14, fontWeight:600 }}>Dynamic Team Colors</div>
-            <div style={{ fontSize:13, color:"var(--dim)", marginTop:2 }}>App accent colors shift based on which team is winning</div>
+            <div style={{ fontSize:16, fontWeight:600 }}>Dynamic Team Colors</div>
+            <div style={{ fontSize:15, color:"var(--soft)", marginTop:2 }}>App accent colors shift based on which team is winning</div>
           </div>
           <button style={{ padding:"8px 18px", borderRadius:10, border:`1px solid ${form.dynamicColors?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.15)"}`, background:form.dynamicColors?"rgba(var(--good-rgb),0.15)":"rgba(var(--ink-rgb),0.05)", color:form.dynamicColors?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }}
             onClick={()=>setForm(f=>({...f,dynamicColors:!f.dynamicColors}))}>
@@ -1853,20 +1853,20 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
         <div style={{ marginTop:10 }}>
           <div style={s.label}>Weather City</div>
           <input style={s.input} value={form.weatherLocation||""} onChange={e=>setForm(f=>({...f,weatherLocation:e.target.value}))} placeholder="e.g. Plymouth (nearest city for weather forecast)"/>
-          <div style={{ fontSize:13, color:"var(--dim)", marginTop:4 }}>Enter the nearest large city — this is what the weather forecast uses</div>
+          <div style={{ fontSize:15, color:"var(--soft)", marginTop:4 }}>Enter the nearest large city — this is what the weather forecast uses</div>
         </div>
       </Panel>
 
       {/* Competition Settings */}
       <Panel title="Handicaps and points" note="For each competition">
         <div>
-          <div style={{ fontSize:13, color:"var(--dim)", marginBottom:10, lineHeight:1.5 }}>
+          <div style={{ fontSize:15, color:"var(--soft)", marginBottom:10, lineHeight:1.4 }}>
             <strong style={{color:"var(--dim)"}}>HCP %</strong> — how much of the handicap difference applies to this format (100% = full strokes, 75% = common for 4-ball).&nbsp;
             <strong style={{color:"var(--dim)"}}>Pts</strong> — default points awarded per win in this competition.&nbsp;
             <strong style={{color:"var(--dim)"}}>Team?</strong> — whether this is a team format (affects odds model).
           </div>
           {(competitions||[]).length === 0 ? (
-            <div style={{ fontSize:14, color:"var(--dim)" }}>No competitions set up yet — add them in the Competitions tab</div>
+            <div style={{ fontSize:16, color:"var(--soft)" }}>No competitions set up yet — add them in the Competitions tab</div>
           ) : (()=>{
             // Use meta.compSettingsOrder for independent ordering, fall back to competitions order
             const savedOrder = meta?.compSettingsOrder || [];
@@ -1880,9 +1880,9 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
               <div style={{ display:"flex", alignItems:"center", gap:8, padding:"0 12px" }}>
                 <div style={{ width:20 }}/>
                 <div style={{ flex:1 }}/>
-                <div style={{ width:75, textAlign:"center", fontSize:13, color:"var(--dim)" }}>HCP %</div>
-                <div style={{ width:84, textAlign:"center", fontSize:13, color:"var(--dim)" }}>Pts/Win</div>
-                <div style={{ width:60, textAlign:"center", fontSize:13, color:"var(--dim)" }}>Team?</div>
+                <div style={{ width:75, textAlign:"center", fontSize:15, color:"var(--soft)" }}>HCP %</div>
+                <div style={{ width:84, textAlign:"center", fontSize:15, color:"var(--soft)" }}>Pts/Win</div>
+                <div style={{ width:60, textAlign:"center", fontSize:15, color:"var(--soft)" }}>Team?</div>
               </div>
               {orderedComps.map((c,ci) => {
                 const key = `hcpAllowance_${c.id}`;
@@ -1902,24 +1902,24 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
                   <div key={c.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 12px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.07)", borderRadius:8 }}>
                     <div style={{ display:"flex", flexDirection:"column", gap:1 }}>
                       <button onClick={()=>ci>0&&moveComp(ci,ci-1)} disabled={ci===0}
-                        style={{ background:"none", border:"none", color:ci===0?"var(--faint)":"var(--dim)", cursor:ci===0?"default":"pointer", fontSize:13, lineHeight:1, padding:"1px 3px" }}>▲</button>
+                        style={{ background:"none", border:"none", color:ci===0?"var(--faint)":"var(--dim)", cursor:ci===0?"default":"pointer", fontSize:15, lineHeight:1, padding:"1px 3px" }}>▲</button>
                       <button onClick={()=>ci<orderedComps.length-1&&moveComp(ci,ci+1)} disabled={ci===orderedComps.length-1}
-                        style={{ background:"none", border:"none", color:ci===orderedComps.length-1?"var(--faint)":"var(--dim)", cursor:ci===orderedComps.length-1?"default":"pointer", fontSize:13, lineHeight:1, padding:"1px 3px" }}>▼</button>
+                        style={{ background:"none", border:"none", color:ci===orderedComps.length-1?"var(--faint)":"var(--dim)", cursor:ci===orderedComps.length-1?"default":"pointer", fontSize:15, lineHeight:1, padding:"1px 3px" }}>▼</button>
                     </div>
-                    <div style={{ flex:1, fontSize:14, fontWeight:600 }}>{c.icon||"🏅"} {c.name}</div>
+                    <div style={{ flex:1, fontSize:16, fontWeight:600 }}>{c.icon||"🏅"} {c.name}</div>
                     <div style={{ display:"flex", alignItems:"center", gap:4 }}>
                       <input style={{ ...s.input, width:55, textAlign:"center" }} type="number" step="5" min="0" max="100"
                         value={val} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))}
                         placeholder="100"/>
-                      <span style={{ fontSize:13, color:"var(--dim)" }}>%</span>
+                      <span style={{ fontSize:15, color:"var(--soft)" }}>%</span>
                     </div>
                     <div style={{ display:"flex", alignItems:"center", gap:4 }}>
                       <input style={{ ...s.input, width:64, textAlign:"center" }} type="text" inputMode="decimal"
                         value={ptsVal} onChange={e=>setForm(f=>({...f,[ptsKey]:e.target.value}))}
                         placeholder="2"/>
-                      <span style={{ fontSize:13, color:"var(--dim)" }}>pts</span>
+                      <span style={{ fontSize:15, color:"var(--soft)" }}>pts</span>
                     </div>
-                    <button style={{ padding:"4px 10px", borderRadius:6, border:`1px solid ${isTeam?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.15)"}`, background:isTeam?"rgba(var(--good-rgb),0.15)":"rgba(var(--ink-rgb),0.05)", color:isTeam?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:13, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}
+                    <button style={{ padding:"4px 10px", borderRadius:6, border:`1px solid ${isTeam?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.15)"}`, background:isTeam?"rgba(var(--good-rgb),0.15)":"rgba(var(--ink-rgb),0.05)", color:isTeam?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:15, fontWeight:700, cursor:"pointer", whiteSpace:"nowrap" }}
                       onClick={()=>setForm(f=>({...f,[teamKey]:!isTeam}))}>
                       {isTeam?"✓ Team":"Team?"}
                     </button>
@@ -1938,11 +1938,11 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       {view==="voting"&&<>
       {/* Superlatives voting */}
       <div style={s.card}>
-        <div style={{ fontSize:15, fontWeight:700, marginBottom:14 }}>🏅 Superlatives Voting</div>
+        <div style={{ fontSize:16, fontWeight:700, marginBottom:14 }}>🏅 Superlatives Voting</div>
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
           <div>
-            <div style={{ fontSize:14, fontWeight:600 }}>Voting Status</div>
-            <div style={{ fontSize:13, color:"var(--dim)", marginTop:2 }}>{form.votingOpen?"Players can currently submit votes":"Voting is closed"}</div>
+            <div style={{ fontSize:16, fontWeight:600 }}>Voting Status</div>
+            <div style={{ fontSize:15, color:"var(--soft)", marginTop:2 }}>{form.votingOpen?"Players can currently submit votes":"Voting is closed"}</div>
           </div>
           <button style={{ padding:"8px 18px", borderRadius:10, border:`1px solid ${form.votingOpen?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.15)"}`, background:form.votingOpen?"rgba(var(--good-rgb),0.15)":"rgba(var(--ink-rgb),0.05)", color:form.votingOpen?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }}
             onClick={async()=>{
@@ -1958,14 +1958,14 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
           <div style={s.label}>Superlative Categories</div>
           <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:10 }}>
             {(form.superlativeCategories||[]).length === 0 && (
-              <div style={{ fontSize:14, color:"var(--dim)", padding:"4px 0" }}>No categories yet — add one below.</div>
+              <div style={{ fontSize:16, color:"var(--soft)", padding:"4px 0" }}>No categories yet — add one below.</div>
             )}
             {(form.superlativeCategories||[]).map((cat,i)=>(
               <div key={i} style={{ display:"flex", gap:8, alignItems:"center" }}>
-                <span style={{ fontSize:14, color:"var(--dim)", minWidth:18, textAlign:"right" }}>{i+1}.</span>
+                <span style={{ fontSize:16, color:"var(--soft)", minWidth:18, textAlign:"right" }}>{i+1}.</span>
                 <input style={{ ...s.input, flex:1 }} value={cat} placeholder="e.g. Most Clutch"
                   onChange={e=>setForm(f=>{ const arr=[...(f.superlativeCategories||[])]; arr[i]=e.target.value; return {...f,superlativeCategories:arr}; })}/>
-                <button title="Remove" style={{ padding:"9px 13px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:14, cursor:"pointer", flexShrink:0 }}
+                <button title="Remove" style={{ padding:"9px 13px", background:"rgba(var(--bad-rgb),0.15)", border:"1px solid rgba(var(--bad-rgb),0.4)", borderRadius:8, color:"var(--bad)", fontFamily:"inherit", fontSize:16, cursor:"pointer", flexShrink:0 }}
                   onClick={()=>setForm(f=>{ const arr=[...(f.superlativeCategories||[])]; arr.splice(i,1); return {...f,superlativeCategories:arr}; })}>✕</button>
               </div>
             ))}
@@ -1986,11 +1986,11 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
         <div style={s.card}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
             <div>
-              <div style={{ fontSize:15, fontWeight:700 }}>📊 Vote Results</div>
-              <div style={{ fontSize:14, color:"var(--dim)", marginTop:2 }}>{(votes||[]).length} submission{(votes||[]).length!==1?"s":""}</div>
+              <div style={{ fontSize:16, fontWeight:700 }}>📊 Vote Results</div>
+              <div style={{ fontSize:16, color:"var(--soft)", marginTop:2 }}>{(votes||[]).length} submission{(votes||[]).length!==1?"s":""}</div>
             </div>
             <div style={{ display:"flex", gap:8 }}>
-              <button style={{ ...s.btnFire, fontSize:13, padding:"4px 10px" }} onClick={async()=>{
+              <button style={{ ...s.btnFire, fontSize:15, padding:"4px 10px" }} onClick={async()=>{
                 // Find the current year in history
                 const currentYear = meta?.year;
                 const histYear = (history||[]).find(h => String(h.year) === String(currentYear));
@@ -2016,7 +2016,7 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
                 await firestore.update("history", histYear.id, { superlatives: newSuperlatives });
                 showToast(`✅ Imported ${newSuperlatives.length} superlatives into ${currentYear} history!`);
               }}>⬆ Import to History</button>
-              <button style={{ ...s.btnDanger, fontSize:13, padding:"4px 10px" }} onClick={async()=>{
+              <button style={{ ...s.btnDanger, fontSize:15, padding:"4px 10px" }} onClick={async()=>{
                 if(!(await confirmAction({ title:"Clear all votes?", message:"This can't be undone.", confirm:"Clear votes" }))) return;
                 for(const v of (votes||[])) await firestore.delete("votes", v.id);
                 showToast("All votes cleared!");
@@ -2035,18 +2035,18 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
             return (
               <div key={cat} style={{ marginBottom:18, paddingBottom:18, borderBottom:"1px solid rgba(var(--ink-rgb),0.06)" }}>
                 <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
-                  <div style={{ fontSize:13, fontWeight:700, color:"var(--gold)" }}>{cat}</div>
-                  <div style={{ fontSize:13, color:"var(--dim)" }}>{votesForCat}/{totalVoters} voted</div>
+                  <div style={{ fontSize:15, fontWeight:700, color:"var(--gold)" }}>{cat}</div>
+                  <div style={{ fontSize:15, color:"var(--soft)" }}>{votesForCat}/{totalVoters} voted</div>
                 </div>
                 {sorted.length === 0 ? (
-                  <div style={{ fontSize:14, color:"var(--dim)" }}>No votes yet</div>
+                  <div style={{ fontSize:16, color:"var(--soft)" }}>No votes yet</div>
                 ) : sorted.map(([name, count], i) => {
                   const pct = Math.round((count / totalVoters) * 100);
                   const isWinner = i === 0 && (sorted.length === 1 || sorted[1][1] < count);
                   const isTied = i === 0 && sorted.length > 1 && sorted[1][1] === count;
                   return (
                     <div key={name} style={{ marginBottom:6 }}>
-                      <div style={{ display:"flex", justifyContent:"space-between", fontSize:14, marginBottom:3 }}>
+                      <div style={{ display:"flex", justifyContent:"space-between", fontSize:16, marginBottom:3 }}>
                         <span style={{ fontWeight:isWinner||isTied?700:400, color:isWinner?"var(--good)":isTied?"var(--gold)":"var(--soft)" }}>
                           {isWinner?"🏅 ":isTied?"🤝 ":""}{name}
                         </span>
@@ -2069,8 +2069,8 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
       {view==="notifications"&&<>
       {/* Send Notification */}
       <div style={s.card}>
-        <div style={{ fontSize:15, fontWeight:700, marginBottom:4 }}>🔔 Send Push Notification</div>
-        <div style={{ fontSize:14, color:"var(--dim)", marginBottom:14 }}>
+        <div style={{ fontSize:16, fontWeight:700, marginBottom:4 }}>🔔 Send Push Notification</div>
+        <div style={{ fontSize:16, color:"var(--soft)", marginBottom:14 }}>
           Goes to {devices.length} device{devices.length!==1?"s":""} with the bell on. One person can have several: a phone, a laptop, an old browser.
         </div>
         <div><div style={s.label}>Title</div><input style={{ ...s.input, marginBottom:10 }} value={notifTitle} onChange={e=>setNotifTitle(e.target.value)} placeholder="e.g. Day 1 Results Are In!"/></div>
@@ -2080,13 +2080,13 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
         </button>
         {myDevice
           ? <button style={{ ...s.btnGhost, marginTop:8, width:"100%", minHeight:44 }} onClick={()=>sendNotification([myDevice])} disabled={sending}>Send a test to this device only</button>
-          : <div style={{ fontSize:15, color:"var(--soft)", marginTop:10 }}>To test on this device, turn on the bell on the main page first.</div>}
+          : <div style={{ fontSize:16, color:"var(--soft)", marginTop:10 }}>To test on this device, turn on the bell on the main page first.</div>}
       </div>
 
       {/* Subscriber management */}
       {signUps?.length>0&&(
         <Panel title="Devices" note={`${devices.length} with the bell on${oldSignUps.length ? `, ${oldSignUps.length} old` : ""}`}>
-          <div style={{ fontSize:15, color:"var(--soft)", marginBottom:12 }}>Turning the bell off takes a device off this list. Phones that deleted the app are cleared the next time you send.</div>
+          <div style={{ fontSize:16, color:"var(--soft)", marginBottom:12 }}>Turning the bell off takes a device off this list. Phones that deleted the app are cleared the next time you send.</div>
           {oldSignUps.length>0&&<button style={{ ...s.btnGhost, width:"100%", minHeight:44, marginBottom:12 }} onClick={async()=>{
             if(await confirmAction({ title:`Clear ${oldSignUps.length} old sign-up${oldSignUps.length!==1?"s":""}?`, message:"These devices have signed up again since, so nobody stops getting notifications.", confirm:"Clear" })) {
               for (const t of oldSignUps) await firestore.delete("fcm_tokens", t.id);
@@ -2096,10 +2096,10 @@ function SettingsSection({ view, meta, history, competitions, showToast }) {
           {devices.map(t=>(
             <div key={t.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 10px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.07)", borderRadius:8, marginBottom:6 }}>
               <div style={{ flex:1 }}>
-                <div style={{ fontSize:15, fontWeight:700 }}>{t===myDevice ? "This device" : `Device …${t.id.slice(-5)}`}</div>
-                <div style={{ fontSize:14, color:"var(--soft)", marginTop:2 }}>Last opened NWI {t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : "unknown"}</div>
+                <div style={{ fontSize:16, fontWeight:700 }}>{t===myDevice ? "This device" : `Device …${t.id.slice(-5)}`}</div>
+                <div style={{ fontSize:16, color:"var(--soft)", marginTop:2 }}>Last opened NWI {t.updatedAt ? new Date(t.updatedAt).toLocaleDateString() : "unknown"}</div>
               </div>
-              <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:13 }} onClick={async()=>{
+              <button style={{ ...s.btnDanger, padding:"3px 8px", fontSize:15 }} onClick={async()=>{
                 if(await confirmAction({ title:"Remove this device?", confirm:"Remove" })) {
                   await firestore.delete("fcm_tokens", t.id);
                   showToast("Device removed");
@@ -2207,9 +2207,9 @@ function AnalyticsSection({ sessions: rawSessions }) {
 
   const st = {
     card: { background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.08)", borderRadius:10, padding:"14px", marginBottom:12 },
-    lbl: { fontSize:13, color:"var(--dim)", marginBottom:4 },
+    lbl: { fontSize:15, color:"var(--soft)", marginBottom:4 },
     val: { fontSize:28, fontWeight:900, color:"var(--text)", lineHeight:1 },
-    sub: { fontSize:13, color:"var(--dim)", marginTop:3 },
+    sub: { fontSize:15, color:"var(--soft)", marginTop:3 },
   };
 
   return (
@@ -2219,7 +2219,7 @@ function AnalyticsSection({ sessions: rawSessions }) {
       <div style={{display:"flex",gap:6,marginBottom:filter==="custom"?8:16,flexWrap:"wrap"}}>
         {[["today","Today"],["week","This Week"],["custom","Last X Months"],["all","All Time"]].map(([v,l])=>(
           <button key={v} onClick={()=>setFilter(v)}
-            style={{padding:"6px 14px",borderRadius:20,border:`1px solid ${filter===v?"rgba(var(--gold-rgb),0.5)":"rgba(var(--ink-rgb),0.1)"}`,background:filter===v?"rgba(var(--gold-rgb),0.1)":"transparent",color:filter===v?"var(--gold)":"var(--dim)",fontFamily:"inherit",fontSize:14,fontWeight:700,cursor:"pointer"}}>
+            style={{padding:"6px 14px",borderRadius:20,border:`1px solid ${filter===v?"rgba(var(--gold-rgb),0.5)":"rgba(var(--ink-rgb),0.1)"}`,background:filter===v?"rgba(var(--gold-rgb),0.1)":"transparent",color:filter===v?"var(--gold)":"var(--dim)",fontFamily:"inherit",fontSize:16,fontWeight:700,cursor:"pointer"}}>
             {l}
           </button>
         ))}
@@ -2227,10 +2227,10 @@ function AnalyticsSection({ sessions: rawSessions }) {
 
       {filter==="custom"&&(
         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:16}}>
-          <span style={{fontSize:14,color:"var(--dim)"}}>Show last</span>
+          <span style={{fontSize:16,color:"var(--dim)"}}>Show last</span>
           {[1,2,3,6,12].map(m=>(
             <button key={m} onClick={()=>setCustomMonths(m)}
-              style={{padding:"4px 10px",borderRadius:16,border:`1px solid ${customMonths===m?"rgba(var(--gold-rgb),0.4)":"rgba(var(--ink-rgb),0.1)"}`,background:customMonths===m?"rgba(var(--gold-rgb),0.08)":"transparent",color:customMonths===m?"var(--gold)":"var(--dim)",fontFamily:"inherit",fontSize:13,fontWeight:700,cursor:"pointer"}}>
+              style={{padding:"4px 10px",borderRadius:16,border:`1px solid ${customMonths===m?"rgba(var(--gold-rgb),0.4)":"rgba(var(--ink-rgb),0.1)"}`,background:customMonths===m?"rgba(var(--gold-rgb),0.08)":"transparent",color:customMonths===m?"var(--gold)":"var(--dim)",fontFamily:"inherit",fontSize:15,fontWeight:700,cursor:"pointer"}}>
               {m}mo
             </button>
           ))}
@@ -2259,12 +2259,12 @@ function AnalyticsSection({ sessions: rawSessions }) {
 
           <div style={st.card}>
             <div style={{...st.lbl,marginBottom:12}}>Tab Popularity</div>
-            {tabsSorted.length===0?<div style={{fontSize:14,color:"var(--dim)"}}>No data</div>:
+            {tabsSorted.length===0?<div style={{fontSize:16,color:"var(--dim)"}}>No data</div>:
               tabsSorted.map(([t,count])=>(
                 <div key={t} style={{marginBottom:7}}>
                   <div style={{display:"flex",justifyContent:"space-between",marginBottom:3}}>
-                    <span style={{fontSize:14,fontWeight:600}}>{TAB_LABELS[t]||t}</span>
-                    <span style={{fontSize:13,color:"var(--dim)"}}>{count}</span>
+                    <span style={{fontSize:16,fontWeight:600}}>{TAB_LABELS[t]||t}</span>
+                    <span style={{fontSize:15,color:"var(--dim)"}}>{count}</span>
                   </div>
                   <div style={{height:5,background:"rgba(var(--ink-rgb),0.06)",borderRadius:3,overflow:"hidden"}}>
                     <div style={{height:"100%",width:`${(count/maxTab)*100}%`,background:"linear-gradient(90deg,#ff8c00,var(--gold))",borderRadius:3}}/>
@@ -2276,7 +2276,7 @@ function AnalyticsSection({ sessions: rawSessions }) {
 
           <div style={st.card}>
             <div style={{...st.lbl,marginBottom:12}}>{useHourChart?"Opens by Hour":"Opens by Date"}</div>
-            {filtered.length===0?<div style={{fontSize:14,color:"var(--dim)"}}>No data for this period</div>:
+            {filtered.length===0?<div style={{fontSize:16,color:"var(--dim)"}}>No data for this period</div>:
               useHourChart?(
                 <>
                   <div style={{display:"flex",alignItems:"flex-end",gap:2,height:56,marginBottom:4}}>
@@ -2287,23 +2287,23 @@ function AnalyticsSection({ sessions: rawSessions }) {
                       </div>
                     ))}
                   </div>
-                  <div style={{display:"flex",justifyContent:"space-between",fontSize:13,color:"var(--dim)"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",fontSize:15,color:"var(--dim)"}}>
                     {[0,6,12,18,23].map(h=><span key={h}>{fmt12(h)}</span>)}
                   </div>
-                  {maxHour>0&&<div style={{fontSize:13,color:"var(--gold)",marginTop:6}}>Peak: {fmt12(peakHour)} · {hourCounts[peakHour]} session{hourCounts[peakHour]!==1?"s":""}</div>}
+                  {maxHour>0&&<div style={{fontSize:15,color:"var(--gold)",marginTop:6}}>Peak: {fmt12(peakHour)} · {hourCounts[peakHour]} session{hourCounts[peakHour]!==1?"s":""}</div>}
                 </>
               ):(
                 <div style={{display:"flex",flexDirection:"column",gap:5}}>
-                  {dates.length===0?<div style={{fontSize:14,color:"var(--dim)"}}>No data</div>:
+                  {dates.length===0?<div style={{fontSize:16,color:"var(--dim)"}}>No data</div>:
                     dates.map(d=>(
                       <div key={d} style={{display:"flex",alignItems:"center",gap:8}}>
-                        <div style={{fontSize:13,color:"var(--dim)",width:95,flexShrink:0}}>
+                        <div style={{fontSize:15,color:"var(--dim)",width:95,flexShrink:0}}>
                           {new Date(d+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}
                         </div>
                         <div style={{flex:1,height:14,background:"rgba(var(--ink-rgb),0.05)",borderRadius:3,overflow:"hidden"}}>
                           <div style={{height:"100%",width:`${(dateCounts[d]/maxDate)*100}%`,background:"rgba(255,140,0,0.7)",borderRadius:3}}/>
                         </div>
-                        <div style={{fontSize:13,color:"var(--dim)",width:16,textAlign:"right"}}>{dateCounts[d]}</div>
+                        <div style={{fontSize:15,color:"var(--dim)",width:16,textAlign:"right"}}>{dateCounts[d]}</div>
                       </div>
                     ))
                   }
@@ -2314,7 +2314,7 @@ function AnalyticsSection({ sessions: rawSessions }) {
 
           <div style={st.card}>
             <div style={{...st.lbl,marginBottom:12}}>Recent Sessions ({filtered.length})</div>
-            {filtered.length===0?<div style={{fontSize:14,color:"var(--dim)",textAlign:"center",padding:"12px 0"}}>No sessions in this period</div>:
+            {filtered.length===0?<div style={{fontSize:16,color:"var(--dim)",textAlign:"center",padding:"12px 0"}}>No sessions in this period</div>:
               filtered.slice(0,25).map(sess=>{
                 const dt = sess.startedAt ? new Date(sess.startedAt) : null;
                 const timeStr = dt&&!isNaN(dt) ? dt.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "—";
@@ -2323,13 +2323,13 @@ function AnalyticsSection({ sessions: rawSessions }) {
                   <div key={sess.id} style={{padding:"7px 0",borderBottom:"1px solid rgba(var(--ink-rgb),0.05)"}}>
                     <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
                       <div style={{display:"flex",alignItems:"flex-start",gap:6}}>
-                        <span style={{fontSize:14,marginTop:1}}>{icon}</span>
+                        <span style={{fontSize:16,marginTop:1}}>{icon}</span>
                         <div>
-                          <div style={{fontSize:13,fontWeight:600}}>{timeStr}</div>
-                          <div style={{fontSize:13,color:"var(--dim)",marginTop:1}}>{fmtDur(sess.duration||0)} · {(sess.tabsVisited||[]).map(t=>TAB_LABELS[t]||t).join(" → ")}</div>
+                          <div style={{fontSize:15,fontWeight:600}}>{timeStr}</div>
+                          <div style={{fontSize:15,color:"var(--dim)",marginTop:1}}>{fmtDur(sess.duration||0)} · {(sess.tabsVisited||[]).map(t=>TAB_LABELS[t]||t).join(" → ")}</div>
                         </div>
                       </div>
-                      <div style={{fontSize:13,color:"var(--faint)"}}>{sess.deviceId?.slice(0,6)}</div>
+                      <div style={{fontSize:15,color:"var(--faint)"}}>{sess.deviceId?.slice(0,6)}</div>
                     </div>
                   </div>
                 );

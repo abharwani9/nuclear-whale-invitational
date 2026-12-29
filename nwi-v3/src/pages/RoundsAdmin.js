@@ -13,7 +13,7 @@ const btn = { minHeight: 42, padding: "6px 14px", borderRadius: 10, border: "1px
 const fire = { ...btn, border: "none", background: "linear-gradient(135deg,#e63e00,#f07800)", color: "#fff" };
 const danger = { ...btn, background: "none", border: "1px solid rgba(var(--bad-rgb),0.45)", color: "var(--bad)" };
 const field = { ...btn, background: "var(--field)", fontWeight: 500, cursor: "auto", width: "100%", minWidth: 0 };
-const hint = { fontSize: 15, color: "var(--soft)", lineHeight: 1.35 };
+const hint = { fontSize: 16, color: "var(--soft)", lineHeight: 1.35 };
 const row = { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" };
 const link = { ...btn, minHeight: 40, padding: "4px 2px", border: "none", background: "none", color: "var(--gold)" };
 const plural = (n) => `${n} match${n === 1 ? "" : "es"}`;
@@ -46,8 +46,8 @@ function MatchLine({ entry, T, onOpen }) {
   return (
     <button type="button" onClick={onOpen} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 44, padding: "6px 2px", border: "none", borderBottom: "1px solid rgba(var(--ink-rgb),0.1)", background: "none", color: "var(--text)", fontFamily: "inherit", fontSize: 16, lineHeight: 1.2, textAlign: "left", cursor: "pointer" }}>
       <span style={{ flex: 1, minWidth: 0 }}>{matchPlayers(m).length ? ids.map((id, i) => <Fragment key={id}>{i > 0 && <span style={{ color: "var(--dim)" }}> v </span>}<b style={{ color: T.of(id).color }}>{names(m[id]).join(" & ") || "?"}</b></Fragment>) : "No players yet"}</span>
-      {right && <span style={{ fontSize: 14, fontWeight: 700, color: right.color, whiteSpace: "nowrap" }}>{right.text}</span>}
-      <span style={{ fontSize: 15, fontWeight: 700, color: "var(--dim)" }}>Edit</span>
+      {right && <span style={{ fontSize: 16, fontWeight: 700, color: right.color, whiteSpace: "nowrap" }}>{right.text}</span>}
+      <span style={{ fontSize: 16, fontWeight: 700, color: "var(--dim)" }}>Edit</span>
     </button>
   );
 }

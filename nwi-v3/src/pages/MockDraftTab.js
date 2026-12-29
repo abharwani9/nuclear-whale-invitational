@@ -14,8 +14,8 @@ const allPairs = (list) => list.flatMap((a, i) => list.slice(i + 1).map(b => [a,
 const muted = "rgba(var(--ink-rgb),0.5)";
 const box = { background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.08)", borderRadius: 12, padding: 14, marginBottom: 20 };
 const heading = { fontSize: 16, fontWeight: 800 };
-const select = { background: "var(--field)", border: "1px solid rgba(var(--ink-rgb),0.2)", borderRadius: 8, color: "var(--text)", fontFamily: "inherit", fontSize: 15, padding: "8px 10px", minHeight: 40 };
-const warn = { fontSize: 14, color: "var(--gold)", marginBottom: 4 };
+const select = { background: "var(--field)", border: "1px solid rgba(var(--ink-rgb),0.2)", borderRadius: 8, color: "var(--text)", fontFamily: "inherit", fontSize: 16, padding: "8px 10px", minHeight: 40 };
+const warn = { fontSize: 16, color: "var(--gold)", marginBottom: 4 };
 
 class MockDraftErrorBoundary extends Component {
   constructor(p) { super(p); this.state = { err: null }; }
@@ -33,7 +33,7 @@ class MockDraftErrorBoundary extends Component {
 
 function SortSelect({ value, onChange }) {
   return (
-    <select aria-label="Sort players" value={value} onChange={e => onChange(e.target.value)} style={{ ...select, fontSize: 14, padding: "4px 6px" }}>
+    <select aria-label="Sort players" value={value} onChange={e => onChange(e.target.value)} style={{ ...select, fontSize: 16, padding: "4px 6px" }}>
       <option value="hcp">By HCP</option>
       <option value="alpha">A–Z</option>
       <option value="record">By Record</option>
@@ -45,7 +45,7 @@ function SortSelect({ value, onChange }) {
 
 function PtsInput({ value, onChange, label }) {
   return <input type="number" min="0" step="0.5" aria-label={label} value={value} onChange={e => onChange(e.target.value)}
-    style={{ width: 46, background: "rgba(var(--ink-rgb),0.06)", border: "1px solid rgba(var(--ink-rgb),0.12)", borderRadius: 4, color: "var(--gold)", fontFamily: "inherit", fontSize: 14, fontWeight: 700, textAlign: "center", padding: "4px" }}/>;
+    style={{ width: 46, background: "rgba(var(--ink-rgb),0.06)", border: "1px solid rgba(var(--ink-rgb),0.12)", borderRadius: 4, color: "var(--gold)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, textAlign: "center", padding: "4px" }}/>;
 }
 
 function Bar({ parts }) {
@@ -182,10 +182,10 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
     return (
       <div style={{ textAlign: "center", minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "center", gap: 3, marginBottom: 3 }}>{m.sides[id].map(n => <Avatar key={n} name={n} roster={roster} size={small ? 20 : 26}/>)}</div>
-        {m.sides[id].map(n => <div key={n} style={{ fontSize: 14, fontWeight: 700, color, lineHeight: 1.25, overflowWrap: "anywhere" }}>{n}</div>)}
+        {m.sides[id].map(n => <div key={n} style={{ fontSize: 16, fontWeight: 700, color, lineHeight: 1.25, overflowWrap: "anywhere" }}>{n}</div>)}
         <div style={{ fontSize: small ? 14 : 17, fontWeight: 900, color, marginTop: 3, lineHeight: 1 }}>{americanOdds(m.odds[id])}</div>
-        <div style={{ fontSize: 13, color: muted, marginTop: 2 }}>{small ? `${(m.odds[id] * ptsFor(c)).toFixed(1)} pts exp` : `${Math.round(m.odds[id] * 100)}% win · HCP ${teamHandicap(m.sides[id], allowance(c), roster)}`}</div>
-        {rec && <div style={{ fontSize: 13, color: tint(color, 0.8), marginTop: 2 }}>{recordText(rec)}</div>}
+        <div style={{ fontSize: 15, color: muted, marginTop: 2 }}>{small ? `${(m.odds[id] * ptsFor(c)).toFixed(1)} pts exp` : `${Math.round(m.odds[id] * 100)}% win · HCP ${teamHandicap(m.sides[id], allowance(c), roster)}`}</div>
+        {rec && <div style={{ fontSize: 15, color: tint(color, 0.8), marginTop: 2 }}>{recordText(rec)}</div>}
       </div>
     );
   };
@@ -209,14 +209,14 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
 
   return (
     <div>
-      <div style={{ fontSize: 22, fontWeight: 900, marginBottom: 4 }}>🃏 Mock Draft</div>
-      <div style={{ fontSize: 15, color: muted, marginBottom: 20 }}>Build your mock draft and explore optimal matchups. Nothing saves to the app.</div>
+      <div style={{ fontSize:26, fontWeight:900, marginBottom: 4 }}>🃏 Mock Draft</div>
+      <div style={{ fontSize: 16, color: muted, marginBottom: 20 }}>Build your mock draft and explore optimal matchups. Nothing saves to the app.</div>
 
       <div style={box}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 12 }}>
           <div>
             <div style={heading}>Step 1: Assign Players</div>
-            <div style={{ fontSize: 14, color: muted, marginTop: 2 }}>Assign everyone to a team before exploring matchups</div>
+            <div style={{ fontSize: 16, color: muted, marginTop: 2 }}>Assign everyone to a team before exploring matchups</div>
           </div>
           <SortSelect value={assignSort} onChange={setAssignSort}/>
         </div>
@@ -226,8 +226,8 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
               <div key={name} style={{ display: "flex", alignItems: "center", gap: 6, padding: "5px 7px", background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.06)", borderRadius: 8 }}>
                 <Avatar roster={roster} name={name} size={24}/>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.1 }}>{name}</div>
-                  <div style={{ fontSize: 13, color: muted }}>HCP {handicapOf(name, roster)}</div>
+                  <div style={{ fontSize: 16, fontWeight: 600, lineHeight: 1.1 }}>{name}</div>
+                  <div style={{ fontSize: 15, color: muted }}>HCP {handicapOf(name, roster)}</div>
                 </div>
                 {T.list.map(t => <button key={t.id} aria-label={`${name} to ${t.name}`} onClick={() => assign(name, t.id)} style={{ minWidth: ids.length === 3 ? 42 : 34, minHeight: 40, padding: "2px 4px", background: tint(t.color, 0.15), border: `1px solid ${tint(t.color, 0.35)}`, borderRadius: 6, cursor: "pointer" }}><TeamMark team={t} size={14}/></button>)}
               </div>
@@ -237,26 +237,26 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
         <div style={{ display: "grid", gridTemplateColumns: columns, gap: 8, marginBottom: 10 }}>
           {T.list.map(t => (
             <div key={t.id} style={{ padding: "8px 8px", background: tint(t.color, 0.07), border: `1px solid ${tint(t.color, 0.25)}`, borderRadius: 10, minWidth: 0 }}>
-              <div style={{ fontSize: 14, color: t.color, fontWeight: 700, overflowWrap: "anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
-              <div style={{ fontSize: 13, color: muted, marginBottom: 6 }}>{members[t.id].length} players</div>
+              <div style={{ fontSize: 16, color: t.color, fontWeight: 700, overflowWrap: "anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
+              <div style={{ fontSize: 15, color: muted, marginBottom: 6 }}>{members[t.id].length} players</div>
               {members[t.id].map(name => (
                 <div key={name} style={{ display: "flex", alignItems: "center", gap: 5, marginBottom: 3 }}>
                   {ids.length === 2 && <Avatar roster={roster} name={name} size={18}/>}
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, lineHeight: 1.15 }}>{name}</span>
-                  <button aria-label={`Remove ${name}`} onClick={() => assign(name, null)} style={{ background: "none", border: "none", color: muted, cursor: "pointer", fontSize: 14, minWidth: 28, minHeight: 28 }}>✕</button>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 600, lineHeight: 1.15 }}>{name}</span>
+                  <button aria-label={`Remove ${name}`} onClick={() => assign(name, null)} style={{ background: "none", border: "none", color: muted, cursor: "pointer", fontSize: 16, minWidth: 28, minHeight: 28 }}>✕</button>
                 </div>
               ))}
             </div>
           ))}
         </div>
         <button onClick={() => { update(() => EMPTY); setSel({}); }}
-          style={{ width: "100%", minHeight: 42, background: "rgba(255,140,0,0.12)", border: "1px solid rgba(255,140,0,0.35)", borderRadius: 8, color: "var(--amber)", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>🔄 Reset All Players</button>
+          style={{ width: "100%", minHeight: 42, background: "rgba(255,140,0,0.12)", border: "1px solid rgba(255,140,0,0.35)", borderRadius: 8, color: "var(--amber)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>🔄 Reset All Players</button>
       </div>
 
       <div style={box}>
         <div style={heading}>Step 2: Matchup Explorer</div>
-        <div style={{ fontSize: 14, color: muted, margin: "2px 0 12px" }}>Choose a competition, then pick two players on {vs.length > 2 ? "two of the teams" : "one or both teams"} to see odds and suggested pairings.</div>
-        {!comps.length ? <div style={{ fontSize: 14, color: muted }}>No team competitions flagged. Set them in Admin, Settings.</div> : (
+        <div style={{ fontSize: 16, color: muted, margin: "2px 0 12px" }}>Choose a competition, then pick two players on {vs.length > 2 ? "two of the teams" : "one or both teams"} to see odds and suggested pairings.</div>
+        {!comps.length ? <div style={{ fontSize: 16, color: muted }}>No team competitions flagged. Set them in Admin, Settings.</div> : (
           <select aria-label="Competition" value={comp?.id || ""} onChange={e => { const v = e.target.value || null; update(() => ({ comp: v })); setSel({}); }} style={{ ...select, width: "100%", minHeight: 46, fontSize: 16, color: "var(--gold)", marginBottom: 10 }}>
             <option value="">Choose a competition</option>
             {comps.map(c => <option key={c.id} value={c.id}>{c.icon || "🏅"} {c.name} · {ptsFor(c)} pts</option>)}
@@ -268,9 +268,9 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
           </select>
         )}
         {comp && <>
-          {comp.id === SCRAMBLE && <div style={{ marginBottom: 10, padding: "8px 12px", background: "rgba(var(--gold-rgb),0.06)", border: "1px solid rgba(var(--gold-rgb),0.2)", borderRadius: 8, fontSize: 14, color: "var(--soft)" }}>One pairing, three matches: {scramblePts.map(x => `${x.label} ${x.pts}`).join(", ")} pts</div>}
+          {comp.id === SCRAMBLE && <div style={{ marginBottom: 10, padding: "8px 12px", background: "rgba(var(--gold-rgb),0.06)", border: "1px solid rgba(var(--gold-rgb),0.2)", borderRadius: 8, fontSize: 16, color: "var(--soft)" }}>One pairing, three matches: {scramblePts.map(x => `${x.label} ${x.pts}`).join(", ")} pts</div>}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <div style={{ fontSize: 14, color: muted }}>Up to two players per team</div>
+            <div style={{ fontSize: 16, color: muted }}>Up to two players per team</div>
             <SortSelect value={explorerSort} onChange={setExplorerSort}/>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: `repeat(${vs.length},minmax(0,1fr))`, gap: 8, marginBottom: 16 }}>
@@ -278,7 +278,7 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
               const t = T.of(id), chosen = sel[id] || [], taken = vs.filter(o => o !== id).flatMap(o => sel[o] || []);
               return (
                 <div key={id} style={{ background: tint(t.color, 0.07), border: `1px solid ${tint(t.color, 0.2)}`, borderRadius: 10, overflow: "hidden", minWidth: 0 }}>
-                  <div style={{ padding: "8px 10px", borderBottom: `1px solid ${tint(t.color, 0.2)}`, fontSize: 14, color: t.color, fontWeight: 700, overflowWrap: "anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
+                  <div style={{ padding: "8px 10px", borderBottom: `1px solid ${tint(t.color, 0.2)}`, fontSize: 16, color: t.color, fontWeight: 700, overflowWrap: "anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
                   <div style={{ padding: 6, display: "flex", flexDirection: "column", gap: 3, maxHeight: 280, overflowY: "auto" }}>
                     {sorted(members[id].length ? members[id] : everyone, explorerSort).map(name => {
                       const on = chosen.includes(name), used = usedHere.includes(name) || taken.includes(name), s = record(name);
@@ -288,8 +288,8 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
                           style={{ display: "flex", alignItems: "center", gap: 6, padding: "6px 7px", minHeight: 42, borderRadius: 7, textAlign: "left", color: "inherit", fontFamily: "inherit", background: on ? tint(t.color, 0.15) : "rgba(var(--ink-rgb),0.03)", border: `1px solid ${on ? t.color : "rgba(var(--ink-rgb),0.05)"}`, opacity: used ? 0.35 : on || chosen.length < 2 ? 1 : 0.55, cursor: used ? "not-allowed" : "pointer" }}>
                           {vs.length === 2 && <Avatar roster={roster} name={name} size={24}/>}
                           <span style={{ flex: 1, minWidth: 0 }}>
-                            <span style={{ display: "block", fontSize: 14, fontWeight: 700, lineHeight: 1.15, color: on ? t.color : "var(--text)" }}>{name}</span>
-                            <span style={{ display: "block", fontSize: 13, color: muted }}>HCP {handicapOf(name, roster)}{vs.length === 2 ? ` | ${s.matchWins}W · ${s.matchTies}T · ${s.matchLosses}L` : ""}</span>
+                            <span style={{ display: "block", fontSize: 16, fontWeight: 700, lineHeight: 1.15, color: on ? t.color : "var(--text)" }}>{name}</span>
+                            <span style={{ display: "block", fontSize: 15, color: muted }}>HCP {handicapOf(name, roster)}{vs.length === 2 ? ` | ${s.matchWins}W · ${s.matchTies}T · ${s.matchLosses}L` : ""}</span>
                           </span>
                           {on && <span style={{ color: t.color }}>✓</span>}
                           {repeat && <span title="Already paired">⚠️</span>}
@@ -310,33 +310,33 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
               <div key={i} style={{ padding: "10px 12px", background: tint(s.color, 0.05), border: `2px solid ${tint(s.color, 0.25)}`, borderRadius: 10, marginBottom: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
                   <div>
-                    <div style={{ fontSize: 15, color: s.color, fontWeight: 800 }}>{s.label}</div>
-                    <div style={{ fontSize: 14, color: muted }}>{ptsFor(comp)} pts</div>
+                    <div style={{ fontSize: 16, color: s.color, fontWeight: 800 }}>{s.label}</div>
+                    <div style={{ fontSize: 16, color: muted }}>{ptsFor(comp)} pts</div>
                   </div>
                   <button disabled={done || clash || full} onClick={() => saveMatchup(s)}
-                    style={{ minHeight: 40, padding: "5px 14px", background: done ? "rgba(var(--good-rgb),0.15)" : "rgba(var(--ink-rgb),0.08)", border: `1px solid ${done ? "rgba(var(--good-rgb),0.3)" : "rgba(var(--ink-rgb),0.15)"}`, borderRadius: 8, color: done ? "var(--good)" : clash ? "var(--bad)" : "var(--text)", fontFamily: "inherit", fontSize: 15, fontWeight: 700, cursor: done || clash || full ? "default" : "pointer", flexShrink: 0 }}>{done ? "✓ Saved" : clash ? "Player used" : full ? "Full" : "+ Save"}</button>
+                    style={{ minHeight: 40, padding: "5px 14px", background: done ? "rgba(var(--good-rgb),0.15)" : "rgba(var(--ink-rgb),0.08)", border: `1px solid ${done ? "rgba(var(--good-rgb),0.3)" : "rgba(var(--ink-rgb),0.15)"}`, borderRadius: 8, color: done ? "var(--good)" : clash ? "var(--bad)" : "var(--text)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: done || clash || full ? "default" : "pointer", flexShrink: 0 }}>{done ? "✓ Saved" : clash ? "Player used" : full ? "Full" : "+ Save"}</button>
                 </div>
                 {vs.map(id => pairUsed(s.sides[id], comp.id) && <div key={id} style={warn}>⚠️ {s.sides[id].join(" & ")} have been paired before</div>)}
                 <SideGrid ids={vs}>{id => side(s, id, comp)}</SideGrid>
-                {s.next && <div style={{ marginTop: 8, padding: "5px 8px", background: "var(--card)", borderRadius: 6, fontSize: 14, color: muted }}>Next best: {s.next.pair.join(" & ")}, {T.of(s.first).name} {americanOdds(s.next.odds)} ({s.next.shift < 0.01 ? "similar" : `${Math.round(s.next.shift * 100)}% shift`})</div>}
+                {s.next && <div style={{ marginTop: 8, padding: "5px 8px", background: "var(--card)", borderRadius: 6, fontSize: 16, color: muted }}>Next best: {s.next.pair.join(" & ")}, {T.of(s.first).name} {americanOdds(s.next.odds)} ({s.next.shift < 0.01 ? "similar" : `${Math.round(s.next.shift * 100)}% shift`})</div>}
               </div>
             );
           })}
-          {suggestions?.length === 0 && <div style={{ fontSize: 14, color: muted, textAlign: "center", padding: 10 }}>Not enough players to generate suggestions</div>}
-          {!suggestions && vs.some(id => filled(sel[id]).length) && <div style={{ fontSize: 14, color: muted, textAlign: "center", padding: 10 }}>{vs.length > 2 ? "Pick two players on two of the teams" : "Pick two players on at least one team"}</div>}
+          {suggestions?.length === 0 && <div style={{ fontSize: 16, color: muted, textAlign: "center", padding: 10 }}>Not enough players to generate suggestions</div>}
+          {!suggestions && vs.some(id => filled(sel[id]).length) && <div style={{ fontSize: 16, color: muted, textAlign: "center", padding: 10 }}>{vs.length > 2 ? "Pick two players on two of the teams" : "Pick two players on at least one team"}</div>}
         </>}
       </div>
 
       <div style={box}>
         <div style={heading}>📋 Matchup Board</div>
-        <div style={{ fontSize: 14, color: muted, margin: "2px 0 14px" }}>{slots} slot{slots !== 1 ? "s" : ""} per competition, based on the teams above</div>
+        <div style={{ fontSize: 16, color: muted, margin: "2px 0 14px" }}>{slots} slot{slots !== 1 ? "s" : ""} per competition, based on the teams above</div>
         {comps.map(c => {
           const list = saved[c.id], count = Math.max(slots, list.length);
           return (
             <div key={c.id} style={{ marginBottom: 16 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, marginBottom: 6 }}>
-                <div style={{ fontSize: 14, fontWeight: 700, color: "var(--gold)" }}>{c.icon || "🏅"} {c.name}</div>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: muted }}>
+                <div style={{ fontSize: 16, fontWeight: 700, color: "var(--gold)" }}>{c.icon || "🏅"} {c.name}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 16, color: muted }}>
                   {c.id === SCRAMBLE
                     ? scramblePts.map(x => <span key={x.key}>{x.label} <PtsInput label={`${x.label} points`} value={x.shown} onChange={v => setPts(x.key, v)}/></span>)
                     : <>pts/win <PtsInput label={`${c.name} points`} value={draft.pts[c.id] ?? ptsFor(c)} onChange={v => setPts(c.id, v)}/></>}
@@ -351,9 +351,9 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
                   const repeat = Object.values(m.sides).some(p => pairUsed(p, c.id));
                   return (
                     <div key={i} style={{ padding: 8, background: "var(--card)", border: `1px solid ${conflict || repeat ? "rgba(var(--gold-rgb),0.45)" : "rgba(var(--ink-rgb),0.08)"}`, borderRadius: 8, position: "relative" }}>
-                      <button aria-label="Remove matchup" onClick={() => remove(c.id, i)} style={{ position: "absolute", top: 0, right: 0, width: 34, height: 34, background: "none", border: "none", color: "var(--bad)", cursor: "pointer", fontSize: 15 }}>✕</button>
+                      <button aria-label="Remove matchup" onClick={() => remove(c.id, i)} style={{ position: "absolute", top: 0, right: 0, width: 34, height: 34, background: "none", border: "none", color: "var(--bad)", cursor: "pointer", fontSize: 16 }}>✕</button>
                       {(conflict || repeat) && <div style={warn}>⚠️ {conflict ? "Player used twice" : "Repeat pair"}</div>}
-                      {mids.map((id, k) => <div key={id}>{k > 0 && <div style={{ fontSize: 13, color: "var(--dim)", textAlign: "center", margin: "4px 0" }}>vs</div>}{side(m, id, c, true)}</div>)}
+                      {mids.map((id, k) => <div key={id}>{k > 0 && <div style={{ fontSize: 15, color: "var(--soft)", textAlign: "center", margin: "4px 0" }}>vs</div>}{side(m, id, c, true)}</div>)}
                     </div>
                   );
                 })}
@@ -364,29 +364,29 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
 
         {board.length > 0 && (
           <div style={{ marginTop: 16 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: muted, marginBottom: 10 }}>📊 Projected Outcum</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: muted, marginBottom: 10 }}>📊 Projected Outcum</div>
             <div style={{ display: "grid", gridTemplateColumns: columns, gap: 8, marginBottom: 10 }}>
               {projected.map(({ team: t, pts, share }) => (
                 <div key={t.id} style={{ padding: "12px 6px", background: tint(t.color, 0.08), border: `1px solid ${tint(t.color, 0.25)}`, borderRadius: 12, textAlign: "center", color: t.color, minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 700, overflowWrap: "anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
+                  <div style={{ fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" }}><TeamMark team={t} size={13}/> {t.name}</div>
                   <div style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.1 }}>{Math.round(share)}%</div>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>{pts.toFixed(1)} pts</div>
+                  <div style={{ fontSize: 16, fontWeight: 700 }}>{pts.toFixed(1)} pts</div>
                 </div>
               ))}
             </div>
             <Bar parts={projected}/>
-            <div style={{ fontSize: 14, color: muted, marginTop: 6, textAlign: "center" }}>Based on {board.length} saved matchup{board.length !== 1 ? "s" : ""}</div>
+            <div style={{ fontSize: 16, color: muted, marginTop: 6, textAlign: "center" }}>Based on {board.length} saved matchup{board.length !== 1 ? "s" : ""}</div>
           </div>
         )}
 
         {strength.length > 1 && (
           <div style={{ marginTop: 12, padding: "12px 14px", background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.07)", borderRadius: 10 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: muted, marginBottom: 8 }}>💪 Team Strength (by HCP)</div>
-            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "2px 12px", fontSize: 14, marginBottom: 4 }}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: muted, marginBottom: 8 }}>💪 Team Strength (by HCP)</div>
+            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "2px 12px", fontSize: 16, marginBottom: 4 }}>
               {strength.map(({ team: t, avg }) => <span key={t.id} style={{ color: t.color, fontWeight: 700 }}>{t.name} HCP {avg.toFixed(1)}</span>)}
             </div>
             <Bar parts={strength}/>
-            <div style={{ marginTop: 4, fontSize: 14, fontWeight: 600, color: ranked[0].team.color }}>{Math.round(ranked[0].share - ranked[1].share) ? `${ranked[0].team.label}: ${Math.round(ranked[0].share - ranked[1].share)}% stronger on paper` : "Even on paper"}</div>
+            <div style={{ marginTop: 4, fontSize: 16, fontWeight: 600, color: ranked[0].team.color }}>{Math.round(ranked[0].share - ranked[1].share) ? `${ranked[0].team.label}: ${Math.round(ranked[0].share - ranked[1].share)}% stronger on paper` : "Even on paper"}</div>
           </div>
         )}
       </div>

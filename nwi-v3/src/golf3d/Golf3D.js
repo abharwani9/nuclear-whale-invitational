@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cardOf } from "./courses";
 import { BOX, BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, floatAt, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt, waterFrom } from "./hole";
 import { lookOf } from "./looks";
+import { loadBody } from "./person";
 import { CLUBS, LIE, pickClub, powerToPin, preview, reach, readPutt, skillsFor, smartLine, downhillRush } from "./physics";
 import { CART_LINES, CHEER, MENUS, RAGE, TRASH, betterLie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, spend, startHole, takeShot } from "./quirks";
 import { createScene } from "./scene";
@@ -332,7 +333,7 @@ const open = (r, n = 0) => { const over = r.strokes.length >= r.holes.length; se
 
 // round is the saved round (see quirks.newRound). onSave runs after every shot, onDone when the last card is closed.
 export default function Golf3D(props) {
-  const place = props.round.place, [map, setMap] = useState(""), load = useCallback(() => { setMap(""); loadMap(place).then(() => setMap("ready"), () => setMap("failed")); }, [place]);
+  const place = props.round.place, [map, setMap] = useState(""), load = useCallback(() => { setMap(""); Promise.all([loadMap(place), loadBody()]).then(() => setMap("ready"), () => setMap("failed")); }, [place]);
   useEffect(load, [load]);
   if (map === "ready") return <Round {...props}/>;
   return <div role="dialog" aria-label="NWI Golf" style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e", color: "#fff", display: "grid", placeContent: "center", gap: 14, textAlign: "center", padding: 24, fontSize: 18 }}>
