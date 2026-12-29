@@ -11,5 +11,5 @@ beforeEach(() => { setHole("owls", 1); });
 
 test("Cart Path Bounce, Big Dawg and Glamour Muscles add real distance", () => {
   const avg = (power, o, only) => { let s = 0, n = 0; for (let i = 0; i < 32; i++) { const g = begin(power), a = hit(g, o, i + 1); if (only && !a.notes.some(x => x[0].includes(only))) continue; s += far(a.shot.final); n++; } return { mean: s / n, n }; };
-  const plain = avg("none").mean, path = avg("cartpath", {}, "Cart Path"), dawg = avg("bigdawg", {}, "BIG DAWG"); expect(path.n).toBeGreaterThan(5); expect(path.mean).toBeGreaterThan(plain + 30); expect(dawg.n).toBeGreaterThan(5); expect(dawg.mean).toBeGreaterThan(plain + 45); expect(avg("muscles", { armed: true }).mean).toBeGreaterThan(plain + 60);
+  const plain = avg("none").mean, path = avg("cartpath", {}, "Cart Path"), dawg = avg("bigdawg", {}, "BIG DAWG"); expect(path.n).toBeGreaterThan(5); expect(path.mean).toBeGreaterThan(plain + 30); expect(dawg.n).toBeGreaterThan(5); expect(dawg.mean).toBeGreaterThan(plain + 45); const huge = avg("muscles", { armed: true, power: 0.75 }).mean; expect(huge).toBeGreaterThan(plain + 90); expect(huge).toBeGreaterThan(310);
 });

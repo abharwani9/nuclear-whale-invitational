@@ -22,18 +22,30 @@ export function findMatchup(list, m, index, seenLength) {
   return list.findIndex(x => fingerprint(x) === fingerprint(m));
 }
 
+// The same text for the same matchups, whatever order the database lists the fields in.
+const textOf = (v) => JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).filter(([, y]) => y !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+const PATIENCE = 4000; // how long to wait for the database to show what was just saved
+
 export function useMatchups(rounds, showToast) {
   const [local, setLocal] = useState({});
   const pending = useRef({});
   const queue = useRef(Promise.resolve());
   const latest = useRef(rounds);
+  const saved = useRef({}); // what was just saved per round, until the database shows it
+  const timers = useRef({});
   latest.current = rounds;
 
-  // Follow the database, except for rounds that still have a save on its way.
+  useEffect(() => { const all = timers.current; return () => Object.values(all).forEach(clearTimeout); }, []);
+
+  // Follow the database, except for rounds that still have a save on its way, or whose last save hasn't come back yet.
+  // Without that, an older copy arriving late would undo the last tap for a moment.
   useEffect(() => {
     setLocal(prev => {
       const next = {};
-      rounds.forEach(r => { next[r.id] = pending.current[r.id] && prev[r.id] ? prev[r.id] : (r.matchups || []); });
+      rounds.forEach(r => {
+        if (!pending.current[r.id] && saved.current[r.id] === textOf(r.matchups || [])) delete saved.current[r.id];
+        next[r.id] = (pending.current[r.id] || saved.current[r.id]) && prev[r.id] ? prev[r.id] : (r.matchups || []);
+      });
       return next;
     });
   }, [rounds]);
@@ -48,9 +60,9 @@ export function useMatchups(rounds, showToast) {
     });
     pending.current[id] = (pending.current[id] || 0) + 1;
     const run = queue.current.then(async () => {
-      let ok = true;
+      let ok = true, list = null;
       try {
-        await firestore.transact("rounds", id, doc => ({ matchups: change(doc.matchups || []) }));
+        await firestore.transact("rounds", id, doc => { list = change(doc.matchups || []); return { matchups: list }; });
       } catch (e) {
         ok = false;
         const offline = e?.code === "unavailable" || (typeof navigator !== "undefined" && navigator.onLine === false);
@@ -58,8 +70,13 @@ export function useMatchups(rounds, showToast) {
       }
       pending.current[id] -= 1;
       if (!pending.current[id]) {
-        const saved = latest.current.find(r => r.id === id);
-        if (saved && !ok) setLocal(prev => ({ ...prev, [id]: saved.matchups || [] }));
+        const fromDatabase = () => { delete saved.current[id]; const now = latest.current.find(r => r.id === id); if (now) setLocal(prev => ({ ...prev, [id]: now.matchups || [] })); };
+        clearTimeout(timers.current[id]);
+        if (!ok) fromDatabase();
+        else if (textOf(latest.current.find(r => r.id === id)?.matchups || []) !== textOf(list)) {
+          saved.current[id] = textOf(list); setLocal(prev => ({ ...prev, [id]: list }));
+          timers.current[id] = setTimeout(() => { if (!pending.current[id] && saved.current[id]) fromDatabase(); }, PATIENCE);
+        }
       }
       return ok;
     });

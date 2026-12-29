@@ -9,6 +9,9 @@ import { TeamMark } from "../components/Teams";
 export default function ScoreEntry({ rounds, competitions, meta, T, showToast, onSetUp }) {
   const { getMatchups, setWinner } = useMatchups(rounds, showToast);
   const [show, setShow] = useState("open");
+  const [kept, setKept] = useState([]); // matches scored just now stay put, so a second tap can fix a slip
+  const keyOf = (round, index) => round.id + ":" + index;
+  const score = (round, index, ...result) => { setKept(k => [...new Set([...k, keyOf(round, index)])]); setWinner(round, index, ...result); };
 
   const ordered = [...rounds].filter(r => r.type !== "segment").sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const list = ordered.map(round => ({
@@ -20,9 +23,9 @@ export default function ScoreEntry({ rounds, competitions, meta, T, showToast, o
   const { points } = teamTotals(all.map(r => r.m), m => matchupPoints(m, competitions, meta));
   const left = open ? `${open} to play` : all.length ? "All in" : "No matches";
 
-  const visible = list.map(g => ({ ...g, rows: g.rows.filter(r => show === "all" || !r.m.winner) })).filter(g => g.rows.length);
+  const visible = list.map(g => ({ ...g, rows: g.rows.filter(r => show === "all" || !r.m.winner || kept.includes(keyOf(g.round, r.index))) })).filter(g => g.rows.length);
   const filter = (id, label) => (
-    <button onClick={() => setShow(id)} aria-pressed={show === id}
+    <button onClick={() => { setShow(id); setKept([]); }} aria-pressed={show === id}
       style={{ flex: 1, minHeight: 42, borderRadius: 10, border: `1px solid ${show === id ? "rgba(var(--ink-rgb),0.4)" : "rgba(var(--ink-rgb),0.12)"}`, background: show === id ? "rgba(var(--ink-rgb),0.12)" : "transparent", color: show === id ? "var(--text)" : "var(--soft)", fontFamily: "inherit", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>{label}</button>
   );
   const total = (t) => (
@@ -62,14 +65,14 @@ export default function ScoreEntry({ rounds, competitions, meta, T, showToast, o
             const button = (r, partial) => {
               const on = isResult(m, r);
               return (
-                <button key={r.key} aria-pressed={on} onClick={() => (on ? setWinner(round, index, null) : setWinner(round, index, r.winner, r.tied))}
+                <button key={r.key} aria-pressed={on} onClick={() => (on ? score(round, index, null) : score(round, index, r.winner, r.tied))}
                   style={{ minHeight: partial ? 44 : 52, padding: "4px 6px", borderRadius: 12, border: `2px solid ${on ? r.color : "rgba(var(--ink-rgb),0.14)"}`, background: on ? tint(r.color, 0.2) : "rgba(var(--ink-rgb),0.03)", color: on ? "var(--text)" : r.color, fontFamily: "inherit", fontSize: partial ? 14 : three ? 15 : 17, fontWeight: 800, lineHeight: 1.1, cursor: "pointer", overflowWrap: "anywhere" }}>{on ? "✓ " : ""}{r.label}</button>
               );
             };
             const options = resultOptions(m, T);
             return (
               <div key={m.id || index} style={{ background: "var(--card)", border: "1px solid rgba(var(--ink-rgb),0.09)", borderRadius: 14, padding: 12, marginBottom: 10 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 16, color: "var(--soft)", marginBottom: 8 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 16, fontWeight: 700, color: "var(--soft)", marginBottom: 8 }}>
                   <span>{[m.competitionName, m.subLabel].filter(Boolean).join(" · ") || "Match"}</span>
                   <span>{showPts(matchupPoints(m, competitions, meta))} pts</span>
                 </div>

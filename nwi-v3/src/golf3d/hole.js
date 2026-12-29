@@ -42,6 +42,9 @@ const boxOf = (rings) => { const b = [1e9, 1e9, -1e9, -1e9]; for (const r of rin
 export let HOLE, GREEN, BUNKERS, PONDS, TREES, BOX, THEME, FAR;
 export let HOUSES, ROADS, LOTS, SPANS; // buildings (kind 0 house, 1 clubhouse, 2 large building, 3 shed), roads, car parks and footbridges, from the map
 let NEAR = []; // the buildings a ball could reach
+export let STAKES = []; // white stakes along the edge of out of bounds
+let offCourse = null, OW, OH; // one value per CELL yards: 1 is out of bounds
+const CELL = 3;
 let ROUTE, PATH, ROLL, TEE, LOW; // LOW is the course height that counts as zero here
 let RX, RY, RW, RH, GX, GY, GW; // the grid of yards this hole is drawn on, and the coarser one for its height
 let fairs, own, others, sand, wets, lake, base; // yards inside each edge (negative is outside), one value per yard
@@ -119,11 +122,40 @@ export function slope(x, y) {
 export function surfaceAt(x, y) {
   const green = greenIn(x, y); if (green >= 0) return "green";
   if (pondOut(x, y) < 5 && height(x, y) < levelAt(x, y)) return "water";
-  if (x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1 || (NEAR.length && inHouse(x, y))) return "out";
+  if (x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1 || beyondStakes(x, y) || (NEAR.length && inHouse(x, y))) return "out";
   if (bunkerIn(x, y) >= 0) return "bunker";
   if (green >= -2.2) return "fringe";
   if (teeIn(x, y) >= 0) return "tee";
   return Math.max(fairwayIn(x, y), read(others, x, y)) >= 0 ? "fairway" : "rough";
+}
+
+const beyondStakes = (x, y) => !!offCourse && offCourse[clamp(Math.round((y - RY) / CELL), 0, OH - 1) * OW + clamp(Math.round((x - RX) / CELL), 0, OW - 1)] === 1;
+// The building a ball at this height would hit, if any.
+export function wallAt(x, y, z) { for (let i = 0; i < NEAR.length; i++) { const { box: b, ring, top } = NEAR[i]; if (z < top && x > b[0] && x < b[2] && y > b[1] && y < b[3] && within([ring], x, y)) return NEAR[i]; } return null; }
+
+// Yards from each cell to the nearest marked one.
+function spread(marked) {
+  const d = new Float32Array(OW * OH).fill(999), side = CELL, slant = CELL * 1.41; for (let k = 0; k < d.length; k++) if (marked[k]) d[k] = 0;
+  for (let j = 0; j < OH; j++) for (let i = 0; i < OW; i++) { const k = j * OW + i; if (i) d[k] = Math.min(d[k], d[k - 1] + side); if (j) { d[k] = Math.min(d[k], d[k - OW] + side); if (i) d[k] = Math.min(d[k], d[k - OW - 1] + slant); if (i < OW - 1) d[k] = Math.min(d[k], d[k - OW + 1] + slant); } }
+  for (let j = OH - 1; j >= 0; j--) for (let i = OW - 1; i >= 0; i--) { const k = j * OW + i; if (i < OW - 1) d[k] = Math.min(d[k], d[k + 1] + side); if (j < OH - 1) { d[k] = Math.min(d[k], d[k + OW] + side); if (i < OW - 1) d[k] = Math.min(d[k], d[k + OW + 1] + slant); if (i) d[k] = Math.min(d[k], d[k + OW - 1] + slant); } }
+  return d;
+}
+// Out of bounds: buildings and car parks, their yards, everything behind them as seen from the line of play, and anywhere
+// a long way from the hole that isn't part of another one. Houses close together count as one row.
+function stakeOut(route) {
+  OW = Math.ceil(RW / CELL) + 1; OH = Math.ceil(RH / CELL) + 1; offCourse = null; STAKES = [];
+  const built = new Uint8Array(OW * OH), fill = (ring) => { const b = boxOf([ring]); for (let j = Math.max(0, Math.floor((b[1] - RY) / CELL)); j <= Math.min(OH - 1, Math.ceil((b[3] - RY) / CELL)); j++) for (let i = Math.max(0, Math.floor((b[0] - RX) / CELL)); i <= Math.min(OW - 1, Math.ceil((b[2] - RX) / CELL)); i++) if (within([ring], RX + i * CELL, RY + j * CELL)) built[j * OW + i] = 1; ring.forEach(([x, y]) => { const i = Math.round((x - RX) / CELL), j = Math.round((y - RY) / CELL); if (i >= 0 && j >= 0 && i < OW && j < OH) built[j * OW + i] = 1; }); };
+  HOUSES.forEach(h => { if (h.kind !== 3) fill(h.ring); }); LOTS.forEach(fill); // a shed or a rain shelter doesn't make a boundary
+  const row = spread(built).map(d => (d > 15 ? 1 : 0)), deep = spread(row), solid = (x, y) => deep[clamp(Math.round((y - RY) / CELL), 0, OH - 1) * OW + clamp(Math.round((x - RX) / CELL), 0, OW - 1)] > 9;
+  const line = []; for (let i = 1; i < route.length; i++) { const [ax, ay] = route[i - 1], [bx, by] = route[i], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 8); for (let k = 0; k <= n; k++) line.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
+  const inPlay = (x, y, d) => d < 16 || greenIn(x, y) > -10 || (d < 50 && Math.max(fairwayIn(x, y), bunkerIn(x, y)) > -5), out = new Uint8Array(OW * OH);
+  for (let j = 0; j < OH; j++) for (let i = 0; i < OW; i++) {
+    const x = RX + i * CELL, y = RY + j * CELL; let d = 1e9, at = null; for (const p of line) { const e = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (e < d) { d = e; at = p; } } d = Math.sqrt(d);
+    if (inPlay(x, y, d)) continue; if (d > 80 && Math.max(fairwayIn(x, y), read(others, x, y), bunkerIn(x, y)) <= -EDGE + 0.1) { out[j * OW + i] = 1; continue; }
+    for (let r = 16; r <= d; r += CELL) { const u = r / d, px = at[0] + (x - at[0]) * u, py = at[1] + (y - at[1]) * u; if (solid(px, py) && !inPlay(px, py, r)) { out[j * OW + i] = 1; break; } }
+  }
+  offCourse = out;
+  for (let j = 1; j < OH - 1; j++) for (let i = 1; i < OW - 1; i++) { const k = j * OW + i, x = RX + i * CELL, y = RY + j * CELL; if (!out[k] || (out[k - 1] && out[k + 1] && out[k - OW] && out[k + OW]) || x < BOX.x0 || x > BOX.x1 || y < BOX.y0 || y > BOX.y1 || pondOut(x, y) < 2 || surfaceAt(x, y) !== "out" || inHouse(x, y, 1) || STAKES.some(s => Math.hypot(s.x - x, s.y - y) < 13)) continue; STAKES.push({ x, y }); }
 }
 
 export function setHole(courseId, number) {
@@ -179,13 +211,16 @@ export function setHole(courseId, number) {
   ROADS = map.road.map(r => ({ ...r, line: r.line.map(local) })).filter(r => r.line.some(view)); LOTS = map.lot.map(r => r.map(local)).filter(r => view(r[0]));
   SPANS = map.span.map(([x, y, turn, long, kind]) => { const [u, v] = local([x, y]); return { x: u, y: v, turn: turn - Math.atan2(ux, uy), long, kind }; }).filter(s => s.x > BOX.x0 && s.x < BOX.x1 && s.y > BOX.y0 && s.y < BOX.y1);
   NEAR = HOUSES.filter(({ box: b }) => b[2] > BOX.x0 && b[0] < BOX.x1 && b[3] > BOX.y0 && b[1] < BOX.y1);
-  plant(rnd, turned.wood); FAR = { map, turned, world };
+  FAR = { map, turned, world }; NEAR.forEach(h => { h.top = landHeight(...h.ring[0]) + h.tall + 1; }); stakeOut(route); plant(rnd, turned.wood);
   return HOLE;
 }
 
 const onRoad = (x, y) => ROADS.some(({ line, wide }) => { for (let i = 1; i < line.length; i++) { const [ax, ay] = line[i - 1], dx = line[i][0] - ax, dy = line[i][1] - ay, u = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(x - ax - dx * u, y - ay - dy * u) < wide / 2 + 2) return true; } return false; }) || LOTS.some(r => within([r], x, y));
 // The height of the ground anywhere in view, on this hole or past it.
 export function landHeight(x, y) { if (x > RX + 18 && x < RX + RW - 18 && y > RY + 18 && y < RY + RH - 18) return height(x, y); const [wx, wy] = FAR.world(x, y), h = landAt(FAR.map, wx, wy) - LOW; return (THEME.sea ? Math.max(1.3, h) : h) - 0.35; }
+// The trees near a spot, as places in the TREES list, so a ball in the air doesn't have to check all of them.
+let GROVES = {}; const GROVE = 12, NONE = [];
+export const treesNear = (x, y) => GROVES[Math.floor(x / GROVE) * 4096 + Math.floor(y / GROVE)] || NONE;
 // Trees stand where the map shows woods, with a few more scattered wherever nobody mows.
 function plant(rnd, woods) {
   TREES = []; const area = (BOX.x1 - BOX.x0 + 16) * (BOX.y1 - BOX.y0 + 10), tries = Math.min(9000, area / 14), gap = THEME.links ? 2.6 : 5.4 / THEME.trees, cells = {};
@@ -197,6 +232,7 @@ function plant(rnd, woods) {
     const i = Math.floor(x / gap), j = Math.floor(y / gap); if (cells[`${i},${j}`]) continue; cells[`${i},${j}`] = true;
     TREES.push({ x, y, base: height(x, y) - (bush ? tall * 0.35 : 0), tall, bush, wide: tall * (bush ? 0.75 : pine ? 0.2 : 0.3), pine, tint: rnd(), turn: rnd() * 6.3 });
   }
+  GROVES = {}; TREES.forEach((t, n) => { for (let i = Math.floor((t.x - t.wide) / GROVE); i <= Math.floor((t.x + t.wide) / GROVE); i++) for (let j = Math.floor((t.y - t.wide) / GROVE); j <= Math.floor((t.y + t.wide) / GROVE); j++) (GROVES[i * 4096 + j] ||= []).push(n); });
 }
 
 // The rest of the course, seen in the distance: rougher ground, neighboring holes, water and woods.

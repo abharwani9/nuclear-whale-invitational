@@ -118,7 +118,7 @@ export default function MatchupsTab({ rounds, roster, competitions, meta, histor
                 const comp = competitions?.find(c => c.isScramble || c.name?.toLowerCase().includes("scramble"));
                 return (
                   <div key={g.key} className="card" style={{ padding: 14, marginBottom: 10, cursor: "pointer" }} onClick={() => toggle(g.key)}>
-                    <div style={{ fontSize: 16, color: "var(--gold)", marginBottom: 8 }}>🏌️ 9-9-18 Scramble</div>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: "var(--gold)", marginBottom: 8 }}>🏌️ 9-9-18 Scramble</div>
                     <SideGrid ids={matchSides(m)} vs="vs">
                       {id => (
                         <div style={{ textAlign: "center", minWidth: 0 }}>
@@ -133,9 +133,9 @@ export default function MatchupsTab({ rounds, roster, competitions, meta, histor
                         const res = resultLabel(row, T), color = row.winner && row.winner !== "tie" ? T.of(row.winner).color : row.winner ? "var(--gold)" : "var(--ink)";
                         return (
                           <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 10px", background: tint(color, row.winner ? 0.12 : 0.03), border: `1px solid ${tint(color, row.winner ? 0.3 : 0.07)}`, borderRadius: 7, marginBottom: 4 }}>
-                            <span style={{ fontSize: 16, color: "var(--soft)", fontWeight: 600 }}>{SCRAMBLE[row.subLabel] || row.subLabel || Object.values(SCRAMBLE)[Math.min(i, 2)]}</span>
+                            <span style={{ fontSize: 16, color: "var(--soft)", fontWeight: 700 }}>{SCRAMBLE[row.subLabel] || row.subLabel || Object.values(SCRAMBLE)[Math.min(i, 2)]}</span>
                             <span style={{ fontSize: 16, fontWeight: 700, color: res.color }}>{res.text}</span>
-                            <span style={{ fontSize: 15, color: "var(--soft)", fontWeight: 600 }}>{Number(row.pointsWorth) || 2}pts</span>
+                            <span style={{ fontSize: 16, color: "var(--soft)", fontWeight: 700 }}>{Number(row.pointsWorth) || 2} pts</span>
                           </div>
                         );
                       })}
@@ -149,7 +149,7 @@ export default function MatchupsTab({ rounds, roster, competitions, meta, histor
               const oddsComp = competitions?.find(c => c.name === round.competitionName || c.name === m.competitionName);
               return (
                 <div key={g.key} className="card" style={{ padding: 14, marginBottom: 10, cursor: "pointer" }} onClick={() => toggle(g.key)}>
-                  {m.competitionName && <div style={{ fontSize: 16, color: "var(--gold)", marginBottom: 8 }}>🏅 {SCRAMBLE[m.subLabel] || m.subLabel || m.competitionName} · {pts}pts</div>}
+                  {m.competitionName && <div style={{ fontSize: 16, fontWeight: 700, color: "var(--gold)", marginBottom: 8 }}>🏅 {SCRAMBLE[m.subLabel] || m.subLabel || m.competitionName} · {pts} pts</div>}
                   <MatchSides m={m} T={T} roster={roster} strong/>
                   {isReady(m) && <Odds m={m} allowance={allowanceOf(oddsComp)} compName={m.competitionName || round.competitionName || ""} ctx={ctx} T={T}/>}
                   {isOpen && records(m)}

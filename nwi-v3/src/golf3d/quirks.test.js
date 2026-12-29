@@ -2,7 +2,7 @@
 import { HOLE, loadMap, seeded, setHole } from "./hole";
 import { CLUBS, skillsFor, swing } from "./physics";
 import { lookOf } from "./looks";
-import { cartComes, cartVisit, drink, endHole, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, startHole, takeShot } from "./quirks";
+import { caddie, cartComes, cartVisit, drink, endHole, hasClub, mayPickUp, MENUS, nearestClub, newRound, pickUpScore, powerButton, scaresGoose, skillsOf, startHole, takeShot } from "./quirks";
 import { perksOf } from "../lib/perks";
 
 const skills = skillsFor(20), wind = { x: 0, y: 0 }, club = id => CLUBS.find(c => c.id === id), tee = { x: 0, y: 0 }, far = (a, b = tee) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -42,9 +42,10 @@ test("tap powerups show only when they fit, once a nine", () => {
   const g = begin("clinic"), green = { from: { ...HOLE.pin, y: HOLE.pin.y - 9 }, lie: "green", club: club("PT") }; expect(powerButton(g.r, g.perks, { lie: "tee", club: club("DR"), from: tee })).toBe(null); expect(powerButton(g.r, g.perks, green).name).toBe("Clinic");
   expect(hit(g, { ...green, armed: true, power: 0.2 }).shot.holed).toBe(true); expect(powerButton(g.r, g.perks, green)).toBe(null); g.r.i = 9; g.r.cur = null; startHole(g.r); expect(powerButton(g.r, g.perks, green)).not.toBe(null);
 });
-test("the Flop Shot stops where it lands, and Quick Draw sometimes chips in", () => {
-  const from = { x: HOLE.pin.x, y: HOLE.pin.y - 40 }, chip = { from, lie: "fairway", club: club("SW"), hint: 0.6, power: 0.6 }; expect(far(hit(begin("flop"), { ...chip, armed: true }).shot.final, HOLE.pin)).toBeLessThan(1);
-  let holed = 0; for (let i = 0; i < 80; i++) if (hit(begin("quickdraw"), chip, i + 1).shot.holed) holed++; expect(holed).toBeGreaterThan(8); expect(holed).toBeLessThan(40);
+test("the Flop Shot stops where it lands, and Chip Magnet chips in now and then", () => {
+  const from = { x: HOLE.pin.x, y: HOLE.pin.y - 30 }, chip = { from, lie: "fairway", club: club("SW"), hint: 0.6, power: 0.6 }; expect(far(hit(begin("flop"), { ...chip, armed: true }).shot.final, HOLE.pin)).toBeLessThan(1);
+  let holed = 0; for (let i = 0; i < 300; i++) if (hit(begin("chipin"), chip, i + 1).notes.some(n => n[0] === "Chip Magnet!")) holed++; expect(holed).toBeGreaterThan(9); expect(holed).toBeLessThan(45);
+  for (let i = 0; i < 60; i++) expect(hit(begin("quickdraw"), chip, i + 1).notes).toEqual([]); // Quick Draw is about the goose now
 });
 test("traits change clubs, slices and hangovers", () => {
   const f = begin("none", ["nodriver"]).r; expect(hasClub(f, 0)).toBe(false); expect(nearestClub(f, 0)).toBe(1); const c = begin("none", ["clubthrower"]); endHole(c.r, c.perks, HOLE.par + 2); expect(c.r.lost.length).toBe(1);
@@ -63,4 +64,12 @@ test("John rages, James hugs trees, Akash limps", () => { expect(perksOf("John H
 test("picking up costs double par, and only Pat can do it before hitting a shot", () => {
   const pat = perksOf("Patrick McGlew"), al = { traits: [] }; expect([mayPickUp(pat, 0), mayPickUp(al, 0), mayPickUp(al, HOLE.par - 1), mayPickUp(al, HOLE.par)]).toEqual([true, false, false, true]);
   expect([pickUpScore(0), pickUpScore(5), pickUpScore(9)]).toEqual([8, 8, 10]); const g = begin("vibes"); endHole(g.r, g.perks, pickUpScore(0)); expect(g.r.strokes).toEqual([8]);
+});
+test("Quick Draw is the goose, and losing a club never means a putter from the fairway", () => {
+  expect(scaresGoose(perksOf("Francis Sirois"))).toBe(true); expect(scaresGoose(perksOf("John Hickey"))).toBe(false); expect(perksOf("x", { power: "quickdraw", traits: [] }).power).toBe("quickdraw");
+  const r = { lost: ["SW", "PW"] }; expect(CLUBS[caddie(r, 6)].id).toBe("9I"); expect(CLUBS[caddie(r, 5)].id).toBe("9I"); expect(CLUBS[caddie(r, 7)].id).toBe("PT"); expect(CLUBS[caddie({ lost: ["DR"] }, 0)].id).toBe("3W");
+});
+test("skills follow the handicap, and distance is set apart from it", () => {
+  const none = { power: "none", traits: [] }, low = skillsOf(8, none), high = skillsOf(28, none); ["wild", "touch", "putt"].forEach(k => expect(high[k]).toBeGreaterThan(low[k] * 2)); expect(low.drive - high.drive).toBeLessThan(25);
+  const akash = perksOf("Akash Bharwani"), mine = skillsOf(21, akash); expect(akash.reach).toBe(-1); expect(mine.drive).toBeLessThan(skillsOf(33, perksOf("Josh Pritchard")).drive); expect(mine.putt).toBeLessThan(skillsOf(28, none).putt); expect(perksOf("Akash Bharwani", { reach: 1 }).reach).toBe(1);
 });

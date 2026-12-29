@@ -3,7 +3,7 @@
 // The body comes from person.js. Here it gets clothes, hair, a hat and a club, and learns to swing.
 import {
   ACESFilmicToneMapping, Bone, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Matrix4, Mesh,
-  MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
+  MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, SRGBColorSpace, Scene, Skeleton, SkinnedMesh, SphereGeometry, TorusGeometry, Vector2, Vector3, WebGLRenderer,
 } from "three";
 import { curve, eyeMaterial, hairMaterial, loadBody, person, rounder, skinMaterial, surface } from "./person";
 
@@ -229,9 +229,9 @@ export function golfer({ color, name, look, badge }) {
   if (look.chain) { const c = onChest(new TorusGeometry(0.076, 0.0042, 8, 48).rotateX(Math.PI / 2), gold, nx + 0.022, collar + 0.002, 0); c.scale.set(1.1, 1, 1.02); c.rotation.z = -0.62; }
 
   // Bends both arms to where the hands are. apart: how far the hands spread when not holding a club. stride: arms swinging in a walk.
-  const v = () => new Vector3(), S = v(), E = v(), D = v(), P = v(), K = v(), W = v(), clubQ = new Quaternion(), hold = new Quaternion(), turned = new Quaternion(), step = new Quaternion(), half = new Quaternion(), hands = limbs.map(() => v());
+  const v = () => new Vector3(), S = v(), E = v(), D = v(), P = v(), K = v(), W = v(), clubQ = new Quaternion(), hold = new Quaternion(), turned = new Quaternion(), step = new Quaternion(), half = new Quaternion(), hands = limbs.map(() => v()); let armed = false; // armed: holding the shotgun, with the hands further apart
   // Where each wrist goes so the shaft lies across the fingers, one hand below the other.
-  const place = (l, i) => hands[i].set(Math.sin(WRAP) * PALM, Math.cos(WRAP) * PALM, l.s * 0.021).applyQuaternion(clubQ).add(W).addScaledVector(P.copy(DOWN).applyQuaternion(clubQ), l.s < 0 ? 0 : 0.078);
+  const place = (l, i) => hands[i].set(Math.sin(WRAP) * PALM, Math.cos(WRAP) * PALM, l.s * 0.021).applyQuaternion(clubQ).add(W).addScaledVector(P.copy(DOWN).applyQuaternion(clubQ), armed ? (l.s < 0 ? 0.3 : 0) : l.s < 0 ? 0 : 0.078);
   const bend = (apart = 0, stride = 0, hug = false) => {
     [chest, hinge, arms, wrist].forEach(o => o.updateMatrix()); const gripping = wrist.visible && !hug; hold.copy(hinge.quaternion).multiply(arms.quaternion); clubQ.copy(hold).multiply(wrist.quaternion);
     middle.position.copy(chest.position); middle.quaternion.copy(pelvis.quaternion).slerp(chest.quaternion, 0.5); neck.quaternion.identity().slerp(head.quaternion, 0.5);
@@ -257,6 +257,14 @@ export function golfer({ color, name, look, badge }) {
   wrist.position.y = -GRIP;
   const shaft = add(wrist, new CylinderGeometry(0.0062, 0.0046, 1, 10).translate(0, -0.5, 0), steel, 0, 0, 0), grip = add(wrist, new CylinderGeometry(0.0135, 0.0105, 0.29, 14), dark, 0, -0.09, 0);
   const wood = add(wrist, new SphereGeometry(0.06, 24, 16), m("#14161a", 0.22), 0.03, 0, 0), iron = add(wrist, new CylinderGeometry(0.043, 0.043, 0.014, 22).rotateX(Math.PI / 2), steel, 0.03, 0, 0);
+  // A shotgun for scaring geese, pointing along the shaft, with the back hand on the trigger. Made the first time it's needed.
+  let gun = null, flash = null; const shotgun = () => {
+    if (gun) return gun; gun = new Group(); wrist.add(gun); const walnut = m("#6b3f22", 0.5), blued = new MeshStandardMaterial({ color: "#23272d", metalness: 0.6, roughness: 0.35 }), tube = (r, a, b, z, mat) => add(gun, new CylinderGeometry(r, r, b - a, 12), mat, 0, -(a + b) / 2, z);
+    [-0.011, 0.011].forEach(z => tube(0.0105, 0.06, 0.78, z, blued)); add(gun, new BoxGeometry(0.05, 0.15, 0.036), blued, 0, -0.03, 0); add(gun, new CapsuleGeometry(0.021, 0.17, 4, 10), walnut, -0.02, -0.29, 0).scale.set(0.9, 1, 1.15);
+    const stock = add(gun, new BoxGeometry(0.062, 0.31, 0.036), walnut, -0.035, 0.17, 0); stock.rotation.z = 0.13; add(gun, new BoxGeometry(0.1, 0.02, 0.04), dark, -0.055, 0.325, 0).rotation.z = 0.13; add(gun, new TorusGeometry(0.02, 0.003, 6, 14), blued, -0.036, -0.03, 0);
+    flash = new Group(); flash.position.y = -0.84; gun.add(flash); const fire = new MeshBasicMaterial({ color: "#ffd873" }); [[0.06, 0], [0.042, -0.08], [0.026, -0.14]].forEach(([r, y]) => { const f = new Mesh(new SphereGeometry(r, 10, 8), fire); f.position.y = y; flash.add(f); }); return gun;
+  };
+  const arm = (on) => { if (on) shotgun(); if (gun) gun.visible = on; armed = on; const isWood = held === "DR" || held === "3W"; shaft.visible = grip.visible = !on; wood.visible = !on && isWood; iron.visible = !on && !isWood; };
   wood.scale.set(1.12, 0.58, 0.96); iron.scale.set(1.1, 0.76, 1);
 
   const reach = () => { // stretch the club to the ground, whatever the pose
@@ -276,12 +284,14 @@ export function golfer({ color, name, look, badge }) {
     act(kind, t = 0) {
       let stride = 0; const apart = { walk: 0.1, limp: 0.14, kick: 0.5, nap: 0.5, drive: 0.12 }[kind] || 0;
       // Start from standing ready, so nothing is left over from the swing or the last scene.
-      met = !!kind; arms.rotation.x = wrist.rotation.x = 0; wrist.position.set(0, -GRIP, 0); hinge.rotation.z = 0.52; chest.rotation.set(0, 0, LEAN); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); pelvis.rotation.z = kind ? -0.03 : -0.13; head.rotation.set(0, 0, kind ? 0 : LOOK); legs.forEach(l => { l.rotation.set(0, 0, 0); flex(l, 0); }); wrist.visible = !!held && kind !== "hug";
+      met = !!kind; arms.rotation.x = wrist.rotation.x = 0; wrist.position.set(0, -GRIP, 0); hinge.rotation.z = 0.52; chest.rotation.set(0, 0, LEAN); body.rotation.set(0, 0, 0); body.position.set(0, 0, 0); pelvis.rotation.z = kind ? -0.03 : -0.13; head.rotation.set(0, 0, kind ? 0 : LOOK); legs.forEach(l => { l.rotation.set(0, 0, 0); flex(l, 0); }); wrist.visible = !!held && kind !== "hug"; if (armed !== (kind === "bang")) arm(kind === "bang");
       if (!kind) { bend(); return; }
       if (kind === "hug") { chest.rotation.z = -0.06; head.rotation.set(0.16 + Math.sin(t * 2.4) * 0.05, -1.05, 0); body.rotation.x = Math.sin(t * 2.4) * 0.025; } // cheek on the trunk, swaying a little
       if (kind === "rage") { const beat = Math.abs(Math.sin(t * 7)); hinge.rotation.z = 0.5 + beat * 1.5; chest.rotation.z = -0.5 + beat * 0.4; head.rotation.set(Math.sin(t * 34) * 0.12, Math.sin(t * 27) * 0.25, 0.3); body.position.y = Math.max(0, Math.sin(t * 14)) * 0.06; }
       if (kind === "walk" || kind === "limp") { legs.forEach((l, i) => { l.rotation.x = i ? 0.1 : -0.1; }); const k = t * (kind === "limp" ? 5 : 7), bad = kind === "limp" ? 1 : 0; wrist.visible = false; hinge.rotation.z = 0.15; chest.rotation.z = -0.1; legs[0].rotation.z = Math.sin(k) * 0.45; legs[1].rotation.z = -Math.sin(k) * (bad ? 0.12 : 0.45); flex(legs[0], Math.max(0, Math.cos(k)) * 0.85); flex(legs[1], Math.max(0, -Math.cos(k)) * (bad ? 0.1 : 0.85)); stride = Math.sin(k) * (bad ? 0.2 : 0.4); body.position.y = -Math.abs(Math.sin(k)) * (bad ? 0.07 : 0.02); body.rotation.x = bad ? Math.max(0, Math.sin(k)) * 0.26 : 0; }
-      if (kind === "bang") { wrist.visible = false; hinge.rotation.z = 2.35 + Math.exp(-((t * 9) % 6)) * 0.25; chest.rotation.z = 0.02; head.rotation.z = 0.35; }
+      if (kind === "bang") { // raises the gun, fires into the air at 0.95 s, and rides the kick
+        const up = smooth(0.1, 0.75, t), kick = t > 0.95 ? Math.exp(-(t - 0.95) * 7) : 0; wrist.visible = true; wrist.position.set(0, -GRIP * mix(0.62, 0.5, up) + kick * 0.05, 0.05); hinge.rotation.z = mix(1.05, 2.3, up) + kick * 0.16; chest.rotation.set(0, 0, 0.02 + kick * 0.07); head.rotation.z = 0.3 * up; flash.visible = t > 0.95 && t < 1.06;
+      }
       if (kind === "kick") { wrist.visible = false; hinge.rotation.z = 0.3; chest.rotation.z = -0.15; legs[1].rotation.z = Math.sin(clamp(t * 4, 0, 4.7)) * -0.7 * (t < 0.4 ? 1 : -1); }
       if (kind === "nap") { wrist.visible = false; hinge.rotation.z = 0.25; chest.rotation.z = Math.sin(t * 2) * 0.03; head.rotation.set(0.25, 0, 0); g.rotation.z = Math.PI / 2; }
       if (kind === "drive") { wrist.visible = false; hinge.rotation.z = 1.02; chest.rotation.z = -0.02; pelvis.rotation.z = 0; body.position.y = -hipY + 0.62; legs.forEach((l, i) => { l.rotation.set(i ? 0.12 : -0.12, 0, 1.32); flex(l, 1.25); }); head.rotation.set(0, Math.sin(t * 1.3) * 0.5, 0.05); }

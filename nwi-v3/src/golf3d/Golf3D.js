@@ -5,8 +5,8 @@ import { cardOf } from "./courses";
 import { BOX, BUNKERS, GREEN, HOLE, PONDS, TREES, centerAt, clamp, floatAt, height, loadMap, pathAt, pondOut, setHole, surfaceAt, topAt, waterFrom } from "./hole";
 import { lookOf } from "./looks";
 import { loadBody } from "./person";
-import { CLUBS, LIE, pickClub, powerToPin, preview, reach, readPutt, skillsFor, smartLine, downhillRush } from "./physics";
-import { CART_LINES, CHEER, MENUS, RAGE, TRASH, betterLie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, spend, startHole, takeShot } from "./quirks";
+import { CLUBS, LIE, dropSpot, pickClub, powerToPin, preview, reach, readPutt, smartLine, downhillRush } from "./physics";
+import { CART_LINES, CHEER, HUGE, MENUS, RAGE, TRASH, betterLie, caddie, cartComes, cartVisit, drink, endHole, mayPickUp, nearestClub, pickUpScore, powerButton, scaresGoose, skillsOf, spend, startHole, takeShot } from "./quirks";
 import { createScene } from "./scene";
 import { shotsBack, toPar } from "../lib/golf";
 
@@ -24,7 +24,7 @@ const fire = { ...button, border: "none", background: "linear-gradient(#ff7a3d,#
 let audio = null;
 function sound(kind) {
   try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume(); if (!kind) return;
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (kind === "ready") return; if (audio.state === "suspended") audio.resume(); if (!kind) return;
     const now = audio.currentTime, noise = (len, vol, freq) => { const n = Math.floor(audio.sampleRate * len), b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3; const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); s.buffer = b; f.type = "lowpass"; f.frequency.value = freq; g.gain.value = vol; s.connect(f).connect(g).connect(audio.destination); s.start(); };
     const tone = (a, b, len, vol, wait = 0, type = "sine") => { const o = audio.createOscillator(), g = audio.createGain(); o.type = type; o.frequency.setValueAtTime(a, now + wait); o.frequency.exponentialRampToValueAtTime(b, now + wait + len); g.gain.setValueAtTime(vol, now + wait); g.gain.exponentialRampToValueAtTime(0.0001, now + wait + len); o.connect(g).connect(audio.destination); o.start(now + wait); o.stop(now + wait + len); };
     if (kind === "hit") { noise(0.07, 0.5, 4200); tone(950, 240, 0.06, 0.18, 0, "triangle"); } else if (kind === "putt") tone(700, 420, 0.05, 0.16, 0, "triangle"); else if (kind === "bounce") noise(0.05, 0.12, 700); else if (kind === "tree") noise(0.16, 0.35, 1800);
@@ -47,12 +47,14 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
   useEffect(() => {
     let world; const look = lookOf(golfer.name, golfer.look), el = canvas.current, PIN = HOLE.pin, has = (t) => perks.traits.includes(t), first = golfer.name.split(" ")[0];
     try { world = createScene(el, { team: team.shirt, badge: team, name: golfer.name.split(" ").pop().toUpperCase(), look, wind }); } catch (e) { console.error("3D could not start:", e); setFailed(true); return; }
-    const skills = skillsFor(golfer.hcp), cur = r.cur;
-    const s = g.current = { reach: null, world, skills, r, stage: "tour", from: { x: cur.x, y: cur.y }, lie: cur.lie, club: 0, aim: 0, strokes: cur.n, t: 0, tour: 0, power: 0, acc: 1, swing: 0, queue: [], armed: false, fast: 1 };
+    const skills = skillsOf(golfer.hcp, perks), cur = r.cur;
+    const s = g.current = { reach: null, world, skills, r, stage: "tour", from: { x: cur.x, y: cur.y }, lie: cur.lie, club: 0, aim: 0, strokes: cur.n, t: 0, tour: 0, power: 0, acc: 1, swing: 0, queue: [], armed: false, fast: 1, busy: 0 };
+    // A round saved behind the stakes picks up at the nearest spot in play.
+    if (surfaceAt(s.from.x, s.from.y) === "out") { s.from = dropSpot({ path: [] }, s.from); s.lie = surfaceAt(s.from.x, s.from.y); }
     const keep = () => { Object.assign(cur, { x: s.from.x, y: s.from.y, lie: s.lie, n: s.strokes }); calls.current.onSave(); };
     const show = () => setUi({ stage: s.stage, strokes: s.strokes, club: s.club, lie: s.lie, to: dist(s.from, PIN), rise: height(PIN.x, PIN.y) - floatAt(s.from.x, s.from.y), hint: s.hint, read: s.read, windTo: Math.atan2(wind.x, wind.y) - s.aim, result: s.result, met: s.met, scene: s.scene?.kind, armed: s.armed, power: s.stage === "aim" ? powerButton(r, perks, { lie: s.lie, club: CLUBS[s.club], from: s.from }) : null, menu: s.menu, marks: s.stage === "fly" ? s.marks : null, reach: s.reach });
     const refresh = () => {
-      const club = CLUBS[s.club], at = { from: s.from, lie: s.lie, club, skills }, left = dist(s.from, PIN); s.putting = club.id === "PT"; s.hundred = perks.power === "consistent" && !s.putting; s.hint = s.hundred ? (left <= 100 ? left / 100 * 0.97 : null) : powerToPin(at);
+      const club = CLUBS[s.club], huge = s.armed && perks.power === "muscles", at = { from: s.from, lie: s.lie, club, skills: huge ? { ...skills, drive: HUGE / club.share } : skills }, left = dist(s.from, PIN); s.putting = club.id === "PT"; s.hundred = perks.power === "consistent" && !s.putting; s.hint = s.hundred ? (left <= 100 ? left / 100 * 0.97 : null) : huge ? null : powerToPin(at);
       // The bar stretches to suit each putt, so short ones are not over in a blink.
       s.full = s.putting ? clamp(s.hint * 1.6, 0.03, 1) : 1; if (s.putting) s.hint /= s.full;
       if (s.putting || s.hundred) { const d = s.putting ? left : Math.min(100, left); s.spot = { x: s.from.x + Math.sin(s.aim) * d, y: s.from.y + Math.cos(s.aim) * d }; } else s.spot = preview({ ...at, aim: s.aim, power: s.hint || 1 }).final;
@@ -62,11 +64,11 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     const lineUp = () => { const reach = skills.drive * LIE[s.lie].power, left = dist(s.from, PIN); if (left < reach + 12 || HOLE.par === 3) return Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y); if (!["tee", "fairway", "rough", "water"].includes(s.lie) || perks.power === "consistent") { const y = Math.min(s.from.y + reach, GREEN.y - 20); return Math.atan2(centerAt(y) - s.from.x, y - s.from.y); } const plan = smartLine({ from: s.from, lie: s.lie, skills, clubs: (s.lie === "tee" ? [0, 1, 2] : [1, 2, 3]).filter(i => nearestClub(r, i) === i) }); if (plan) { s.club = plan.club; return plan.aim; } return Math.atan2(PIN.x - s.from.x, PIN.y - s.from.y); };
     const address = (snap) => {
       if (!s.groggy && has("hungover") && r.i < 3 && !r.drinks && !s.strokes) { s.groggy = true; if (r.i) say("Still hungover", `${first} needs a drink from the cart girl.`, 2800); else say("Super hungover", `Rough night. ${first} is going to need a minute.`, 3200); }
-      s.scene = null; s.stage = "aim"; s.armed = false; s.club = nearestClub(r, pickClub({ from: s.from, lie: s.lie, skills })); s.aim = lineUp();
+      s.scene = null; s.stage = "aim"; s.armed = false; s.club = caddie(r, pickClub({ from: s.from, lie: s.lie, skills })); s.aim = lineUp();
       s.swing = 0; s.power = 0; world.place(s.from, s.aim, CLUBS[s.club].id); world.ballAt({ ...s.from, z: floatAt(s.from.x, s.from.y) }); world.man.greet(false); world.pullFlag(s.lie === "green" && dist(s.from, PIN) < 12); s.read = null; world.showRead(null);
       if (s.lie === "green" || s.lie === "fringe") { s.read = readPutt({ from: s.from, skills }); world.showRead(s.from); } refresh(); s.snap = snap; setAimDeg(0); show();
     };
-    s.turn = (by) => { if (s.stage !== "aim") return; s.aim += by; s.aimed = true; if (s.putting) refresh(); world.turn(s.from, s.aim); setAimDeg(d => d + by * 180 / Math.PI); };
+    s.turn = (by) => { if (s.stage !== "aim") return; s.aim += by; s.aimed = true; s.busy = performance.now() + 700; if (s.putting) refresh(); world.turn(s.from, s.aim); setAimDeg(d => d + by * 180 / Math.PI); };
     s.settle = () => { if (s.aimed && s.stage === "aim") { s.aimed = false; refresh(); show(); } };
     s.change = (step) => { if (s.stage !== "aim" && s.stage !== "fly") return; s.club = nearestClub(r, s.club + step, step); s.armed = false; world.place(s.from, s.aim, CLUBS[s.club].id); refresh(); if (s.fly) { measure(); Object.assign(s.fly, { go: null, x: s.reach.x, y: s.reach.y }); } show(); };
 
@@ -116,7 +118,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
       if (c.kind === "rage") { man.act("rage", t); cam({ far: 2.7, up: 1.8 }); }
       if (c.kind === "hug") { man.act("hug", t); cam({ far: 3, off: 1.45, up: 1.6, mid: 1.1 }); }
       if (c.kind === "limp") { const v = Math.min(1, u * 1.15); c.x = c.a.x + (s.from.x - c.a.x) * v * 0.94; c.y = c.a.y + (s.from.y - c.a.y) * v * 0.94; world.stand(c.x, c.y, c.dir); man.act("limp", v < 1 ? t : 0); cam({ far: 4.2, off: 0.9 }); }
-      if (c.kind === "bang") { man.act(t > 0.6 ? "bang" : "walk", t > 0.6 ? t : 0); if (t > 0.95 && !c.shot) { c.shot = true; sound("bang"); say("BANG! (into the air)", "The goose on the ball is gone. Clean lie.", 1700); } const v = Math.max(0, t - 1.05); world.prop("goose").put(s.from.x + 0.5 + v * 1.6, s.from.y + 0.4 - v * 0.8, v * v * 2.2, t); c.x = s.from.x - Math.sin(c.dir) * 1.1; c.y = s.from.y - Math.cos(c.dir) * 1.1; cam({ far: 5.6, off: 1.15, up: 2, mid: 1.25 }); }
+      if (c.kind === "bang") { man.act("bang", t); if (t > 0.95 && !c.shot) { c.shot = true; sound("bang"); say("BANG! (into the air)", "The goose on the ball is gone. Clean lie.", 1700); } const v = Math.max(0, t - 1.05); world.prop("goose").put(s.from.x + 0.5 + v * 1.6, s.from.y + 0.4 - v * 0.8, v * v * 2.2, t); c.x = s.from.x - Math.sin(c.dir) * 1.1; c.y = s.from.y - Math.cos(c.dir) * 1.1; cam({ far: 5.6, off: 1.15, up: 2, mid: 1.25 }); }
       if (c.kind === "whip") { const a = t * 3.6, k = 3.2, x = s.from.x + Math.cos(a) * k, y = s.from.y + Math.sin(a) * k; world.prop("cart").put(x, y, -a, t); world.seat(world.prop("cart")); man.act("drive", t); c.x = s.from.x; c.y = s.from.y; cam({ far: 9, off: 0.7, up: 3.4, mid: 0.6 }); }
       if (c.kind === "kick") { man.act("kick", t); if (t > 0.42) { const v = Math.min(1, (t - 0.42) / 0.45); world.ballAt({ x: s.from.x + (c.to.x - s.from.x) * v, y: s.from.y + (c.to.y - s.from.y) * v, z: up(s.from.x + (c.to.x - s.from.x) * v, s.from.y + (c.to.y - s.from.y) * v) }); } cam({ far: 3.6, off: 1, up: 1.4, mid: 0.6 }); }
       if (c.kind === "nap") { man.act("nap", t); cam({ far: 5.2, off: 1.5, up: 1.9, mid: 0.3 }); }
@@ -141,7 +143,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     /* Powerup button and picking up. */
     s.use = () => {
       const p = s.stage === "aim" && powerButton(r, perks, { lie: s.lie, club: CLUBS[s.club], from: s.from }); if (!p) return;
-      if (!p.now) { s.armed = !s.armed; return show(); }
+      if (!p.now) { s.armed = !s.armed; refresh(); return show(); }
       if (perks.power === "mulligan") { spend(r); const b = cur.prev; s.from = { x: b.x, y: b.y }; s.lie = b.lie; s.strokes = b.n; cur.putts = b.putts; cur.prev = null; keep(); say("Mulligan!", "That never happened."); return address(true); }
       const to = betterLie(perks, s.from); if (!to) return say("Too far gone", "No better lie nearby.");
       spend(r); act(perks.power === "cartwhip" ? "whip" : "kick", { to, say: ["Cart Whip!", "The ball ends up somewhere nicer. Funny how that works."] }); if (perks.power !== "cartwhip") say("Foot Wedge", "Nobody saw that."); begin();
@@ -168,18 +170,18 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     };
     const toTee = () => { cur.toured = true; keep(); s.met = true; s.next = cartComes(r) ? cartGirl : null; if (r.i === 11 && has("nap")) { act("nap"); if (begin()) return; } if (s.next) { const go = s.next; s.next = null; return go(); } address(true); };
     const landed = () => {
-      const { shot } = s, old = s.from, hit = shot.events.find(e => e.type === "tree"); s.strokes++; const good = shot.holed || (s.putting ? dist(shot.final, PIN) < 2.7 : ["fairway", "green", "fringe"].includes(shot.surface) && !shot.kind && !shot.whiff);
+      const { shot } = s, old = s.from, lay = s.lie, hit = shot.events.find(e => e.type === "tree"); s.strokes++; const good = shot.holed || (s.putting ? dist(shot.final, PIN) < 2.7 : ["fairway", "green", "fringe"].includes(shot.surface) && !shot.kind && !shot.whiff);
       if (hit && has("treehug")) act("hug", { tree: TREES[hit.tree], at: old });
       if (shot.holed) return finish(good);
       if (shot.surface === "water" && has("surf")) { s.from = { x: shot.final.x, y: shot.final.y }; s.lie = "water"; if (!shot.whiff) say("Surf's Up!", `${first} grabs a board and plays it from the water. No penalty.`, 2600); }
-      else if (shot.surface === "water" || shot.surface === "out") { s.strokes++; say(shot.surface === "water" ? "In the water" : "Out of bounds", "One penalty stroke. Play it again.", 2300); }
+      else if (shot.surface === "water" || shot.surface === "out") { s.strokes++; s.from = dropSpot(shot, old); s.lie = dist(s.from, old) < 0.1 ? lay : surfaceAt(s.from.x, s.from.y); say(shot.surface === "water" ? "In the water" : "Out of bounds", `One penalty stroke. Dropped next to where it went ${shot.surface === "water" ? "in" : "out"}. Now hitting ${s.strokes + 1}.`, 2800); }
       else {
         s.from = { x: shot.final.x, y: shot.final.y }; s.lie = shot.surface; const left = dist(s.from, PIN);
         if (s.lie === "green" && left < 0.5) { s.strokes++; say("Tap-in"); return finish(good); }
         const past = shot.kind ? (Math.abs(s.miss) < 0.35 ? "Just bad luck." : s.miss > 0 ? "Struck late." : "Struck early.") : Math.abs(s.miss) > 0.55 && !s.putting && !s.hundred ? `Struck ${s.miss > 0 ? "late" : "early"}, so it went ${s.miss > 0 === !look.lefty ? "right" : "left"}.` : "";
         if (!shot.whiff) say({ top: "Topped it!", chunk: "Chunked it!", shank: "SHANK!" }[shot.kind] || LIE[s.lie].label, past || (good && has("trash") && Math.random() < 0.5 ? any(TRASH) : has("bad") && !good ? any(CHEER) : s.lie === "green" ? `${Math.round(left * 3)} feet to the hole` : `${Math.round(dist(old, s.from))} yards. ${Math.round(left)} to go`));
         if (good && has("rage")) act("rage");
-        if (has("holster") && s.lie === "rough" && Math.random() < 0.45) { act("bang"); s.lie = "fairway"; }
+        if (scaresGoose(perks) && s.lie === "rough" && Math.random() < 0.45) { act("bang"); s.lie = "fairway"; }
         if (has("limp") && s.lie === "green") act("limp", { at: old });
       }
       if (s.strokes >= HOLE.par + 6) { s.picked = true; s.queue = []; return finish(false); }
@@ -193,9 +195,13 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     const resize = () => { if (!box.current) return; const b = box.current.getBoundingClientRect(); world.resize(b.width, b.height); };
     const watch = new ResizeObserver(resize); watch.observe(box.current); resize();
     const lost = () => calls.current.onLost(); el.addEventListener("webglcontextlost", lost); // phones drop the picture when the app sits in the background
+    const warm = setTimeout(() => sound("ready"), 300); // starting the sound is slow the first time, so it isn't left to the first tap
     let last = performance.now(), id = 0;
     const frame = (now) => {
-      id = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000) * (s.stage === "flight" ? s.fast : 1); last = now; s.t += dt;
+      id = requestAnimationFrame(frame);
+      // Nothing much moves while the player lines up a shot, so the picture is drawn less often to keep the phone or laptop cool.
+      const calm = (s.stage === "aim" && now > s.busy) || s.stage === "done" || (s.stage === "cart" && !!s.menu); if (!calm) s.calmFrom = now; if (calm && now - s.calmFrom > 400 && now - last < (now - s.calmFrom > 45000 ? 95 : 30)) return;
+      world.pace(now - last, calm); const dt = Math.min(0.05, (now - last) / 1000) * (s.stage === "flight" ? s.fast : 1); last = now; s.t += dt;
       if (s.stage === "tour") { s.tour += dt / 5; if (s.tour < 1) world.view("tour", { u: s.tour, dt }, s.tour < 0.01); else if (r.i > 0) toTee(); else { if (!s.met) { s.met = true; s.snap = true; world.man.greet(true); show(); } const u = (s.tour - 1) * 5 / 3; world.view("hello", { u, aim: s.aim, dt }, s.snap); s.snap = false; if (u >= 1) toTee(); } }
       if (s.stage === "scene") play(dt);
       if (s.stage === "fly") flying(dt);
@@ -209,7 +215,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
         if (s.putting && !s.shot.whiff) { const want = downhillRush(s.shot.path, Math.floor(s.clock * 60)); s.rush = s.clock ? s.rush + (want - s.rush) * Math.min(1, dt * 5) : want; } else s.rush = 1;
         s.clock += dt * s.rush; const k = s.clock * 60, { path, events } = s.shot, i = Math.min(path.length - 1, Math.floor(k)), a = path[i], b = path[Math.min(path.length - 1, i + 1)], f = Math.min(1, k - i), p = s.shot.whiff ? { ...s.from, z: floatAt(s.from.x, s.from.y) } : { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f };
         s.swing = s.putting ? Math.min(0.5, -s.back * 0.9 * Math.min(1, s.clock / 0.35)) : 2.75 * (1 - Math.exp(-s.clock * 6));
-        while (s.said < events.length && events[s.said].at <= k) { const e = events[s.said++]; sound(e.type === "bounce" ? (e.hard > 3 ? "bounce" : "") : e.type === "skip" ? "splash" : e.type); if (e.type === "splash" || e.type === "skip") { world.splashAt(p); if (HOLE.frog && dist(p, HOLE.frog) < 18) setTimeout(() => sound("frog"), 350); } if (e.type === "tree") say("Hit a tree"); }
+        while (s.said < events.length && events[s.said].at <= k) { const e = events[s.said++]; sound(e.type === "bounce" ? (e.hard > 3 ? "bounce" : "") : e.type === "skip" ? "splash" : e.type); if (e.type === "splash" || e.type === "skip") { world.splashAt(p); if (HOLE.frog && dist(p, HOLE.frog) < 18) setTimeout(() => sound("frog"), 350); } if (e.type === "tree") say("Hit a tree"); if (e.type === "house") { sound("tree"); say("Hit a building!"); } }
         if (s.shot.whiff) { if (s.clock > 1.2) { s.clock = 0; landed(); } }
         else {
           world.ballAt(p, s.putting ? 0 : Math.min(k, path.length - 1), path); if (!s.putting && s.clock > 1.15) world.hideMan();
@@ -231,7 +237,7 @@ function Game({ r, golfer, perks, team, onSave, onHole, onExit, onLost }) {
     if (window.__golfTest) window.__golf = s;
     const key = e => { if (e.target.tagName === "BUTTON") return; if (e.code === "Space") { e.preventDefault(); if (!e.repeat) s.tap(); } else if (e.key === "ArrowLeft") { s.turn(-0.012); s.settle(); } else if (e.key === "ArrowRight") { s.turn(0.012); s.settle(); } };
     window.addEventListener("keydown", key);
-    return () => { cancelAnimationFrame(id); clearTimeout(s.toastTimer); watch.disconnect(); window.removeEventListener("keydown", key); el.removeEventListener("webglcontextlost", lost); world.dispose(); };
+    return () => { cancelAnimationFrame(id); clearTimeout(warm); clearTimeout(s.toastTimer); watch.disconnect(); window.removeEventListener("keydown", key); el.removeEventListener("webglcontextlost", lost); world.dispose(); };
   }, [r, golfer, perks, team, wind, say]);
 
   const drag = useRef(null), fingers = useRef(new Map());
@@ -342,14 +348,17 @@ export default function Golf3D(props) {
 }
 
 function Round({ golfer: p, round: r, T, onSave, onDone, onExit }) {
-  const [now, setNow] = useState(() => open(r)), next = useCallback(() => setNow(was => open(r, was.n + 1)), [r]), team = T.of(r.shirt) || T.of(p.team) || T.list[0];
+  const [now, setNow] = useState(() => open(r)), timer = useRef(0);
+  // Laying out a hole takes a moment, so the message goes up first and the tap feels instant.
+  const next = useCallback(() => { setNow(was => ({ n: was.n, waiting: true })); clearTimeout(timer.current); timer.current = setTimeout(() => setNow(was => open(r, was.n + 1)), 60); }, [r]); useEffect(() => () => clearTimeout(timer.current), []);
+  const team = T.of(r.shirt) || T.of(p.team) || T.list[0];
   // Fixed for the whole round, so a change in admin can't restart a hole that is being played.
   const [golfer] = useState(() => ({ name: p.name, hcp: p.handicap, face: faceOf(p.photo), look: r.shirt ? { ...p.look, shirt: "" } : p.look })), [perks] = useState(p.perks), [side] = useState(team);
   // The picture can only be rebuilt while the app is on screen.
   const lost = useCallback(() => { const again = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", again); next(); }; if (document.hidden) document.addEventListener("visibilitychange", again); else again(); }, [next]);
   return (
     <div role="dialog" aria-label="NWI Golf" style={{ position: "fixed", inset: 0, zIndex: 2500, background: "#07090e", color: "#fff", display: "flex", flexDirection: "column", padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}>
-      {now.over ? <Final r={r} golfer={golfer} team={side} onDone={onDone}/> : <Game key={now.n} r={r} golfer={golfer} perks={perks} team={side} onSave={onSave} onHole={next} onExit={onExit} onLost={lost}/>}
+      {now.waiting ? <div style={{ margin: "auto", fontSize: 18 }}>Walking to the next tee...</div> : now.over ? <Final r={r} golfer={golfer} team={side} onDone={onDone}/> : <Game key={now.n} r={r} golfer={golfer} perks={perks} team={side} onSave={onSave} onHole={next} onExit={onExit} onLost={lost}/>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // src/components/PlayerBuilder.js
 // Admin: how a player looks and plays in the golf game, with a live 3D preview. Saved on the player as golf.
 import { useEffect, useRef, useState } from "react";
-import { DRINKS, POWERUPS, TRAITS, perksOf, traitGap } from "../lib/perks";
+import { DRINKS, POWERUPS, REACH, TRAITS, perksOf, traitGap } from "../lib/perks";
 import { lookOf } from "../golf3d/looks";
 
 const SKIN = ["#f0c8ae", "#e3b397", "#dba98a", "#cf9a78", "#c08a62", "#b57d57", "#9a6642", "#8a5638", "#6b4028", "#4e2e1d"];
@@ -102,6 +102,7 @@ export default function PlayerBuilder({ name, photo, golf, team, start = "face",
         {POWERUPS[perks.power]?.secret && <div style={{ fontSize: 16, marginTop: 6, color: "var(--soft)" }}>{POWERUPS[perks.power].secret}</div>}
         <div style={label}>Hidden traits (players never see this list)</div>
         <div role="group" aria-label="Hidden traits" style={{ display: "grid", gap: 6 }}>{Object.entries(TRAITS).map(([id, t]) => { const on = perks.traits.includes(id), gap = on && traitGap(id, perks.power); return <label key={id} style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 48, padding: "4px 8px", borderRadius: 10, background: on ? "rgba(var(--gold-rgb),0.1)" : "none", cursor: "pointer" }}><input type="checkbox" checked={on} onChange={e => save({ traits: e.target.checked ? [...perks.traits, id] : perks.traits.filter(x => x !== id) })} style={{ width: 22, height: 22, flexShrink: 0, accentColor: "var(--gold)" }}/><span style={{ lineHeight: 1.25 }}><b style={{ display: "block", fontSize: 16 }}>{t.name}</b><span style={{ fontSize: 16, color: "var(--soft)" }}>{t.text}.</span>{gap && <span style={{ display: "block", fontSize: 16, color: "#ffb84d" }}>{gap}.</span>}</span></label>; })}</div>
+        <label><span style={{ ...label, display: "block" }}>How far they hit it</span><select style={select} value={perks.reach} onChange={e => save({ reach: Number(e.target.value) })}>{[-1, 0, 1].map(k => <option key={k} value={k}>{REACH[k]}</option>)}</select><div style={{ fontSize: 16, marginTop: 6, color: "var(--soft)" }}>Scores still follow the handicap. Shorter hitters are more accurate.</div></label>
         <label><span style={{ ...label, display: "block" }}>From the cart girl</span><select style={select} value={perks.drinks} onChange={e => save({ drinks: e.target.value })}>{Object.entries(DRINKS).map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
       </>}
     </div>

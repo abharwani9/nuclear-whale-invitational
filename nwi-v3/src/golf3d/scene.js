@@ -2,14 +2,14 @@
 // Draws the hole, golfer and ball with Three.js. Ground position (x, y, up) becomes (x, up, -y).
 import {
   ACESFilmicToneMapping, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry,
-  DataTexture, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, LinearFilter, Matrix4, Mesh, MeshBasicMaterial,
+  DataTexture, DirectionalLight, DoubleSide, Fog, Group, HemisphereLight, InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, RGBAFormat, RingGeometry, Scene, ShaderMaterial, SphereGeometry,
   Sprite, SpriteMaterial, TorusGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { golfer } from "./golfer";
-import { bareTrunks, buildings, bushShape, farTrees, forgetLeaves, leafMat, leafyShape, pineShape, roads } from "./scenery";
-import { BOX, GREEN, HOLE, PONDS, THEME, TREES, beyond, bunkerIn, centerAt, clamp, fairwayIn, floatAt, greenIn, greensIn, height, levelAt, pathAt, roofAt, pondOut, seeded, slope, surfaceAt, teeIn, topAt } from "./hole";
+import { bareTrunks, buildings, bushShape, farTrees, forgetLeaves, leafMat, leafyShape, lighter, pineShape, roads } from "./scenery";
+import { BOX, GREEN, HOLE, PONDS, STAKES, THEME, TREES, beyond, bunkerIn, centerAt, clamp, fairwayIn, floatAt, greenIn, greensIn, height, levelAt, pathAt, roofAt, pondOut, seeded, slope, surfaceAt, teeIn, topAt } from "./hole";
 
 let X0, X1, Y0, Y1; // the ground drawn: the hole and a margin around it
 const SKY = "#8fb9dc", HAZE = "#c2d3dc";
@@ -80,23 +80,23 @@ const plain = (geo) => { const g = geo.index ? geo.toNonIndexed() : geo; g.delet
 function rag(geo, amount, seed) { const r = seeded(seed), p = geo.attributes.position, seen = {}; for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join(); const m = (seen[k] ||= [r() - 0.5, r() - 0.5, r() - 0.5]); p.setXYZ(i, p.getX(i) + m[0] * amount, p.getY(i) + m[1] * amount * 0.5, p.getZ(i) + m[2] * amount); } geo.computeVertexNormals(); return geo; }
 
 function forest() {
-  const group = new Group(), o = new Object3D(), c = new Color(), stand = [], ghosts = []; let hidden = [];
+  const group = new Group(), o = new Object3D(), c = new Color(), stand = [], ghosts = [], kinds = []; let hidden = [], stale = true;
   ["pine", "leafy", "bush"].forEach(kind => {
-    const pine = kind === "pine", list = TREES.filter(t => (t.bush ? "bush" : t.pine ? "pine" : "leafy") === kind); if (!list.length) return; const geo = pine ? pineShape() : kind === "bush" ? bushShape() : leafyShape(), mesh = new InstancedMesh(geo, leafMat(pine), list.length); mesh.pine = pine;
+    const pine = kind === "pine", list = TREES.filter(t => (t.bush ? "bush" : t.pine ? "pine" : "leafy") === kind); if (!list.length) return; const shape = pine ? pineShape : kind === "bush" ? bushShape : leafyShape, geo = shape(), mesh = new InstancedMesh(geo, leafMat(pine), list.length), away = new InstancedMesh(lighter(shape), mesh.material, list.length); mesh.pine = pine; kinds.push(mesh, away);
     list.forEach((t, i) => {
-      o.position.set(t.x, t.base - 0.2, -t.y); o.rotation.set(0, t.turn, 0); const w = t.wide / (pine ? 0.2 : 0.3); o.scale.set(w, t.tall, w); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); stand.push({ t, i, mesh, matrix: o.matrix.clone() });
-      mesh.setColorAt(i, pine && bareTrunks() ? c.setHSL(0.225 + t.tint * 0.04, 0.5, 0.2 + t.tint * 0.08) : pine ? c.setHSL(0.235 + t.tint * 0.05, 0.4, 0.23 + t.tint * 0.09) : t.bush ? (THEME.links ? (t.tint < 0.45 ? c.setHSL(0.13, 0.85, 0.42 + t.tint * 0.2) : c.setHSL(0.2, 0.4, 0.26 + t.tint * 0.08)) : t.tint < 0.75 ? c.setHSL(t.tint < 0.3 ? 0.93 : t.tint < 0.55 ? 0.89 : 0.98, 0.75, 0.62 + t.tint * 0.2) : c.setHSL(0.28, 0.4, 0.3)) : c.setHSL(0.205 + t.tint * 0.06, 0.52, 0.27 + t.tint * 0.12));
+      o.position.set(t.x, t.base - 0.2, -t.y); o.rotation.set(0, t.turn, 0); const w = t.wide / (pine ? 0.2 : 0.3); o.scale.set(w, t.tall, w); o.updateMatrix(); const s = { t, mesh, away, matrix: o.matrix.clone(), color: null, off: false }; stand.push(s);
+      s.color = (pine && bareTrunks() ? c.setHSL(0.225 + t.tint * 0.04, 0.5, 0.2 + t.tint * 0.08) : pine ? c.setHSL(0.235 + t.tint * 0.05, 0.4, 0.23 + t.tint * 0.09) : t.bush ? (THEME.links ? (t.tint < 0.45 ? c.setHSL(0.13, 0.85, 0.42 + t.tint * 0.2) : c.setHSL(0.2, 0.4, 0.26 + t.tint * 0.08)) : t.tint < 0.75 ? c.setHSL(t.tint < 0.3 ? 0.93 : t.tint < 0.55 ? 0.89 : 0.98, 0.75, 0.62 + t.tint * 0.2) : c.setHSL(0.28, 0.4, 0.3)) : c.setHSL(0.205 + t.tint * 0.06, 0.52, 0.27 + t.tint * 0.12)).clone();
     });
-    mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+    [mesh, away].forEach(m => { m.setColorAt(0, c); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; group.add(m); }); mesh.castShadow = true;
     const ghost = new InstancedMesh(geo, leafMat(pine, { transparent: true, opacity: 0.2, alphaTest: 0.08, depthWrite: false }), list.length);
     ghost.count = 0; ghost.frustumCulled = false; ghost.setColorAt(0, c.set("#fff")); mesh.ghost = ghost; ghosts.push(ghost); group.add(ghost);
   });
   // Any tree between the camera and the golfer turns see-through: the ball stays in view, and so does what it could hit.
-  const none = new Matrix4().makeScale(0, 0, 0); let bare = false; // bare: hidden completely, not see-through
+  let bare = false; // bare: hidden completely, not see-through
   const swap = (next, gone) => {
     if (gone === bare && next.length === hidden.length && next.every((s, i) => s === hidden[i])) return;
-    hidden.forEach(s => s.mesh.setMatrixAt(s.i, s.matrix)); next.forEach(s => s.mesh.setMatrixAt(s.i, none)); [...hidden, ...next].forEach(s => { s.mesh.instanceMatrix.needsUpdate = true; }); hidden = next; bare = gone;
-    ghosts.forEach(g => { g.count = 0; }); if (!gone) next.forEach(s => { const g = s.mesh.ghost; s.mesh.getColorAt(s.i, c); g.setMatrixAt(g.count, s.matrix); g.setColorAt(g.count++, c); }); ghosts.forEach(g => { g.instanceMatrix.needsUpdate = true; g.instanceColor.needsUpdate = true; });
+    hidden.forEach(s => { s.off = false; }); next.forEach(s => { s.off = true; }); stale = true; hidden = next; bare = gone;
+    ghosts.forEach(g => { g.count = 0; }); if (!gone) next.forEach(s => { const g = s.mesh.ghost; g.setMatrixAt(g.count, s.matrix); g.setColorAt(g.count++, s.color); }); ghosts.forEach(g => { g.instanceMatrix.needsUpdate = true; g.instanceColor.needsUpdate = true; });
   };
   const open = (from, aim) => {
     const sin = Math.sin(aim), cos = Math.cos(aim); swap(stand.filter(({ t }) => { const dx = t.x - from.x, dy = t.y - from.y, along = clamp(dx * sin + dy * cos, -8, 3); return Math.hypot(dx - along * sin, dy - along * cos) < t.wide + 1.3; }), false);
@@ -105,14 +105,26 @@ function forest() {
   const clear = (eye, spot, hugged) => { const dx = spot.x - eye.x, dy = spot.y - eye.y, l = dx * dx + dy * dy || 1; swap(stand.filter(({ t }) => { const u = clamp(((t.x - eye.x) * dx + (t.y - eye.y) * dy) / l, 0, 1); return t === hugged || Math.hypot(t.x - eye.x - dx * u, t.y - eye.y - dy * u) < t.wide * 1.15 + 0.5; }), true); };
   // The hugged tree: a trunk that fits a pair of arms, with only the branches well above head height. A bush becomes a slim shrub.
   const huggable = (t, size) => {
-    const s = stand.find(s => s.t === t), g = new Group(), y0 = t.base + (t.bush ? t.tall * 0.35 : 0), mat = leafMat(s.mesh.pine); s.mesh.getColorAt(s.i, mat.color);
+    const s = stand.find(s => s.t === t), g = new Group(), y0 = t.base + (t.bush ? t.tall * 0.35 : 0), mat = leafMat(s.mesh.pine); mat.color.copy(s.color);
     const top = new Mesh(s.mesh.geometry.clone(), mat); top.receiveShadow = true; g.add(top);
     if (t.bush) { top.position.set(t.x, y0 - 0.1, -t.y); top.scale.set(size, 2.1 * size, size); top.castShadow = true; return g; }
     top.matrixAutoUpdate = false; top.matrix.copy(s.matrix); mat.clippingPlanes = [new Plane(new Vector3(0, 1, 0), -(y0 + 3.3))];
     const bark = rag(new CylinderGeometry(0.17 * size, 0.2 * size, 4.6, 14, 10), 0.022, 5), foot = new CylinderGeometry(0.2 * size, 0.33 * size, 0.4, 14), trunk = new MeshStandardMaterial({ color: t.pine ? "#5b4330" : "#8d8474", roughness: 1, flatShading: true });
     [[bark, 2.2], [foot, 0.1]].forEach(([geo, up]) => { const o = new Mesh(geo, trunk); o.position.set(t.x, y0 + up, -t.y); o.castShadow = o.receiveShadow = true; g.add(o); }); return g;
   };
-  return { group, open, clear, huggable };
+  // Picks which trees to draw: full detail near the ball or the camera, the light version further off, and none that are out of view.
+  // Runs only once the camera has moved a little. Returns true when it changed something.
+  const was = { x: 1e9, y: 0, z: 0, a: 0 }, ahead = new Vector3();
+  const arrange = (camera, ball) => {
+    const e = camera.position; camera.getWorldDirection(ahead); const flat = Math.hypot(ahead.x, ahead.z), a = Math.atan2(ahead.x, ahead.z), all = flat < 0.75, moved = Math.hypot(e.x - was.x, e.y - was.y, e.z - was.z) > 2.5 || Math.abs(Math.sin((a - was.a) / 2)) > 0.02; if (!moved && !stale) return false;
+    Object.assign(was, { x: e.x, y: e.y, z: e.z, a }); stale = false; const ux = ahead.x / (flat || 1), uz = ahead.z / (flat || 1), wide = Math.tan(camera.fov * Math.PI / 360) * camera.aspect / Math.max(0.6, flat) * 1.08; kinds.forEach(m => { m.count = 0; });
+    stand.forEach(s => {
+      if (s.off) return; const dx = s.t.x - e.x, dz = -s.t.y - e.z, close = Math.min(Math.hypot(dx, dz, e.y - s.t.base), Math.hypot(s.t.x - ball.x, -s.t.y - ball.z)) < 75, on = dx * ux + dz * uz; if (!close && !all && (on < -8 || Math.abs(dx * uz - dz * ux) > Math.max(0, on) * wide + 14)) return;
+      const m = close ? s.mesh : s.away; m.setMatrixAt(m.count, s.matrix); m.setColorAt(m.count++, s.color);
+    });
+    kinds.forEach(m => { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }); return true;
+  };
+  return { group, open, clear, huggable, arrange };
 }
 
 function skyAndHills() {
@@ -193,6 +205,11 @@ function cartPath() {
   const geo = new BufferGeometry(); geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); geo.computeVertexNormals();
   const mesh = new Mesh(geo, new MeshStandardMaterial({ color: "#a9a498", roughness: 1, side: DoubleSide })); mesh.receiveShadow = true; return mesh;
 }
+// White stakes mark out of bounds.
+function stakes() {
+  const mesh = new InstancedMesh(new CylinderGeometry(0.05, 0.05, 1.3, 6).translate(0, 0.55, 0), new MeshStandardMaterial({ color: "#ffffff", roughness: 0.6, emissive: "#3a3a3a" }), Math.max(1, STAKES.length)), o = new Object3D();
+  STAKES.forEach((s, i) => { o.position.copy(at(s.x, s.y)); o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.count = STAKES.length; mesh.frustumCulled = false; return mesh;
+}
 const noiseGap = a => Math.sin(a * 5) < -0.2;
 
 // The hole's namesake, on a rock by the tee side of the pond.
@@ -271,18 +288,22 @@ function goose() {
   g.visible = false; return { group: g, put(x, y, up, t) { g.visible = true; g.position.copy(at(x, y, up)); wings.forEach((w, i) => { w.rotation.x = (i ? 1 : -1) * (up > 0.05 ? Math.sin(t * 22) * 0.9 : -0.9); }); }, hide() { g.visible = false; } };
 }
 
+// How sharp to draw, learned on this device and kept until the app is closed. DOTS is the most dots drawn at full sharpness.
+const DOTS = 1200000, FINE = "nwi_golf_sharpness"; let sharp = 1, trial = null, settled = false; // trial: a softer picture being tried, to see if it helps
+try { sharp = clamp(Number(sessionStorage.getItem(FINE)) || 1, 0.7, 1); } catch (e) { /* storage is blocked */ }
+
 export function createScene(canvas, { team, badge, name, look: style, wind }) {
   X0 = Math.round(BOX.x0 - 30); X1 = Math.round(BOX.x1 + 30); Y0 = Math.round(BOX.y0 - 30); Y1 = Math.round(BOX.y1 + 35);
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-  renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
+  const renderer = new WebGLRenderer({ canvas, antialias: sharp > 0.7, powerPreference: "high-performance" });
+  renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; renderer.shadowMap.autoUpdate = false; // drawn again only when something moves
   const scene = new Scene(); scene.background = new Color(SKY); scene.fog = new Fog(HAZE, 170, 900);
   const camera = new PerspectiveCamera(52, 1, 0.1, 3000);
   scene.add(new HemisphereLight("#c4dcff", "#6b6a45", 1.25));
-  const sun = new DirectionalLight("#ffedcb", 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
+  const sun = new DirectionalLight("#ffedcb", 3.5); sun.castShadow = true; { const fine = sharp > 0.8 ? 2048 : 1024; sun.shadow.mapSize.set(fine, fine); } sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05;
   const fill = new DirectionalLight("#ffe9cf", 0); scene.add(fill, fill.target); // lights the golfer's face when they are introduced
   Object.assign(sun.shadow.camera, { near: 1, far: 260, left: -48, right: 48, top: 48, bottom: -48 }); scene.add(sun, sun.target);
   const woods = forest(), water = ponds(), frog = HOLE.frog ? bullfrog() : null, flag = flagstick(team), man = golfer({ color: team, badge, name, look: style });
-  scene.add(ground(), distance(), buildings(), roads(), woods.group, skyAndHills(), cartPath(), water.group, flag.group, man.group); if (frog) scene.add(frog.group);
+  scene.add(ground(), distance(), buildings(), roads(), stakes(), woods.group, skyAndHills(), cartPath(), water.group, flag.group, man.group); if (frog) scene.add(frog.group);
   // Made the first time they are needed: the drinks cart, the player's own cart, a goose and a surfboard.
   const props = {}, prop = (kind) => { if (!props[kind]) { props[kind] = kind === "girl" ? golfCart({ drinks: true, paintColor: "#f4a7c3", driver: golfer({ color: "#ff5c9e", name: "", look: { female: true, face: "heart", hair: "long", hairColor: "#c9a24e", skin: "#e8b797", shirt: "#ff5c9e", hat: "cap", hatColor: "#ffffff", build: 0.86, size: 0.94 } }) }) : kind === "cart" ? golfCart({ paintColor: "#f4f4ef" }) : kind === "goose" ? goose() : { group: new Mesh(new SphereGeometry(1, 20, 8).scale(1.15, 0.05, 0.3), new MeshStandardMaterial({ color: "#ffd23d", roughness: 0.3 })) }; scene.add(props[kind].group); } return props[kind]; };
 
@@ -299,14 +320,15 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
   const grass = new InstancedMesh(blades, new MeshStandardMaterial({ side: DoubleSide, roughness: 1 }), 5200); grass.receiveShadow = true; grass.frustumCulled = false; scene.add(grass);
 
   const o = new Object3D(), tint = new Color(), look = new Vector3(), eye = new Vector3(), wantEye = new Vector3(), wantLook = new Vector3(), spot2 = new Vector3();
-  let splashAt = null, frames = 0, since = 0, ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const light = (p) => { sun.target.position.copy(p); sun.position.copy(p).add(new Vector3(-0.55, 0.62, -0.35).normalize().multiplyScalar(120)); };
+  let splashAt = null, frames = 0, since = 0, wide = 1, high = 1, still = false, odd = false, shade = 3, early = 90; // early frames are slow on any device; shade counts frames that still need fresh shadows
+  const size = () => { const most = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(Math.min(most, Math.sqrt(DOTS / (wide * high))) * sharp); renderer.setSize(wide, high, false); };
+  const light = (p) => { shade = 2; sun.target.position.copy(p); sun.position.copy(p).add(new Vector3(-0.55, 0.62, -0.35).normalize().multiplyScalar(120)); };
 
   // How far back the camera can go from a spot before a building is in the way.
   const roomBehind = (p, dir, want) => { for (let r = 1; r <= want; r += 0.4) if (roofAt(p.x - Math.sin(dir) * r, p.y - Math.cos(dir) * r, 0.7) > -Infinity) return Math.max(1.9, r - 0.4); return want; };
   return {
     camera, man,
-    resize(w, h) { renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 0.8 ? 58 : 46; camera.updateProjectionMatrix(); },
+    resize(w, h) { wide = Math.max(1, w); high = Math.max(1, h); size(); shade = 3; camera.aspect = w / h; camera.fov = w / h < 0.8 ? 58 : 46; camera.updateProjectionMatrix(); },
     place(from, aim, clubId) {
       const putt = clubId === "PT"; ball.position.set(from.x, floatAt(from.x, from.y) + 0.03, -from.y); trail.count = 0; man.act(); man.group.rotation.set(0, 0, 0); man.club(clubId); man.pose(0, putt); this.putAway(); man.group.visible = true;
       this.turn(from, aim); light(ball.position); splash.visible = false;
@@ -314,7 +336,7 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
       for (let i = 0; i < 9000 && n < 5200; i++) { const a = r() * 6.28, d = 0.35 + Math.sqrt(r()) * 13, x = from.x + Math.cos(a) * d, y = from.y + Math.sin(a) * d; const s = surfaceAt(x, y); if (s !== "rough") continue; o.position.copy(at(x, y, -0.015)); o.rotation.set((r() - 0.5) * 0.5, r() * 6.28, (r() - 0.5) * 0.5); o.scale.setScalar(0.7 + r() * 0.9); o.updateMatrix(); grass.setMatrixAt(n, o.matrix); grass.setColorAt(n, tint.setHSL(0.19 + r() * 0.07, 0.5, 0.17 + r() * 0.13)); n++; }
       grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
     },
-    turn(from, aim) { woods.open(from, aim); const p = at(from.x, from.y), g = man.group, off = man.toBall * man.hand; g.position.set(p.x - Math.cos(aim) * off, height(from.x - Math.cos(aim) * off, from.y + Math.sin(aim) * off), p.z - Math.sin(aim) * off); g.rotation.y = -aim + (man.hand < 0 ? Math.PI : 0); },
+    turn(from, aim) { shade = 2; woods.open(from, aim); const p = at(from.x, from.y), g = man.group, off = man.toBall * man.hand; g.position.set(p.x - Math.cos(aim) * off, height(from.x - Math.cos(aim) * off, from.y + Math.sin(aim) * off), p.z - Math.sin(aim) * off); g.rotation.y = -aim + (man.hand < 0 ? Math.PI : 0); },
     // Stands the golfer on a bobbing surfboard beside a ball in the water.
     surf(from, aim, t) {
       const g = man.group, board = prop("board").group, bob = Math.sin(t * 2.1) * 0.035, x = from.x - Math.cos(aim) * man.toBall * man.hand, y = from.y + Math.sin(aim) * man.toBall * man.hand, up = Math.max(floatAt(from.x, from.y), height(x, y)) + 0.05 + bob;
@@ -363,9 +385,17 @@ export function createScene(canvas, { team, badge, name, look: style, wind }) {
       if (splashAt) { splashAt.t += dt; for (let i = 0; i < 36; i++) { const a = i * 2.4, v = 1 + (i % 5) * 0.55, s = splashAt.t; o.position.set(splashAt.x + Math.cos(a) * v * s, splashAt.h + Math.max(-1, (3 + i % 7) * s - 5.4 * s * s), -splashAt.y + Math.sin(a) * v * s); o.scale.setScalar(1.6); o.updateMatrix(); splash.setMatrixAt(i, o.matrix); } splash.instanceMatrix.needsUpdate = true; if (splashAt.t > 1.6) { splashAt = null; splash.visible = false; } }
       ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position) * 0.12, 1, 30));
       pointer.visible = camera.position.distanceTo(pointer.position) > 45;
+      if (woods.arrange(camera, ball.position)) shade = Math.max(shade, 1);
+      odd = !odd; renderer.shadowMap.needsUpdate = shade > 0 || (!still && odd); if (shade) shade--; // moving shadows are redrawn every other frame
       renderer.render(scene, camera);
-      // Slower phones get a slightly softer picture instead of a jerky one.
-      frames++; since += dt; if (since > 2) { if (frames / since < 36 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.35); renderer.setPixelRatio(ratio); } frames = 0; since = 0; }
+    },
+    // Told how long each frame took. A slower phone or laptop gets a slightly softer picture, but only if that makes it smoother.
+    pace(ms, calm) {
+      if (calm !== still) { still = calm; frames = since = 0; shade = 2; } if (early > 0) { early--; return; } if (calm || settled || ms > 400) return;
+      frames++; since += ms; if (since < 1000) return; const each = since / frames; frames = since = 0;
+      const set = (to) => { sharp = to; size(); shade = 2; try { sessionStorage.setItem(FINE, sharp.toFixed(2)); } catch (e) { /* storage is blocked */ } };
+      if (trial && each > trial.each * 0.92) { set(trial.sharp); settled = true; return; }
+      trial = null; if (each > 26 && sharp > 0.7) { trial = { each, sharp }; set(Math.max(0.7, sharp * 0.84)); }
     },
     dispose() { forgetLeaves(); scene.traverse(x => { x.geometry?.dispose(); [].concat(x.material || []).forEach(m => { m.map?.dispose(); m.dispose(); }); }); renderer.dispose(); renderer.forceContextLoss(); },
   };

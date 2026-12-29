@@ -35,11 +35,17 @@ export const forgetLeaves = () => Object.keys(textures).forEach(k => { textures[
 
 const SOLID = [0.5, STRIP / 2 / LEAF];
 const solid = (geo, hex, dark = 1) => { const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, c = new Color(hex), col = new Float32Array(n * 3), uv = g.attributes.uv ? g.attributes.uv.array : new Float32Array(n * 2); for (let i = 0; i < n; i++) { col.set([c.r * dark, c.g * dark, c.b * dark], i * 3); uv[i * 2] = SOLID[0]; uv[i * 2 + 1] = SOLID[1]; } g.setAttribute("uv", new BufferAttribute(uv, 2)); g.setAttribute("color", new BufferAttribute(col, 3)); return g; };
+// Far-off trees use the same shapes with a third of the leaves, each a bit bigger, and plainer insides.
+let far = false;
+export const lighter = (shape) => { far = true; try { return shape(); } finally { far = false; } };
+const ball = (r) => new IcosahedronGeometry(r, far ? 0 : 1);
 // Collects leafy cards. Each points its light the way the whole crown faces, so a tree is lit as one round shape.
 function cards() {
-  const pos = [], nor = [], uv = [], col = [];
+  const pos = [], nor = [], uv = [], col = []; let n = 0;
   return {
-    add(corners, normals, shades) { [0, 1, 2, 0, 2, 3].forEach(i => { pos.push(...corners[i]); nor.push(...normals[i]); uv.push(...[[0, 0.05], [1, 0.05], [1, 1], [0, 1]][i]); col.push(shades[i], shades[i], shades[i]); }); },
+    add(corners, normals, shades) {
+      if (far) { if (n++ % 3) return; const mid = [0, 1, 2].map(k => corners.reduce((a, c) => a + c[k] / 4, 0)); corners = corners.map(c => c.map((v, k) => mid[k] + (v - mid[k]) * 1.5)); }
+      [0, 1, 2, 0, 2, 3].forEach(i => { pos.push(...corners[i]); nor.push(...normals[i]); uv.push(...[[0, 0.05], [1, 0.05], [1, 1], [0, 1]][i]); col.push(shades[i], shades[i], shades[i]); }); },
     done() { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute("color", new BufferAttribute(new Float32Array(col), 3)); return g; },
   };
 }
@@ -57,18 +63,18 @@ function crown(box, puffs, each, seed) {
 export function leafyShape() {
   const box = cards(), puffs = [[0, 0.7, 0, 0.24], [0.15, 0.57, 0.05, 0.17], [-0.14, 0.6, -0.06, 0.18], [0.02, 0.84, 0.01, 0.15], [-0.04, 0.53, 0.15, 0.16], [0.05, 0.56, -0.16, 0.16]]; crown(box, puffs, 10, 3);
   const limbs = puffs.slice(1).map(([x, y, z]) => { const l = Math.hypot(x, y - 0.32, z), g = new CylinderGeometry(0.004, 0.009, l, 5).translate(0, l / 2, 0); g.rotateZ(-Math.atan2(Math.hypot(x, z), y - 0.32)); g.rotateY(-Math.atan2(z, x)); return solid(g.translate(0, 0.32, 0), "#8d7f6c"); });
-  return mergeGeometries([solid(new CylinderGeometry(0.013, 0.026, 0.56, 7).translate(0, 0.26, 0), "#9a8c78"), ...limbs, ...puffs.slice(0, 3).map(([x, y, z, r]) => solid(new IcosahedronGeometry(r * 0.6, 1).translate(x, y, z), "#fff", 0.2)), box.done()]);
+  return mergeGeometries([solid(new CylinderGeometry(0.013, 0.026, 0.56, 7).translate(0, 0.26, 0), "#9a8c78"), ...(far ? [] : limbs), ...puffs.slice(0, 3).map(([x, y, z, r]) => solid(ball(r * 0.6).translate(x, y, z), "#fff", 0.2)), box.done()]);
 }
 export function bushShape() {
   const box = cards(), puffs = [[0, 0.6, 0, 0.27], [0.17, 0.52, 0.06, 0.2], [-0.16, 0.54, -0.05, 0.2], [0, 0.5, 0.17, 0.19], [0.04, 0.5, -0.17, 0.19]]; crown(box, puffs, 9, 8);
-  return mergeGeometries([...puffs.map(([x, y, z, r]) => solid(new IcosahedronGeometry(r * 0.66, 1).translate(x, y, z), "#fff", 0.3)), box.done()]);
+  return mergeGeometries([...puffs.map(([x, y, z, r]) => solid(ball(r * 0.66).translate(x, y, z), "#fff", 0.3)), box.done()]);
 }
 // Georgia pines are nearly all trunk with the needles bunched up top; Monterey's are lower and broader.
 export const bareTrunks = () => HOLE.courseId === "augusta" || HOLE.courseId === "pebble";
 function tallPine() {
   const box = cards(), low = HOLE.courseId === "pebble", r = seeded(12), puffs = [[0, low ? 0.86 : 0.93, 0, 0.09]]; for (let i = 0; i < 11; i++) { const u = i / 10, a = i * 2.4 + r(), out = (0.05 + 0.11 * Math.sin(0.5 + u * 2.3)) * (0.8 + r() * 0.4); puffs.push([Math.cos(a) * out, (low ? 0.44 : 0.56) + u * (low ? 0.4 : 0.33), Math.sin(a) * out, 0.075 + 0.035 * Math.sin(u * 3)]); } crown(box, puffs, 8, 17);
   const limbs = puffs.slice(1).map(([x, y, z]) => { const l = Math.hypot(x, z) * 1.05, g = new CylinderGeometry(0.0025, 0.005, l, 5).translate(0, l / 2, 0); g.rotateZ(-1.3); g.rotateY(-Math.atan2(z, x)); return solid(g.translate(0, y - 0.03, 0), "#7d6450"); });
-  return mergeGeometries([solid(new CylinderGeometry(0.007, 0.018, 0.92, 7).translate(0, 0.45, 0), "#c79a78"), ...limbs, box.done()]);
+  return mergeGeometries([solid(new CylinderGeometry(0.007, 0.018, 0.92, 7).translate(0, 0.45, 0), "#c79a78"), ...(far ? [] : limbs), box.done()]);
 }
 export function pineShape() {
   if (bareTrunks()) return tallPine(); const box = cards(), r = seeded(4), rows = 11;

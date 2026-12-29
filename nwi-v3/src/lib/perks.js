@@ -10,7 +10,8 @@ export const POWERUPS = {
   bigdawg: { name: "Big Dawg", text: "Random drives go up to 400 yards", use: "auto" },
   cartwhip: { name: "Cart Whip", text: "A better lie after a bad shot", use: "tap", when: "trouble" },
   vibes: { name: "Vibes", text: "Every shot is either decent or terrible", use: "auto" },
-  quickdraw: { name: "Quick Draw", text: "A chance to chip in", use: "auto" },
+  quickdraw: { name: "Quick Draw", text: "Scares off the goose for a better lie in the rough", use: "auto" },
+  chipin: { name: "Chip Magnet", text: "A small chance to chip in from close range", use: "auto" },
   tiger: { name: "Sunday Tiger", text: "", secret: "Makes a hole in one on the first hole. Players don't see this.", use: "auto" },
   clinic: { name: "Clinic", text: "One long putt made easy", use: "tap", when: "putt" },
   mulligan: { name: "Mulligan", text: "One do-over", use: "tap", when: "after" },
@@ -37,7 +38,7 @@ export const TRAITS = {
   sealegs: { name: "Wobbly after a water skip", text: "After skipping one off the water, their aim sways for the next 2 shots", needs: "boatday" },
   clubthrower: { name: "Throws clubs", text: "A double bogey or worse costs them a random club for the rest of the round" },
   surf: { name: "Surfs out of water", text: "Plays from the water on a surfboard with no penalty" },
-  holster: { name: "Shoots at geese", text: "Almost half the time in the rough, they scare off a goose and get a fairway lie" },
+  holster: { name: "Shoots at geese", text: "Almost half the time in the rough, they scare off a goose and get a fairway lie. Already part of the Quick Draw powerup" },
   pickup: { name: "Can pick up anytime", text: "Can quit a hole from the first shot. Everyone else has to reach par first" },
   rage: { name: "Rages after good shots", text: "Just for laughs: loses it after a great shot" },
   treehug: { name: "Hugs trees", text: "Just for laughs: hugs any tree they hit" },
@@ -48,16 +49,19 @@ export const TRAITS = {
 };
 // A trait that depends on a powerup does nothing without it. Returns what's missing, or "".
 export const traitGap = (id, power) => { const need = TRAITS[id]?.needs; return need === "tap" && POWERUPS[power]?.use !== "tap" ? "Does nothing with this powerup, because it has no button to press" : need === "boatday" && power !== "boatday" ? "Only works with the Boat Day powerup" : ""; };
+// How far they hit it. Shorter hitters are more accurate to make up for it, so scores still follow the handicap.
+export const REACH = { "-1": "Short", 0: "Average", 1: "Long" };
 export const DRINKS = { any: "Anything", double: "Everything is doubled", big: "Doubles or quadruples only", steady: "Drinks always steady them", dry: "Water or non-alcoholic beer", milk: "Milk only" };
 
 const DEFAULTS = {
   "akash bharwani": ["muscles", ["injury", "limp"]], "james curtis": ["bigdawg", ["treehug"], "double"], "john hickey": ["none", ["rage"], "dry"], "chris vargas": ["cartwhip", ["hungover"], "big"],
-  "patrick mcglew": ["vibes", ["slicer", "pickup"], "steady"], "francis sirois": ["quickdraw", ["nodriver", "holster", "surf"]], "matt sirois": ["tiger", ["nwi"]], "will sirois": ["clinic", []], "chuck curtis": ["mulligan", []],
+  "patrick mcglew": ["vibes", ["slicer", "pickup"], "steady"], "francis sirois": ["quickdraw", ["nodriver", "surf"]], "matt sirois": ["tiger", ["nwi"]], "will sirois": ["clinic", []], "chuck curtis": ["mulligan", []],
   "jimmy lawless": ["consistent", []], "josh pritchard": ["footwedge", []], "greg domico": ["flop", [], "dry"], "curt chapin": ["boatday", []], "spencer ritchie": ["cartpath", []], "matt mcisaac": ["tomahawk", []], "baby bharwani": ["bottles", [], "milk"],
 };
+const SHORT = ["akash bharwani"];
 const known = (list) => (Array.isArray(list) ? list : []).filter(t => TRAITS[t]);
 
 export function perksOf(name, golf) {
-  const [power, traits, drinks] = DEFAULTS[String(name || "").trim().toLowerCase()] || [];
-  return { power: POWERUPS[golf?.power] ? golf.power : power || "", traits: Array.isArray(golf?.traits) ? known(golf.traits) : traits || [], drinks: DRINKS[golf?.drinks] ? golf.drinks : drinks || "any" };
+  const id = String(name || "").trim().toLowerCase(), [power, traits, drinks] = DEFAULTS[id] || [];
+  return { power: POWERUPS[golf?.power] ? golf.power : power || "", traits: Array.isArray(golf?.traits) ? known(golf.traits) : traits || [], drinks: DRINKS[golf?.drinks] ? golf.drinks : drinks || "any", reach: golf?.reach != null && REACH[golf.reach] ? Number(golf.reach) : SHORT.includes(id) ? -1 : 0 };
 }

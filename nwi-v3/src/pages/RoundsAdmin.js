@@ -36,7 +36,7 @@ function Points({ label, value, placeholder, onSave }) {
   const [text, setText] = useState(value ?? "");
   useEffect(() => { setText(value ?? ""); }, [value]);
   const commit = () => { const next = text === "" ? "" : Number(text); if (Number.isNaN(next)) setText(value ?? ""); else if (next !== (value ?? "")) onSave(next); };
-  return <label style={{ ...hint, display: "inline-flex", alignItems: "center", gap: 6 }}>{label}<input inputMode="decimal" value={text} placeholder={placeholder} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} style={{ ...field, width: 58, minHeight: 38, padding: "4px 6px", textAlign: "center" }}/></label>;
+  return <label style={{ ...hint, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 6 }}>{label}<input inputMode="decimal" value={text} placeholder={placeholder} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }} style={{ ...field, fontWeight: 700, width: 58, minHeight: 38, padding: "4px 6px", textAlign: "center" }}/></label>;
 }
 
 // One finished line. Tap it to change the players.
