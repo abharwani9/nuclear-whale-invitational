@@ -44,7 +44,7 @@ test("tap powerups show only when they fit, once a nine", () => {
 });
 test("the Flop Shot stops where it lands, and Chip Magnet chips in now and then", () => {
   const from = { x: HOLE.pin.x, y: HOLE.pin.y - 30 }, chip = { from, lie: "fairway", club: club("SW"), hint: 0.6, power: 0.6 }; expect(far(hit(begin("flop"), { ...chip, armed: true }).shot.final, HOLE.pin)).toBeLessThan(1);
-  let holed = 0; for (let i = 0; i < 300; i++) if (hit(begin("chipin"), chip, i + 1).notes.some(n => n[0] === "Chip Magnet!")) holed++; expect(holed).toBeGreaterThan(9); expect(holed).toBeLessThan(45);
+  let holed = 0; for (let i = 0; i < 300; i++) if (hit(begin("chipin"), chip, i + 1).notes.some(n => n[0] === "Chip Magnet!")) holed++; expect(holed).toBeGreaterThan(18); expect(holed).toBeLessThan(65);
   for (let i = 0; i < 60; i++) expect(hit(begin("quickdraw"), chip, i + 1).notes).toEqual([]); // Quick Draw is about the goose now
 });
 test("traits change clubs, slices and hangovers", () => {

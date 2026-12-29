@@ -6,12 +6,12 @@ import { POWERUPS } from "../lib/perks";
 
 const far = (a) => Math.hypot(HOLE.pin.x - a.x, HOLE.pin.y - a.y);
 export const CART_PASSES = 0.38; // how often the cart girl drives past
-const CHIP_IN = 0.08; // about one a round
+const CHIP_IN = 0.13; // a round has about 15 shots from close range, so this averages two chip-ins
 export const HUGE = 360; // yards to expect from Glamour Muscles
 export const scaresGoose = (perks) => perks.power === "quickdraw" || perks.traits.includes("holster");
 
 // About how many strokes a round each powerup and trait saves (minus) or costs, measured by playing thousands of holes.
-const WORTH = { vibes: 20, slicer: 5, bigdawg: 1, hungover: 1, rough: 2, bad: 2, tiger: -5, quickdraw: -2, nodriver: -2, consistent: -11 };
+const WORTH = { vibes: 20, slicer: 5, bigdawg: 1, hungover: 1, rough: 2, bad: 2, tiger: -5, quickdraw: -2, chipin: -3, nodriver: -2, consistent: -11 };
 // A golfer's skills for the round, evened out so a strong powerup doesn't beat a better handicap.
 export const skillsOf = (handicap, perks) => skillsFor(handicap, { reach: perks.reach || 0, edge: -[perks.power, ...perks.traits].reduce((n, id) => n + (WORTH[id] || 0), 0) });
 
