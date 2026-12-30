@@ -26,6 +26,12 @@ test("past years show the logo or emoji picked now, unless the team has a new na
   expect(logos(2026)).toEqual(["n.png", ""]); expect(logos(2027)).toEqual(["n.png", "w.png", ""]);
 });
 
+test("switching to the emoji keeps the logo for later, through every save", () => {
+  const again = (T) => readTeams(teamsConfig(T)), off = again(readTeams({ count: 3, list: { nukes: { logo: "", spare: "n.png" }, invitationals: { logo: "" } } }));
+  expect([off.of("nukes").logo, off.of("nukes").spare]).toEqual(["", "n.png"]); expect(off.of("invitationals").spare).toBe("/teams/invitationals.png"); expect(off.of("whales").spare).toBe("");
+  const on = readTeams({ list: { nukes: { logo: "new.png", spare: "n.png" } } }); expect([on.of("nukes").logo, on.of("nukes").spare]).toEqual(["new.png", ""]);
+});
+
 test("a team can go without a logo", () => {
   expect(readTeams({ count: 3 }).of("invitationals").logo).toBeTruthy();
   expect(readTeams({ count: 3, list: { invitationals: { logo: "" } } }).of("invitationals").logo).toBe("");

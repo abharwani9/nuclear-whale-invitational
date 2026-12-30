@@ -34,7 +34,7 @@ function TeamCard({ team, onSave, showToast }) {
     const input = e.target, file = input.files?.[0];
     if (!file) return;
     setBusy(true);
-    try { await onSave({ logo: await uploadToCloudinary(await trimLogo(file), "photo") }); }
+    try { await onSave({ logo: await uploadToCloudinary(await trimLogo(file), "photo"), spare: "" }); }
     catch (err) { showToast(err.message || "The logo didn't upload. Try again.", true); }
     setBusy(false);
     input.value = "";
@@ -52,10 +52,11 @@ function TeamCard({ team, onSave, showToast }) {
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
         <label style={{ ...btn, display: "inline-flex", alignItems: "center" }}>
-          {busy ? "Uploading…" : team.logo ? "Change logo" : "Add a logo"}
+          {busy ? "Uploading…" : team.logo ? "Change logo" : team.spare ? "Upload a new logo" : "Add a logo"}
           <input type="file" accept="image/*" onChange={upload} disabled={busy} style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}/>
         </label>
-        {team.logo && <button style={btn} onClick={() => onSave({ logo: "" })}>Use {team.emoji} instead</button>}
+        {team.logo && <button style={btn} onClick={() => onSave({ logo: "", spare: team.logo })}>Use {team.emoji} instead</button>}
+        {team.spare && <button style={{ ...btn, display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => onSave({ logo: team.spare, spare: "" })}>Use <TeamMark team={{ logo: team.spare }} size={20}/> instead</button>}
       </div>
     </div>
   );

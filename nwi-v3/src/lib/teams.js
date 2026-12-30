@@ -36,6 +36,8 @@ export function readTeams(config) {
     const t = { ...DEFAULTS[id] };
     ["name", "emoji", "logo"].forEach(k => { if (typeof saved[k] === "string" && (saved[k].trim() || k === "logo")) t[k] = saved[k].trim(); });
     if (/^#[0-9a-f]{6}$/i.test(saved.color || "")) t.color = saved.color;
+    // While a team uses its emoji, its logo waits here for when it is wanted back.
+    t.spare = t.logo ? "" : (typeof saved.spare === "string" && saved.spare.trim()) || DEFAULTS[id].logo;
     byId[id] = { ...t, color: readable(t.color), shirt: t.color, id, label: `${t.emoji} ${t.name}`, full: `THE ${t.name.replace(/^the\s+/i, "").toUpperCase()}` };
   });
   const count = Number(config?.count) === 3 ? 3 : 2;
@@ -52,7 +54,7 @@ export function teamsForYear(year, meta, history) {
 // What gets saved with the year and in History.
 export const teamsConfig = (T) => ({
   count: T.count, uneven: T.uneven,
-  list: Object.fromEntries(TEAM_IDS.map(id => { const { name, emoji, shirt, logo } = T.byId[id]; return [id, { name, emoji, color: shirt, logo }]; })),
+  list: Object.fromEntries(TEAM_IDS.map(id => { const { name, emoji, shirt, logo, spare } = T.byId[id]; return [id, { name, emoji, color: shirt, logo, ...(spare ? { spare } : {}) }]; })),
 });
 
 // Anyone on a team that isn't playing this year counts as not decided yet.
