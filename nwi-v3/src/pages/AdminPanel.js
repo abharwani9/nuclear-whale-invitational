@@ -1223,7 +1223,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
     await commit({ entries: [...yearEntries.filter(e=>String(e.year)!==String(year)), { ...next, contributions:layerOf(next) }].sort((a,b)=>b.year-a.year) });
   };
 
-  // Late buy-ins for years a player skipped.
+  // Catch-up buy-ins for years a player skipped.
   const buySkipped = async (name, years) => {
     await commit({ entries: catchUp(yearEntries, name, years, new Date().toISOString()) });
     showToast(`${name} is in for ${years.join(" and ")}`, false, () => commit({ entries: yearEntries }));
@@ -1308,7 +1308,7 @@ function HoleInOneSection({ roster, holePool, meta, showToast }) {
                         <div style={{ flex:1 }}>
                           <div style={{ fontSize:16, fontWeight:600 }}>{p.name}</div>
                         </div>
-                        {inPool&&<div style={{ fontSize:15, color:"var(--good)" }}>${entry.buyIn||0}{(entry.late||[]).some(l=>l.name===p.name)?" late":""}</div>}
+                        {inPool&&<div style={{ fontSize:15, color:"var(--good)" }}>${entry.buyIn||0}{(entry.late||[]).some(l=>l.name===p.name)?" catch-up":""}</div>}
                         <button onClick={()=>togglePlayer(p.name, entry.year)}
                           style={{ padding:"4px 12px", borderRadius:8, border:`1px solid ${inPool?"rgba(var(--good-rgb),0.4)":"rgba(var(--ink-rgb),0.12)"}`, background:inPool?"rgba(var(--good-rgb),0.12)":"none", color:inPool?"var(--good)":"var(--dim)", fontFamily:"inherit", fontSize:16, fontWeight:700, cursor:"pointer" }}>
                           {inPool?"✓ In":"Out"}
