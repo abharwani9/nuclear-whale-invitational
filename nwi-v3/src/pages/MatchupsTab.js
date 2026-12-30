@@ -2,8 +2,8 @@
 // Every round's matchups with odds and results. Tap one for the players' records.
 import { useState } from "react";
 import { americanOdds, handicapOf, matchOdds, teamHandicap } from "../lib/odds";
-import { isReady, matchPlayers, matchSides, names, outcome, resultLabel, sideOf, tint } from "../lib/teams";
-import { Avatar, MatchSides, SideGrid } from "../components/Teams";
+import { isReady, matchPlayers, matchSides, names, outcome, sideOf, tint } from "../lib/teams";
+import { Avatar, MatchSides, Result, SideGrid, TeamMark } from "../components/Teams";
 import Panel from "../components/Panel";
 
 const PARTS = ["Front 9", "Back 9", "18 Holes"], part = (label) => (label === "18-Holes" ? "18 Holes" : label);
@@ -43,9 +43,9 @@ function Records({ m, history, rounds, roster, T, year, imported }) {
         <div style={{ textAlign: "center", marginBottom: 10, paddingBottom: 8, borderBottom: "1px solid rgba(var(--ink-rgb),0.07)" }}>
           <div style={{ fontSize: 15, color: "var(--gold)", marginBottom: 3 }}>Head-to-head, {met} match{met !== 1 ? "es" : ""}</div>
           <div style={{ fontSize: 16, fontWeight: 800 }}>
-            <span style={{ color: A.color }}>{A.emoji} {h2h.a}</span>
+            <span style={{ color: A.color }}><TeamMark team={A} size={14}/> {h2h.a}</span>
             <span style={{ color: "var(--dim)", margin: "0 8px" }}>–</span>
-            <span style={{ color: B.color }}>{h2h.b} {B.emoji}</span>
+            <span style={{ color: B.color }}>{h2h.b} <TeamMark team={B} size={14}/></span>
             {h2h.tie > 0 && <span style={{ fontSize: 15, color: "var(--gold)", marginLeft: 8 }}>({h2h.tie} tie{h2h.tie !== 1 ? "s" : ""})</span>}
           </div>
         </div>
@@ -130,11 +130,11 @@ export default function MatchupsTab({ rounds, roster, competitions, meta, histor
                     {isReady(m) && <Odds m={m} allowance={allowanceOf(comp) || 100} compName={comp?.name || ""} ctx={ctx} T={T}/>}
                     <div style={{ marginTop: 8 }}>
                       {g.rows.map((row, i) => {
-                        const res = resultLabel(row, T), color = row.winner && row.winner !== "tie" ? T.of(row.winner).color : row.winner ? "var(--gold)" : "var(--ink)";
+                        const color = row.winner && row.winner !== "tie" ? T.of(row.winner).color : row.winner ? "var(--gold)" : "var(--ink)";
                         return (
                           <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "6px 10px", background: tint(color, row.winner ? 0.12 : 0.03), border: `1px solid ${tint(color, row.winner ? 0.3 : 0.07)}`, borderRadius: 7, marginBottom: 4 }}>
                             <span style={{ fontSize: 16, color: "var(--soft)", fontWeight: 700 }}>{part(row.subLabel) || PARTS[Math.min(i, 2)]}</span>
-                            <span style={{ fontSize: 16, fontWeight: 700, color: res.color }}>{res.text}</span>
+                            <span style={{ fontSize: 16 }}><Result m={row} T={T}/></span>
                             <span style={{ fontSize: 16, color: "var(--soft)", fontWeight: 700 }}>{Number(row.pointsWorth) || 2} pts</span>
                           </div>
                         );

@@ -788,7 +788,7 @@ function HistorySection({ history, drafts, roster, competitions, rounds, meta, s
           <div><div style={s.label}>Winner</div>
             <select style={s.select} value={form.winner} onChange={e=>setForm(f=>({...f,winner:e.target.value}))}>
               <option value="">Not decided</option>
-              {F.list.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
+              {F.list.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           {F.list.map(({id,name})=><div key={id}><div style={s.label}>{name} points</div><input style={s.input} type="number" step="0.5" value={form[`${id}_pts`]??""} onChange={e=>setForm(f=>({...f,[`${id}_pts`]:e.target.value}))}/></div>)}

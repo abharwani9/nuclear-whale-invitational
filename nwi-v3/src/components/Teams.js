@@ -1,14 +1,21 @@
 // src/components/Teams.js
 // Shared pieces for showing teams and the sides of a match.
 import { Fragment } from "react";
-import { matchSides, names, outcome, tint } from "../lib/teams";
+import { matchSides, names, outcome, resultLabel, tint } from "../lib/teams";
+import { logoSrc } from "../lib/logo";
 
 // The team's logo, or its emoji if it has none.
 export function TeamMark({ team, size = 20 }) {
   if (!team) return null;
   return team.logo
-    ? <img src={team.logo} alt="" style={{ width: size * 1.25, height: size * 1.25, objectFit: "contain", verticalAlign: "middle", flexShrink: 0 }}/>
+    ? <img src={logoSrc(team.logo)} alt="" style={{ width: size * 1.25, height: size * 1.25, objectFit: "contain", verticalAlign: "middle", flexShrink: 0 }}/>
     : <span aria-hidden="true" style={{ fontSize: size, lineHeight: 1 }}>{team.emoji}</span>;
+}
+
+// "Whales" with their logo, "Tie", or "Pending".
+export function Result({ m, T, size = 13 }) {
+  const { text, teams, color } = resultLabel(m, T), marks = teams.map(t => <TeamMark key={t.id} team={t} size={size}/>);
+  return <span style={{ fontWeight: 700, color }}>{m.winner === "tie" ? <>{text} {marks}</> : <>{marks} {text}</>}</span>;
 }
 
 export function Avatar({ name, roster, size = 28, color }) {

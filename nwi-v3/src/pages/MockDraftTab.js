@@ -158,7 +158,7 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
       { ...even[0], label: "⚖️ Most Competitive", color: "var(--good)", next: next(even, even[0]), first },
       ...vs.map(id => {
         const list = [...options].sort((a, b) => b.odds[id] - a.odds[id]), t = T.of(id);
-        return { ...list[0], label: `${t.emoji} ${list[0].odds[id] >= (vs.length === 2 ? 0.6 : 0.45) ? `${t.name} Stomp` : `Best for ${t.name}`}`, color: t.color, next: next(list, list[0]), first };
+        return { ...list[0], team: t, label: `${list[0].odds[id] >= (vs.length === 2 ? 0.6 : 0.45) ? `${t.name} Stomp` : `Best for ${t.name}`}`, color: t.color, next: next(list, list[0]), first };
       }),
     ];
   })();
@@ -310,7 +310,7 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
               <div key={i} style={{ padding: "10px 12px", background: tint(s.color, 0.05), border: `2px solid ${tint(s.color, 0.25)}`, borderRadius: 10, marginBottom: 8 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 8 }}>
                   <div>
-                    <div style={{ fontSize: 16, color: s.color, fontWeight: 800 }}>{s.label}</div>
+                    <div style={{ fontSize: 16, color: s.color, fontWeight: 800 }}>{s.team && <TeamMark team={s.team} size={14}/>} {s.label}</div>
                     <div style={{ fontSize: 16, color: muted }}>{ptsFor(comp)} pts</div>
                   </div>
                   <button disabled={done || clash || full} onClick={() => saveMatchup(s)}
@@ -386,7 +386,7 @@ function MockDraft({ roster, competitions, meta, history, rounds, T, imported })
               {strength.map(({ team: t, avg }) => <span key={t.id} style={{ color: t.color, fontWeight: 700 }}>{t.name} HCP {avg.toFixed(1)}</span>)}
             </div>
             <Bar parts={strength}/>
-            <div style={{ marginTop: 4, fontSize: 16, fontWeight: 600, color: ranked[0].team.color }}>{Math.round(ranked[0].share - ranked[1].share) ? `${ranked[0].team.label}: ${Math.round(ranked[0].share - ranked[1].share)}% stronger on paper` : "Even on paper"}</div>
+            <div style={{ marginTop: 4, fontSize: 16, fontWeight: 600, color: ranked[0].team.color }}>{Math.round(ranked[0].share - ranked[1].share) ? <><TeamMark team={ranked[0].team} size={13}/> {ranked[0].team.name}: {Math.round(ranked[0].share - ranked[1].share)}% stronger on paper</> : "Even on paper"}</div>
           </div>
         )}
       </div>

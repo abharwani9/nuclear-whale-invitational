@@ -13,10 +13,10 @@ import ErrorBoundary from "../components/ErrorBoundary";
 import { justLeft, savedRound } from "../lib/golfsave";
 import MatchupsTab from "./MatchupsTab";
 import MockDraftTab from "./MockDraftTab";
-import { MatchSides, Score, SideGrid, TeamMark } from "../components/Teams";
+import { MatchSides, Score, SideGrid, Result, TeamMark } from "../components/Teams";
 import { matchupPoints } from "../lib/scoring";
 import { projectScore } from "../lib/projection";
-import { TEAM_IDS, addMatch, blankStats, cleanAssignments, hasClinched, isEliminated, leader, matchPlayers, matchSides, names, outcome, resultLabel, showPts, sideOf, teamTotals, teamsForYear, tidyStats, tint, winnerOf, wonTitle, yearPoints } from "../lib/teams";
+import { TEAM_IDS, addMatch, blankStats, cleanAssignments, hasClinched, isEliminated, leader, matchPlayers, matchSides, names, outcome, showPts, sideOf, teamTotals, teamsForYear, tidyStats, tint, winnerOf, wonTitle, yearPoints } from "../lib/teams";
 import { menuFor, menuPhase, page } from "../lib/menu";
 import { PRACTICE } from "../firebase/practice";
 import { notice } from "../components/ConfirmDialog";
@@ -1274,12 +1274,11 @@ export default function PublicApp({ onGoAdmin }) {
                                     {item.grp.map(({mm,mmi})=>{
                                       const lbl=mm.subLabel||mm.roundName||`Match ${mmi+1}`;
                                       const pts=Number(mm.pointsWorth)||0;
-                                      const res=resultLabel(mm,H);
                                       const rowBg=mm.winner==="tie"?"rgba(var(--gold-rgb),0.08)":mm.winner?tint(H.of(mm.winner).color,0.1):"rgba(var(--ink-rgb),0.03)";
                                       return (
                                         <div key={mmi} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"5px 8px", background:rowBg, borderRadius:6, marginBottom:3 }}>
                                           <span style={{ fontSize:15, color:"var(--soft)", fontWeight:600 }}>{lbl}</span>
-                                          <span style={{ fontSize:15, fontWeight:700, color:res.color }}>{res.text}</span>
+                                          <span style={{ fontSize:15 }}><Result m={mm} T={H}/></span>
                                           <span style={{ fontSize:15, color:"var(--soft)" }}>{pts} pts</span>
                                         </div>
                                       );
@@ -1674,7 +1673,7 @@ export default function PublicApp({ onGoAdmin }) {
         });
         const yearPlayers = Object.entries(yearStats).map(([name,s])=>({ name, ...s, total:s.w+s.t+s.l, pct: s.total>0?((s.w+s.t*0.5)/s.total):0 }))
           .filter(p=>p.total>0).sort((a,b)=>b.w-a.w||b.t-a.t||a.l-b.l);
-        const getTeamEmoji = (name) => T.of(teamAssign[name]) && !yearDraft ? T.of(teamAssign[name]).emoji : Y.of(yearDraft?.assignments?.[name])?.emoji || "";
+        const teamThen = (name) => T.of(teamAssign[name]) && !yearDraft ? T.of(teamAssign[name]) : Y.of(yearDraft?.assignments?.[name]);
 
         // Hole in one winners this year
         const ledger = holePool?.find(h => h.id === "ledger");
@@ -1686,7 +1685,7 @@ export default function PublicApp({ onGoAdmin }) {
         // Match counts
         const matches = (histYear.matches || []).filter(m => m.type !== "heading" && m.winner);
         const ties = matches.filter(m => m.winner === "tie").length;
-        const wins = Y.list.map(t => [`${t.emoji} Wins`, matches.filter(m => m.winner === t.id).length, t.color]);
+        const wins = Y.list.map(t => [<><TeamMark team={t} size={13}/> Wins</>, matches.filter(m => m.winner === t.id).length, t.color]);
 
         return (
           <div className="player-modal-backdrop" onClick={()=>setShowReview(null)}>
@@ -1713,8 +1712,8 @@ export default function PublicApp({ onGoAdmin }) {
 
               {/* Match record */}
               <div style={{ display:"grid", gridTemplateColumns:`repeat(${wins.length+1},1fr)`, gap:8, marginBottom:12 }}>
-                {[wins[0], ["🤝 Ties", ties, "var(--gold)"], ...wins.slice(1)].map(([l,v,c])=>(
-                  <div key={l} style={{ textAlign:"center", padding:"10px 6px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.07)", borderRadius:10 }}>
+                {[wins[0], ["🤝 Ties", ties, "var(--gold)"], ...wins.slice(1)].map(([l,v,c],i)=>(
+                  <div key={i} style={{ textAlign:"center", padding:"10px 6px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.07)", borderRadius:10 }}>
                     <div style={{ fontSize:22, fontWeight:900, color:c }}>{v}</div>
                     <div style={{ fontSize:15, color:"var(--soft)", marginTop:2 }}>{l}</div>
                   </div>
@@ -1749,7 +1748,7 @@ export default function PublicApp({ onGoAdmin }) {
                     {superlatives.map((s,i) => (
                       <div key={i} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"8px 12px", background:"var(--card)", border:"1px solid rgba(var(--ink-rgb),0.06)", borderRadius:8 }}>
                         <div style={{ fontSize:15, color:"var(--soft)" }}>{s.title}</div>
-                        <div style={{ fontSize:16, fontWeight:700 }}>{getTeamEmoji(s.player)} {s.player}</div>
+                        <div style={{ fontSize:16, fontWeight:700 }}><TeamMark team={teamThen(s.player)} size={14}/> {s.player}</div>
                       </div>
                     ))}
                   </div>

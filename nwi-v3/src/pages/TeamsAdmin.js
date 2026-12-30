@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { firestore } from "../firebase/hooks";
 import { uploadToCloudinary } from "../cloudinary/config";
+import { trimLogo } from "../lib/logo";
 import { confirmAction } from "../components/ConfirmDialog";
 import Panel from "../components/Panel";
 import { Avatar, TeamMark } from "../components/Teams";
@@ -33,7 +34,7 @@ function TeamCard({ team, onSave, showToast }) {
     const input = e.target, file = input.files?.[0];
     if (!file) return;
     setBusy(true);
-    try { await onSave({ logo: await uploadToCloudinary(file, "photo") }); }
+    try { await onSave({ logo: await uploadToCloudinary(await trimLogo(file), "photo") }); }
     catch (err) { showToast(err.message || "The logo didn't upload. Try again.", true); }
     setBusy(false);
     input.value = "";
@@ -86,7 +87,7 @@ function YearTeams({ T, year, meta, rounds, sizes, showToast }) {
   return (
     <section style={{ marginBottom: 24 }}>
       <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 4 }}>Teams in {year}</h2>
-      <p style={{ ...soft, marginBottom: 12 }}>Choose this before you set up matchups. Past years keep the names and colors they had.</p>
+      <p style={{ ...soft, marginBottom: 12 }}>Choose this before you set up matchups. Past years keep the names and colors they had, and show the logo or emoji you pick here.</p>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
         {[2, 3].map(n => (
           <button key={n} aria-pressed={T.count === n} disabled={!meta} onClick={() => setCount(n)}

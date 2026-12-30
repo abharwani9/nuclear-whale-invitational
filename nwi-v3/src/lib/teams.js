@@ -1,7 +1,8 @@
 // src/lib/teams.js
 // Teams for each year. Three fixed slots; the admin picks two or three of them and can
 // rename or recolor them every year (saved in meta/tournament as `teams`).
-// Close Out copies that year's teams into History, so later changes never touch old years.
+// Close Out copies that year's teams into History, so new names and colors never touch old years. The logo does follow:
+// a team that still has the same name shows its current logo, or its emoji, in every year.
 //
 // A match keeps its players under the slot name: { nukes: [..], whales: [..], winner }.
 // The slots it has are the sides that play. A tie between only some sides lists them in `tied`.
@@ -43,7 +44,9 @@ export function readTeams(config) {
 
 export function teamsForYear(year, meta, history) {
   if (!meta || Number(year) === Number(meta.year)) return readTeams(meta?.teams);
-  return readTeams((history || []).find(h => Number(h.year) === Number(year))?.teams);
+  const then = readTeams((history || []).find(h => Number(h.year) === Number(year))?.teams), now = readTeams(meta.teams);
+  TEAM_IDS.forEach(id => { if (then.byId[id].full === now.byId[id].full) then.byId[id].logo = now.byId[id].logo; });
+  return then;
 }
 
 // What gets saved with the year and in History.
@@ -106,10 +109,9 @@ export function resultOptions(m, T) {
 export const isResult = (m, option) => !!m.winner && sameResult(m, withResult(m, option.winner, option.tied));
 
 export function resultLabel(m, T) {
-  if (!m.winner) return { text: "Pending", color: "var(--dim)" };
-  if (m.winner !== "tie") { const t = T.of(m.winner); return { text: t.label, color: t.color }; }
-  const some = m.tied?.length ? ` ${tiedSides(m).map(id => T.of(id).emoji).join("")}` : "";
-  return { text: `🤝 Tie${some}`, color: "var(--gold)" };
+  if (!m.winner) return { text: "Pending", teams: [], color: "var(--dim)" };
+  if (m.winner !== "tie") { const t = T.of(m.winner); return { text: t.name, teams: [t], color: t.color }; }
+  return { text: "🤝 Tie", teams: m.tied?.length ? tiedSides(m).map(T.of) : [], color: "var(--gold)" };
 }
 
 // ── Totals ───────────────────────────────────────────────────────────────────

@@ -19,6 +19,13 @@ test("renaming this year leaves past years alone", () => {
   expect(teamsForYear("2026", meta, history).of("nukes").name).toBe("Nukes");
 });
 
+test("past years show the logo or emoji picked now, unless the team has a new name", () => {
+  const list = { nukes: { logo: "n.png" }, whales: { name: "Orcas", logo: "o.png" }, invitationals: { logo: "" } }, meta = { year: 2028, teams: { count: 3, list } };
+  const history = [{ year: 2026 }, { year: 2027, teams: { count: 3, list: { nukes: { logo: "old.png" }, whales: { logo: "w.png" }, invitationals: { logo: "i.png" } } } }];
+  const logos = (y) => teamsForYear(y, meta, history).list.map(t => t.logo);
+  expect(logos(2026)).toEqual(["n.png", ""]); expect(logos(2027)).toEqual(["n.png", "w.png", ""]);
+});
+
 test("a team can go without a logo", () => {
   expect(readTeams({ count: 3 }).of("invitationals").logo).toBeTruthy();
   expect(readTeams({ count: 3, list: { invitationals: { logo: "" } } }).of("invitationals").logo).toBe("");

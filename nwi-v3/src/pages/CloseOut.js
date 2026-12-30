@@ -5,7 +5,7 @@ import { firestore } from "../firebase/hooks";
 import { mergeRoundResults } from "../lib/scoring";
 import { confirmAction } from "../components/ConfirmDialog";
 import { showPts, teamsConfig } from "../lib/teams";
-import { Score } from "../components/Teams";
+import { Score, TeamMark } from "../components/Teams";
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -75,7 +75,7 @@ export default function CloseOut({ history, rounds, competitions, meta, T, showT
             <Score points={score.points} teams={T.list} show={showPts}/>
           </div>
           <div style={{ textAlign: "center", fontSize: 16, fontWeight: 700, marginBottom: 4 }}>
-            {score.winner ? <span style={{ color: T.of(score.winner).color }}>{T.of(score.winner).label} win</span> : "No outright winner"}
+            {score.winner ? <span style={{ color: T.of(score.winner).color }}><TeamMark team={T.of(score.winner)} size={16}/> {T.of(score.winner).name} win</span> : "No outright winner"}
           </div>
           {T.count === 2 && score.points.invitationals > 0 && <div role="status" style={{ background: "rgba(var(--gold-rgb),0.12)", borderRadius: 10, padding: "10px 12px", fontSize: 16, marginBottom: 6 }}>Some matches include {T.of("invitationals").name}, but {year} is set to two teams. Change that under Teams, or fix those matches first.</div>}
           <div style={{ textAlign: "center", fontSize: 16, color: "var(--soft)", marginBottom: 10 }}>
